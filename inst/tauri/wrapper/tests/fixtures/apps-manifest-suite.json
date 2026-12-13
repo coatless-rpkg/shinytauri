@@ -1,0 +1,114 @@
+{
+  "schema_version": "2",
+  "apps": [
+    {
+      "id": "live",
+      "name": "Live",
+      "description": "",
+      "type": "r-shiny",
+      "runtime_strategy": "shinylive",
+      "icon": null,
+      "serve": {
+        "kind": "shinylive",
+        "site": "src/shinylive-site",
+        "subdir": "live"
+      },
+      "theme": {
+        "background": "#f8fafc",
+        "foreground": "#1e293b",
+        "muted": "#64748b",
+        "subtle": "#94a3b8",
+        "surface": "#ffffff",
+        "tag": "#f1f5f9",
+        "border": "#e2e8f0",
+        "border_strong": "#cbd5e1",
+        "fg_soft": "#475569",
+        "primary": "#2563eb",
+        "on_primary": "#ffffff",
+        "error_title": "#991b1b",
+        "error_text": "#7f1d1d",
+        "error_surface": "#fee2e2",
+        "warning_text": "#92400e",
+        "warning_surface": "#fef3c7",
+        "font": "system-ui, -apple-system, BlinkMacSystemFont, sans-serif",
+        "splash_background": "#f8fafc",
+        "splash_foreground": "#1e293b",
+        "preloader_background": "#f8fafc",
+        "splash_text": "#333333"
+      }
+    },
+    {
+      "id": "dash",
+      "name": "2048",
+      "description": "",
+      "type": "r-shiny",
+      "runtime_strategy": "system",
+      "icon": null,
+      "serve": {
+        "kind": "native",
+        "path": "src/apps/dash",
+        "runtime_strategy": "system"
+      },
+      "theme": {
+        "background": "#f8fafc",
+        "foreground": "#1e293b",
+        "muted": "#64748b",
+        "subtle": "#94a3b8",
+        "surface": "#ffffff",
+        "tag": "#f1f5f9",
+        "border": "#e2e8f0",
+        "border_strong": "#cbd5e1",
+        "fg_soft": "#475569",
+        "primary": "#2563eb",
+        "on_primary": "#ffffff",
+        "error_title": "#991b1b",
+        "error_text": "#7f1d1d",
+        "error_surface": "#fee2e2",
+        "warning_text": "#92400e",
+        "warning_surface": "#fef3c7",
+        "font": "system-ui, -apple-system, BlinkMacSystemFont, sans-serif",
+        "splash_background": "#f8fafc",
+        "splash_foreground": "#1e293b",
+        "preloader_background": "#f8fafc",
+        "splash_text": "#333333"
+      }
+    },
+    {
+      "id": "box",
+      "name": "Box",
+      "description": "",
+      "type": "r-shiny",
+      "runtime_strategy": "container",
+      "icon": null,
+      "serve": {
+        "kind": "container",
+        "path": "src/apps/box"
+      },
+      "theme": {
+        "background": "#f8fafc",
+        "foreground": "#1e293b",
+        "muted": "#64748b",
+        "subtle": "#94a3b8",
+        "surface": "#ffffff",
+        "tag": "#f1f5f9",
+        "border": "#e2e8f0",
+        "border_strong": "#cbd5e1",
+        "fg_soft": "#475569",
+        "primary": "#2563eb",
+        "on_primary": "#ffffff",
+        "error_title": "#991b1b",
+        "error_text": "#7f1d1d",
+        "error_surface": "#fee2e2",
+        "warning_text": "#92400e",
+        "warning_surface": "#fef3c7",
+        "font": "system-ui, -apple-system, BlinkMacSystemFont, sans-serif",
+        "splash_background": "#f8fafc",
+        "splash_foreground": "#1e293b",
+        "preloader_background": "#f8fafc",
+        "splash_text": "#333333"
+      }
+    }
+  ],
+  "default_type": "r-shiny",
+  "runtime_strategy": "system"
+}

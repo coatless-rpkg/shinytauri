@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>{{app_name}}</title>
+  <style>
+    :root { {{{launcher_theme_css}}} }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: var(--se-font);
+      background: var(--se-background);
+      color: var(--se-foreground);
+      min-height: 100vh;
+      padding: 40px;
+    }
+    .header {
+      text-align: center;
+      margin-bottom: 40px;
+    }
+    .header h1 {
+      font-size: 24px;
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+    .header p {
+      font-size: 14px;
+      color: var(--se-muted);
+    }
+    .apps-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+      gap: 16px;
+      max-width: 800px;
+      margin: 0 auto;
+      list-style: none;
+    }
+    .app-card {
+      background: var(--se-surface);
+      border-radius: 12px;
+      padding: 24px;
+      cursor: pointer;
+      transition: transform 0.15s, box-shadow 0.15s;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+      border: 2px solid transparent;
+    }
+    .app-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+      border-color: var(--se-primary);
+    }
+    .app-card {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      width: 100%;
+      height: 100%;
+      font: inherit;
+      color: inherit;
+      text-align: left;
+    }
+    .app-card:focus-visible { outline: 3px solid var(--se-foreground); outline-offset: 2px; }
+    .app-name, .app-desc { display: block; }
+    .app-icon {
+      width: 48px;
+      height: 48px;
+      background: var(--se-primary);
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--se-on-primary);
+      margin-bottom: 16px;
+    }
+    .app-icon img {
+      width: 32px;
+      height: 32px;
+      object-fit: contain;
+    }
+    .app-name {
+      font-size: 16px;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+    .app-desc {
+      font-size: 13px;
+      color: var(--se-muted);
+      line-height: 1.4;
+    }
+    .app-type {
+      display: inline-block;
+      font-size: 10px;
+      color: var(--se-subtle);
+      background: var(--se-tag);
+      padding: 2px 6px;
+      border-radius: 4px;
+      margin-top: 8px;
+      text-transform: uppercase;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="header">
+      <h1>{{app_name}}</h1>
+      <p>Select an application to launch</p>
+    </div>
+
+    <ul class="apps-grid" id="apps-grid"></ul>
+  </main>
+
+  <script src="bridge.js"></script>
+  <script>
+    var apps = {{{apps_json}}};
+    var launching = false;
+
+    var grid = document.getElementById('apps-grid');
+    apps.forEach(function(app) {
+      var item = document.createElement('li');
+      var card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'app-card';
+      // Each card's accent is its app's primary colour.
+      if (app.theme) {
+        card.style.setProperty('--se-primary', app.theme.primary);
+        card.style.setProperty('--se-on-primary', app.theme.on_primary);
+      }
+      card.addEventListener('click', function() {
+        if (launching) return;
+        launching = true;
+        if (window.lifecycle) window.lifecycle.selectApp(app.id);
+      });
+
+      var initial = String(app.name).charAt(0).toUpperCase();
+      var iconSpan = document.createElement('span');
+      iconSpan.className = 'app-icon';
+      if (app.icon && typeof app.icon === 'string' && app.icon.length > 0) {
+        var img = document.createElement('img');
+        img.alt = '';
+        img.addEventListener('error', function() {
+          iconSpan.textContent = initial;
+        });
+        img.src = app.icon;
+        iconSpan.appendChild(img);
+      } else {
+        iconSpan.textContent = initial;
+      }
+
+      var nameSpan = document.createElement('span');
+      nameSpan.className = 'app-name';
+      nameSpan.textContent = app.name;
+
+      var typeSpan = document.createElement('span');
+      typeSpan.className = 'app-type';
+      typeSpan.textContent = app.type;
+
+      card.appendChild(iconSpan);
+      card.appendChild(nameSpan);
+
+      if (app.description) {
+        var descSpan = document.createElement('span');
+        descSpan.className = 'app-desc';
+        descSpan.textContent = app.description;
+        card.appendChild(descSpan);
+      }
+
+      card.appendChild(typeSpan);
+
+      item.appendChild(card);
+      grid.appendChild(item);
+    });
+  </script>
+</body>
+</html>
