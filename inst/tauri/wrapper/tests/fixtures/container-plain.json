@@ -1,0 +1,27 @@
+{
+  "app_name": "Demo App",
+  "app_slug": "demo-app",
+  "app_version": "1.0.0",
+  "backend": "container",
+  "backend_config": {
+    "runtime_strategy": "container",
+    "app_type": "r-shiny",
+    "app_slug": "demo-app",
+    "prompt_before_install": false,
+    "prompt_runtime_version": false,
+    "startup_timeout": 180000,
+    "container_engine": "docker",
+    "container_tag": "4.6.2",
+    "pull_on_start": true,
+    "container_volumes": [],
+    "container_env": []
+  },
+  "server_port": 3838,
+  "window": {
+    "width": 1200,
+    "height": 800
+  },
+  "shutdown_timeout": 10000,
+  "log_level": "info",
+  "log_dir": ""
+}
