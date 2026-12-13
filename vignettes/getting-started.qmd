@@ -1,0 +1,273 @@
+---
+title: "Getting Started with shinytauri"
+vignette: >
+  %\VignetteIndexEntry{Getting Started with shinytauri}
+  %\VignetteEngine{quarto::html}
+  %\VignetteEncoding{UTF-8}
+format:
+  html:
+    include-in-header: vignette-theme.html
+knitr:
+  opts_chunk:
+    collapse: true
+    comment: "#>"
+---
+
+::: {.callout-warning title="Not yet updated for Tauri"}
+shinytauri is forked from shinyelectron, and this article still describes shinyelectron's Electron wrapper. The function names and settings are shinytauri's, but details such as Node.js, npm and electron-builder do not apply. The article will be rewritten for Tauri.
+:::
+
+```{r}
+#| include: false
+library(shinytauri)
+```
+
+Turn a Shiny app into a desktop application. R or Python, macOS, Windows, or Linux. Your users double-click an `.app`, `.exe`, or AppImage. No server, no browser tab, no deployment.
+
+<figure><img class="only-light" src="../man/figures/pipeline-overview.svg" alt="Flow diagram showing three steps: Shiny App containing app.R or app.py passes through shinytauri (convert and package via electron-builder) to produce a Desktop App distributed as .app, .exe, or AppImage." style="width: 100%;" /><img class="only-dark" src="../man/figures/pipeline-overview-dark.svg" alt="Flow diagram showing three steps: Shiny App containing app.R or app.py passes through shinytauri (convert and package via electron-builder) to produce a Desktop App distributed as .app, .exe, or AppImage." style="width: 100%;" /><figcaption>The shinytauri export pipeline: a Shiny app (R or Python) is converted and packaged into a standalone desktop application.</figcaption></figure>
+
+## Install the package
+
+Install the released version from CRAN.
+
+```{r}
+#| eval: false
+install.packages("shinytauri")
+```
+
+Or install the development version from GitHub.
+
+```{r}
+#| eval: false
+# install.packages("pak")
+pak::pak("coatless-rpkg/shinytauri")
+```
+
+## Run a pre-flight check
+
+Diagnose before you build. It saves hours later.
+
+```{r}
+#| eval: false
+library(shinytauri)
+sitrep_shinytauri()
+```
+
+`sitrep_shinytauri()` verifies Node.js (>= 22.12.0), npm, required R packages, Python, and platform build tools. If Node.js is missing, install it locally without admin rights.
+
+```{r}
+#| eval: false
+install_rust()
+```
+
+## Build a demo end to end
+
+Build a bundled example before touching your own app. It confirms the toolchain works.
+
+```{r}
+#| eval: false
+# List available demos
+available_examples()
+
+# Export the R single-app demo to your Desktop
+export(
+  appdir = example_app("r"),
+  destdir = "~/Desktop/my-first-app",
+  run_after = TRUE
+)
+```
+
+One call converts the demo to shinylive, wraps it in Electron, builds a distributable, and launches it. Roughly a minute on a small app.
+
+## Try a prebuilt demo
+
+Prefer to see the result before building your own? Grab a prebuilt demo. These are `shinylive` builds, so they need no R, Python, or internet: download the installer for your platform, run it, and launch the app (on Linux the download is a portable AppImage you can run directly). The [Download Prebuilt Demos guide](https://r-pkg.thecoatlessprofessor.com/shinytauri/articles/download-demos.html) has a build of every demo for every runtime strategy and platform, or you can browse the [releases page](https://github.com/coatless-rpkg/shinytauri/releases/latest).
+
+## Export your Shiny app
+
+### Shinylive: runs in the browser
+
+The default runtime strategy compiles your app to WebAssembly. R uses WebR. Python uses Pyodide. Either way, the app runs in the browser, and the browser runs inside Electron. The user installs nothing.
+
+Use this strategy whenever your dependencies allow it. shinytauri detects the app language from the files in `appdir`, so you usually only need to point at the directory.
+
+```{r}
+#| eval: false
+# R (language autodetected from app.R, shinylive is the default strategy)
+export(
+  appdir = "path/to/my-app",       # directory containing app.R
+  destdir = "my-tauri-app",
+  app_name = "My App"
+)
+
+# Python (language autodetected from app.py)
+export(
+  appdir = "path/to/my-py-app",    # directory containing app.py
+  destdir = "my-py-tauri-app",
+  app_name = "My App"
+)
+```
+
+### Native: runs a real R or Python process
+
+Some packages do not compile to WebAssembly. For those, run a real R or Python process behind the Electron window by picking a non-shinylive `runtime_strategy`.
+
+```{r}
+#| eval: false
+# R Shiny with auto-download (downloads R on first launch)
+export(
+  appdir = "path/to/my-app",
+  destdir = "my-native-app",
+  runtime_strategy = "auto-download"
+)
+
+# Python Shiny with a bundled runtime (includes Python inside the app)
+export(
+  appdir = "path/to/my-py-app",
+  destdir = "my-bundled-py-app",
+  runtime_strategy = "bundled"
+)
+```
+
+<figure><img class="only-light" src="../man/figures/app-types.svg" alt="Architecture diagram comparing three modes. Shinylive: Electron window contains a Chromium browser running WebR or Pyodide with the app compiled to WebAssembly. Native: Electron window loads localhost, a child R or Python process runs the Shiny server, runtime sourced from bundled, auto-download, or system install. Container: Electron window loads localhost, a Docker or Podman container runs the app with full isolation and all system dependencies." style="width: 100%;" /><img class="only-dark" src="../man/figures/app-types-dark.svg" alt="Architecture diagram comparing three modes. Shinylive: Electron window contains a Chromium browser running WebR or Pyodide with the app compiled to WebAssembly. Native: Electron window loads localhost, a child R or Python process runs the Shiny server, runtime sourced from bundled, auto-download, or system install. Container: Electron window loads localhost, a Docker or Podman container runs the app with full isolation and all system dependencies." style="width: 100%;" /><figcaption>Three execution modes: Shinylive runs entirely in-browser, Native starts a real R or Python process, and Container runs inside Docker or Podman.</figcaption></figure>
+
+## Choose an app type and runtime strategy
+
+Two dials drive every shinytauri build: the app language (`app_type`) and how the runtime reaches the user (`runtime_strategy`). shinytauri autodetects `app_type` from the files in `appdir`, so you usually set only the strategy.
+
+| App Type | Entry File | Best For |
+|----------|-----------|----------|
+| `r-shiny` | `app.R` | R Shiny apps |
+| `py-shiny` | `app.py` | Python Shiny apps |
+
+`runtime_strategy` decides how your code actually runs. All five strategies work with both `r-shiny` and `py-shiny`.
+
+| Strategy | Behavior | App Size | First Launch | Best For |
+|----------|----------|----------|--------------|----------|
+| `shinylive` | Compiles app to WebAssembly, runs in-browser | Medium | Instant, offline | Simple apps whose deps run in WebR or Pyodide (default) |
+| `auto-download` | Downloads R/Python on first launch | Small | Needs internet | Public distribution, smaller download |
+| `bundled` | Bundles R/Python inside the app | Large (~200MB+) | Instant, offline | Public distribution, offline first run |
+| `system` | Uses R/Python already installed | Smallest | Requires pre-install | Internal tools for users who already have R or Python |
+| `container` | Runs inside Docker/Podman | Small | Needs Docker | Complex system dependencies, reproducibility |
+
+See [Runtime Strategies](runtime-strategies.html) for when to pick each.
+
+## What export produces
+
+`export()` writes two siblings into `destdir`: the prepared app and the Electron project that wraps it. The app is then copied into `tauri-app/src/app/`, which is the path Electron actually loads at runtime.
+
+```
+my-tauri-app/
+├── shinylive-app/          # shinylive strategy: WebAssembly bundle
+│   (or shiny-app/)         # other strategies: app source plus a manifest
+└── tauri-app/
+    ├── src/app/            # Copy of the sibling above (what Electron loads)
+    ├── main.js             # Electron entry point
+    ├── renderer.html
+    ├── package.json
+    ├── node_modules/
+    └── dist/               # Ready-to-distribute binaries
+        ├── my-app-1.0.0-arm64.dmg          # macOS disk image
+        ├── mac-arm64/
+        │   └── My App.app
+        ├── my-app-Setup-1.0.0-x64.exe      # Windows installer
+        └── my-app-1.0.0-x86_64.AppImage    # Linux app
+```
+
+Give your users the installer in `dist/`. The rest is build scaffolding, though the sibling app directory is useful when you want to inspect exactly what Electron is serving. Installer names use the app's slug (`my-app`, derived from `"My App"`), its version, and the architecture; the installed app shows the display name.
+
+## Build for several platforms in one call
+
+Pass vectors to `platform` and `arch` to produce several targets in one call.
+
+```{r}
+#| eval: false
+export(
+  appdir = "my-app",
+  destdir = "my-tauri-app",
+  platform = c("mac", "win", "linux"),
+  arch = c("x64", "arm64"),
+  overwrite = TRUE
+)
+```
+
+Not every combination is portable. Two rules to keep in mind:
+
+- **macOS apps build only on macOS.** Apple's signing and `.app` packaging run through native tools, so `export()` stops when asked for a `mac` target on Windows or Linux. Windows and Linux installers are not reliably cross-compiled from a macOS host; each platform's installer is most reliably produced by building on that platform's own OS.
+- **The `bundled` and `auto-download` strategies need a per-platform build.** Both embed a single platform-specific runtime (or a manifest pointing to one) at export time and abort when more than one platform or architecture is requested. Build each target separately, or use `system`, `container`, or `shinylive` for multi-platform builds from a single host.
+
+In practice, if you want a single workstation to emit installers for every OS, reach for `system`, `container`, or `shinylive`. If you want `bundled` everywhere, hand the job to CI (see the [GitHub Actions](github-actions.html) article).
+
+## Give the app a custom icon
+
+Point `icon` at a single file. A PNG of 1024×1024 pixels or larger works for every platform: electron-builder converts it to `.icns` for macOS and `.ico` for Windows. An `.icns` file works everywhere too. An `.ico` file serves only Windows; the other platforms then show the default Electron icon.
+
+```{r}
+#| eval: false
+export(
+  appdir = "my-app",
+  destdir = "my-tauri-app",
+  icon = "icon.png"
+)
+```
+
+## Capture build settings in a config file
+
+Once your build options are settled, move them out of the function call and into `_shinytauri.yml` alongside your app.
+
+```{r}
+#| eval: false
+init_config("my-app")
+```
+
+```yaml
+app:
+  name: "My Dashboard"
+  slug: "my-dashboard"
+  version: "1.0.0"
+
+build:
+  type: "r-shiny"
+  runtime_strategy: "shinylive"
+```
+
+`export()` picks it up automatically.
+
+```{r}
+#| eval: false
+export(appdir = "my-app", destdir = "output")
+```
+
+Without `platforms` and `architectures` in the file, `export()` builds for the machine it runs on. List them to build several targets in one call. The rules above still apply, so this example needs a Mac:
+
+```yaml
+build:
+  platforms: [mac, win]
+  architectures: [x64, arm64]
+```
+
+Leave out `architectures` and every platform is built for the architecture of the machine you are on. On an Apple Silicon Mac, that means Windows installers for arm64, which most Windows PCs cannot run. The `platform` and `arch` arguments override these lists, each its own, so adding `platform = "win"` to the call builds only the Windows installers, still for both architectures.
+
+See the [Configuration Guide](configuration.html) for every option.
+
+## Where to go next
+
+- [Configuration Guide](configuration.html): every `_shinytauri.yml` option
+- [Runtime Strategies](runtime-strategies.html): bundled, system, auto-download, container
+- [Multi-App Suites](multi-app-suites.html): bundle several apps in one shell
+- [Code Signing](code-signing.html): sign for macOS GateKeeper and Windows SmartScreen
+- [Troubleshooting](troubleshooting.html): common issues and fixes
+
+## Function cheat sheet
+
+| Function | Purpose |
+|----------|---------|
+| `export()` | Convert and build Shiny app to Electron |
+| `app_check()` | Pre-flight validation of an app or suite without building |
+| `wizard()` | Interactive config generator |
+| `sitrep_shinytauri()` | Full system diagnostics |
+| `install_rust()` | Install Rust locally |
+| `available_examples()` | List bundled demo apps |
+| `example_app()` | Get path to a demo app |
+| `run_tauri_app()` | Launch a built Electron app |
+| `cache_clear()` | Clear cached runtimes and assets |

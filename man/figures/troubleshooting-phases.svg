@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 448" font-family="'Segoe UI', system-ui, -apple-system, sans-serif" role="img" aria-label="Troubleshooting map in two parts. Top, Running an app, for anyone using the app: what you see is an error screen, an app that crashed, the app blocked by macOS or Windows, or the Packages Required screen; send the developer the Show details text and Help, View Logs. Below, Building an app, for developers, in four cards. Developer tools, before the first build: sitrep_electron_system(), sitrep_electron_dependencies(), and sitrep_electron_build_tools(); common problems Node.js not found, R package missing, build tools missing, and Python or shinylive CLI. Building, during export(): sitrep_electron_project(); common problems node_modules missing, container pull failure, EBUSY on Windows, and slow npm install. Signing, on macOS and Windows: warnings from export(sign = TRUE) and app_check(sign = TRUE); common problems missing credentials, the Apple agreement error HTTP 403, timestamp not found, and signed but not notarized. Debugging, after packaging: SHINYELECTRON_DEBUG=1 and cache_clear(); common problems R not on PATH on Windows, --inspect doing nothing, and a stale or partial cache. Caption: start from what you see; developers run sitrep_shinyelectron() first.">
+  <defs><filter id="tp-shadow"><feDropShadow dx="0" dy="1" stdDeviation="3" flood-opacity="0.07"/></filter></defs>
+  <g font-size="13" font-weight="600" fill="#64748b">
+    <text x="20" y="26">Running an app</text><text x="20" y="166">Building an app</text>
+  </g>
+  <clipPath id="tp-user"><rect x="20" y="40" width="840" height="100" rx="8"/></clipPath>
+  <rect x="20" y="40" width="840" height="100" rx="8" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5" filter="url(#tp-shadow)"/>
+  <rect x="20" y="40" width="840" height="3" fill="#10b981" clip-path="url(#tp-user)"/>
+  <text x="36" y="84" font-size="13" font-weight="600" fill="#1e293b">For anyone using the app</text>
+  <text x="36" y="102" font-size="10.5" fill="#64748b">the app shows a screen or a dialog</text>
+  <line x1="280" y1="58" x2="280" y2="124" stroke="#e2e8f0" stroke-width="1"/>
+  <line x1="624" y1="58" x2="624" y2="124" stroke="#e2e8f0" stroke-width="1"/>
+  <g font-size="11" font-weight="600" fill="#64748b">
+    <text x="300" y="68">What you see</text><text x="644" y="68">Send the developer</text>
+  </g>
+  <line x1="300" y1="76" x2="604" y2="76" stroke="#e2e8f0" stroke-width="1"/>
+  <line x1="644" y1="76" x2="844" y2="76" stroke="#e2e8f0" stroke-width="1"/>
+  <circle cx="304" cy="94" r="3" fill="#10b981"/><text x="314" y="98" font-size="11" fill="#334155">Error screen</text>
+  <circle cx="304" cy="116" r="3" fill="#10b981"/><text x="314" y="120" font-size="11" fill="#334155">Blocked by macOS or Windows</text>
+  <circle cx="494" cy="94" r="3" fill="#10b981"/><text x="504" y="98" font-size="11" fill="#334155">App crashed</text>
+  <circle cx="494" cy="116" r="3" fill="#10b981"/><text x="504" y="120" font-size="11" fill="#334155">Packages Required</text>
+  <g font-size="11" fill="#1e293b">
+    <text x="644" y="98">Show details</text><text x="644" y="120">+ Help &gt; View Logs</text>
+  </g>
+  <clipPath id="tp-dev0"><rect x="20" y="180" width="228" height="222" rx="8"/></clipPath>
+  <rect x="20" y="180" width="228" height="222" rx="8" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5" filter="url(#tp-shadow)"/>
+  <rect x="20" y="180" width="228" height="3" fill="#f59e0b" clip-path="url(#tp-dev0)"/>
+  <text x="34" y="206" font-size="13" font-weight="600" fill="#1e293b">Developer tools</text>
+  <text x="34" y="223" font-size="10.5" fill="#64748b">before the first build</text>
+  <line x1="34" y1="234" x2="234" y2="234" stroke="#e2e8f0" stroke-width="1"/>
+  <line x1="34" y1="298" x2="234" y2="298" stroke="#e2e8f0" stroke-width="1"/>
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#475569">
+    <text x="34" y="254">sitrep_electron_system()</text>
+    <text x="34" y="270">sitrep_electron_dependencies()</text>
+    <text x="34" y="286">sitrep_electron_build_tools()</text>
+  </g>
+  <circle cx="38" cy="316" r="3" fill="#f59e0b"/><text x="48" y="320" font-size="11" fill="#334155">Node.js not found</text>
+  <circle cx="38" cy="338" r="3" fill="#f59e0b"/><text x="48" y="342" font-size="11" fill="#334155">R package missing</text>
+  <circle cx="38" cy="360" r="3" fill="#f59e0b"/><text x="48" y="364" font-size="11" fill="#334155">Build tools missing</text>
+  <circle cx="38" cy="382" r="3" fill="#f59e0b"/><text x="48" y="386" font-size="11" fill="#334155">Python or shinylive CLI</text>
+  <clipPath id="tp-dev1"><rect x="260" y="180" width="192" height="222" rx="8"/></clipPath>
+  <rect x="260" y="180" width="192" height="222" rx="8" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5" filter="url(#tp-shadow)"/>
+  <rect x="260" y="180" width="192" height="3" fill="#3b82f6" clip-path="url(#tp-dev1)"/>
+  <text x="274" y="206" font-size="13" font-weight="600" fill="#1e293b">Building</text>
+  <text x="274" y="223" font-size="10.5" fill="#64748b">during export()</text>
+  <line x1="274" y1="234" x2="438" y2="234" stroke="#e2e8f0" stroke-width="1"/>
+  <line x1="274" y1="298" x2="438" y2="298" stroke="#e2e8f0" stroke-width="1"/>
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#475569">
+    <text x="274" y="254">sitrep_electron_project()</text>
+  </g>
+  <circle cx="278" cy="316" r="3" fill="#3b82f6"/><text x="288" y="320" font-size="11" fill="#334155">node_modules missing</text>
+  <circle cx="278" cy="338" r="3" fill="#3b82f6"/><text x="288" y="342" font-size="11" fill="#334155">Container pull failure</text>
+  <circle cx="278" cy="360" r="3" fill="#3b82f6"/><text x="288" y="364" font-size="11" fill="#334155">EBUSY on Windows</text>
+  <circle cx="278" cy="382" r="3" fill="#3b82f6"/><text x="288" y="386" font-size="11" fill="#334155">Slow npm install</text>
+  <clipPath id="tp-dev2"><rect x="464" y="180" width="192" height="222" rx="8"/></clipPath>
+  <rect x="464" y="180" width="192" height="222" rx="8" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5" filter="url(#tp-shadow)"/>
+  <rect x="464" y="180" width="192" height="3" fill="#8b5cf6" clip-path="url(#tp-dev2)"/>
+  <text x="478" y="206" font-size="13" font-weight="600" fill="#1e293b">Signing</text>
+  <text x="478" y="223" font-size="10.5" fill="#64748b">on macOS and Windows</text>
+  <line x1="478" y1="234" x2="642" y2="234" stroke="#e2e8f0" stroke-width="1"/>
+  <line x1="478" y1="298" x2="642" y2="298" stroke="#e2e8f0" stroke-width="1"/>
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#475569">
+    <text x="478" y="254">export(sign = TRUE)</text>
+    <text x="478" y="270">app_check(sign = TRUE)</text>
+  </g>
+  <circle cx="482" cy="316" r="3" fill="#8b5cf6"/><text x="492" y="320" font-size="11" fill="#334155">Missing credentials</text>
+  <circle cx="482" cy="338" r="3" fill="#8b5cf6"/><text x="492" y="342" font-size="11" fill="#334155">Agreement (HTTP 403)</text>
+  <circle cx="482" cy="360" r="3" fill="#8b5cf6"/><text x="492" y="364" font-size="11" fill="#334155">Timestamp not found</text>
+  <circle cx="482" cy="382" r="3" fill="#8b5cf6"/><text x="492" y="386" font-size="11" fill="#334155">Signed, not notarized</text>
+  <clipPath id="tp-dev3"><rect x="668" y="180" width="192" height="222" rx="8"/></clipPath>
+  <rect x="668" y="180" width="192" height="222" rx="8" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5" filter="url(#tp-shadow)"/>
+  <rect x="668" y="180" width="192" height="3" fill="#64748b" clip-path="url(#tp-dev3)"/>
+  <text x="682" y="206" font-size="13" font-weight="600" fill="#1e293b">Debugging</text>
+  <text x="682" y="223" font-size="10.5" fill="#64748b">after packaging</text>
+  <line x1="682" y1="234" x2="846" y2="234" stroke="#e2e8f0" stroke-width="1"/>
+  <line x1="682" y1="298" x2="846" y2="298" stroke="#e2e8f0" stroke-width="1"/>
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#475569">
+    <text x="682" y="254">SHINYELECTRON_DEBUG=1</text>
+    <text x="682" y="270">cache_clear()</text>
+  </g>
+  <circle cx="686" cy="316" r="3" fill="#64748b"/><text x="696" y="320" font-size="11" fill="#334155">R not on PATH (Windows)</text>
+  <circle cx="686" cy="338" r="3" fill="#64748b"/><text x="696" y="342" font-size="11" fill="#334155">--inspect does nothing</text>
+  <circle cx="686" cy="360" r="3" fill="#64748b"/><text x="696" y="364" font-size="11" fill="#334155">Stale or partial cache</text>
+  <text x="440" y="432" text-anchor="middle" font-size="11" fill="#64748b">Start from what you see. Developers: run sitrep_shinyelectron() first.</text>
+</svg>

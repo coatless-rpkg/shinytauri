@@ -1,0 +1,28 @@
+# shinytauri 0.0.0.9000
+
+First development version. shinytauri is forked from
+[shinyelectron](https://github.com/coatless-rpkg/shinyelectron) 0.3.0 and
+follows it up to commit `f22d49e`. Settings live in `_shinytauri.yml`.
+
+* `export()`, `build_tauri_app()` and `run_tauri_app()` build and run Shiny
+  apps as Tauri desktop apps: an `.app` and a `.dmg` on macOS, an installer on
+  Windows, and an AppImage on Linux. Each build is for the system it runs on.
+* R and Python apps work under the `shinylive`, `bundled`, `auto-download`,
+  `system` and `container` strategies. `bundled` and `auto-download` R apps
+  need macOS or Windows.
+* Multi-app suites open on a launcher, and `CmdOrCtrl+L` returns to it.
+* `install_rust()` and `install_tauri_cli()` set up the build tools without
+  admin rights. `sitrep_shinytauri()` and `app_check()` say what is missing.
+* Apps can ask before they install missing packages or choose a runtime.
+* Bioconductor packages are found and installed for the app's version of R.
+  `dependencies.r.bioconductor` pins a release or turns this off.
+* Container apps build their own Docker or Podman image at first launch.
+* `_brand.yml` sets the colours and font of the launcher, startup and error
+  screens, for each app of a suite too.
+* Apps keep a log in `~/.shinytauri/apps/<slug>/logs/`, show a crash screen
+  with Retry when the server ends, ask before closing while a server runs,
+  and run one copy at a time.
+* Links to other sites open in the browser, and downloads and web permissions
+  are limited to the app's own page.
+* Not supported yet: code signing, automatic updates, the application menus
+  and the tray.

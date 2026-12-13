@@ -1,0 +1,130 @@
+url: https://r-pkg.thecoatlessprofessor.com/shinytauri/
+destination: _site
+
+template:
+  bootstrap: 5
+  light-switch: true
+  bslib:
+    primary: "#2563eb"
+    base_font: {google: "Inter"}
+    code_font: {google: "JetBrains Mono"}
+
+navbar:
+  structure:
+    left: [intro, articles, reference, news]
+    right: [search, github, lightswitch]
+  components:
+    intro:
+      text: Get Started
+      href: articles/getting-started.html
+    articles:
+      text: Articles
+      menu:
+        - text: "Basics"
+        - text: Getting Started
+          href: articles/getting-started.html
+        - text: Configuration Guide
+          href: articles/configuration.html
+        - text: Runtime Strategies
+          href: articles/runtime-strategies.html
+        - text: "---"
+        - text: "Building & Distribution"
+        - text: Code Signing
+          href: articles/code-signing.html
+        - text: Automatic Updates
+          href: articles/auto-updates.html
+        - text: Building with GitHub Actions
+          href: articles/github-actions.html
+        - text: "---"
+        - text: "Advanced Topics"
+        - text: Multi-App Suites
+          href: articles/multi-app-suites.html
+        - text: Container Strategy
+          href: articles/container-strategy.html
+        - text: Customizations
+          href: articles/customizations.html
+        - text: "---"
+        - text: "Reference"
+        - text: Troubleshooting
+          href: articles/troubleshooting.html
+
+articles:
+  - title: "Basics"
+    navbar: ~
+    contents:
+      - getting-started
+      - configuration
+      - runtime-strategies
+
+  - title: "Building & Distribution"
+    contents:
+      - code-signing
+      - auto-updates
+      - github-actions
+
+  - title: "Advanced Topics"
+    contents:
+      - multi-app-suites
+      - container-strategy
+      - customizations
+
+  - title: "Reference"
+    contents:
+      - troubleshooting
+
+reference:
+  - title: "Export & Build"
+    desc: "Main functions for exporting Shiny apps as Tauri desktop applications"
+    contents:
+      - export
+      - build_tauri_app
+      - run_tauri_app
+
+  - title: "Conversion"
+    desc: "Convert Shiny apps to shinylive format"
+    contents:
+      - convert_shiny_to_shinylive
+      - convert_py_to_shinylive
+
+  - title: "Runtime Management"
+    desc: "Install and manage R and Python runtimes, and the Rust toolchain"
+    contents:
+      - install_r_portable
+      - install_python_standalone
+      - install_rust
+      - install_tauri_cli
+
+  - title: "Configuration"
+    desc: "Configure shinytauri projects"
+    contents:
+      - init_config
+      - show_config
+      - wizard
+      - enable_auto_updates
+      - disable_auto_updates
+      - check_auto_update_status
+
+  - title: "Developer Tools"
+    desc: "Pre-flight checks, examples, and diagnostics"
+    contents:
+      - app_check
+      - app_dependencies
+      - available_examples
+      - example_app
+
+  - title: "Diagnostics"
+    desc: "Check system requirements and troubleshoot issues"
+    contents:
+      - sitrep_shinytauri
+      - sitrep_tauri_system
+      - sitrep_tauri_dependencies
+      - sitrep_tauri_build_tools
+      - sitrep_tauri_project
+
+  - title: "Cache Management"
+    desc: "Inspect, manage, and clear cached runtimes and assets"
+    contents:
+      - cache_info
+      - cache_dir
+      - cache_remove
+      - cache_clear
