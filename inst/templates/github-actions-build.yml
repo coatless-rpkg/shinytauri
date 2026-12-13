@@ -1,0 +1,67 @@
+# GitHub Actions workflow for building shinytauri apps
+#
+# Builds your Shiny app as an Electron desktop installer for macOS, Windows,
+# and Linux with the coatless-actions/shiny-to-electron action, then attaches
+# the installers to a GitHub Release on version tags.
+#
+# Usage:
+# 1. Copy this file to .github/workflows/build-electron.yml in your repository.
+# 2. Set `appdir` (path to your Shiny app) and `app-name` in the build step.
+# 3. Push to build; push a tag like v1.0.0 to also cut a release.
+#
+# https://r-pkg.thecoatlessprofessor.com/shinytauri/articles/github-actions.html
+
+name: Build Electron App
+
+on:
+  push:
+    branches: [main, master]
+    tags: ['v*']
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build (${{ matrix.platform }}-${{ matrix.arch }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-latest,   platform: mac,   arch: arm64 }
+          - { os: macos-15-intel, platform: mac,   arch: x64 }
+          - { os: windows-latest, platform: win,   arch: x64 }
+          - { os: ubuntu-latest,  platform: linux, arch: x64 }
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build the Electron app
+        uses: coatless-actions/shiny-to-electron@v1
+        with:
+          appdir: app                       # Directory containing your Shiny app
+          app-name: MyApp                   # Display name of the application
+          platform: ${{ matrix.platform }}
+          arch: ${{ matrix.arch }}
+          # runtime-strategy: shinylive     # shinylive | bundled | system | auto-download | container
+          # sign: 'false'                   # 'true' with signing secrets to sign and notarize
+
+  release:
+    name: Create Release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download all build artifacts
+        uses: actions/download-artifact@v8
+        with:
+          path: artifacts
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v3
+        with:
+          files: artifacts/**/*
+          generate_release_notes: true
+          prerelease: ${{ contains(github.ref, '-alpha') || contains(github.ref, '-beta') }}
