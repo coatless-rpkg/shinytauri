@@ -1,0 +1,254 @@
+# The generated Tauri project: the wrapper source, the app files and
+# resources/shinytauri.json.
+
+demo_vars <- function(app_name = "Demo App") {
+  generate_template_variables(
+    app_name = app_name, app_slug = "demo-app", app_type = "r-shiny",
+    runtime_strategy = "system", icon = NULL, backend_module = "native-r",
+    brand = list(), config = list()
+  )
+}
+
+test_that("setup_tauri_project copies only the wrapper source", {
+  out <- withr::local_tempdir(); setup_tauri_project(out, verbose = FALSE)
+  expect_true(all(file.exists(file.path(out, "src-tauri", c("build.rs", "src/lib.rs", "capabilities/shell-pages.json", "icons/icon.icns")))))
+  expect_false(any(file.exists(file.path(out, "src-tauri", c("target", "gen", "permissions", "examples", "tests", "tauri.conf.json", "Cargo.toml", "Cargo.lock")))))
+  expect_true(dir.exists(file.path(out, "ui")) && dir.exists(file.path(out, "resources")))
+})
+
+test_that("setup_tauri_project returns the output folder invisibly", {
+  out <- withr::local_tempdir()
+  result <- withVisible(setup_tauri_project(out, verbose = FALSE))
+  expect_false(result$visible)
+  expect_equal(result$value, out)
+})
+
+test_that("the generated project grants the two commands to the shell pages only", {
+  out <- withr::local_tempdir(); setup_tauri_project(out, verbose = FALSE)
+  cap <- jsonlite::read_json(file.path(out, "src-tauri", "capabilities", "shell-pages.json"))
+  expect_equal(cap$identifier, "shell-pages")
+  expect_true(cap$local)
+  expect_equal(cap$windows, list("main"))
+  expect_null(cap$remote)
+  expect_setequal(unlist(cap$permissions), c("allow-lifecycle-action", "allow-lifecycle-next"))
+  expect_snapshot(cat(readLines(file.path(out, "src-tauri", "capabilities", "shell-pages.json")), sep = "\n"))
+})
+
+test_that("copy_app_files turns a symlinked folder into real files", {
+  skip_on_os("windows")
+  root <- withr::local_tempdir()
+  app <- file.path(root, "app")
+  shared <- file.path(root, "shared")
+  dir.create(app)
+  dir.create(shared)
+  writeLines("library(shiny)", file.path(app, "app.R"))
+  writeLines(c("x,y", "1,2"), file.path(shared, "x.csv"))
+  file.symlink("../shared", file.path(app, "data"))
+  # A symlinked folder further down the tree too.
+  dir.create(file.path(app, "www"))
+  file.symlink("../../shared", file.path(app, "www", "data"))
+  out <- withr::local_tempdir()
+
+  copy_app_files(app, out, "r-shiny", "system", verbose = FALSE)
+
+  for (data in file.path(out, "resources", "app", c("data", "www/data"))) {
+    expect_true(dir.exists(data))
+    expect_identical(Sys.readlink(data), "")
+    expect_identical(Sys.readlink(file.path(data, "x.csv")), "")
+    expect_identical(
+      unname(tools::md5sum(file.path(data, "x.csv"))),
+      unname(tools::md5sum(file.path(shared, "x.csv")))
+    )
+  }
+  expect_true(file.exists(file.path(out, "resources", "app", "app.R")))
+})
+
+test_that("copy_app_files checks the entry file or the shinylive site", {
+  app <- withr::local_tempdir()
+  writeLines("x", file.path(app, "helpers.R"))
+  out <- withr::local_tempdir()
+  expect_error(
+    copy_app_files(app, out, "r-shiny", "system", verbose = FALSE),
+    class = "shinytauri_app_entry_missing"
+  )
+  expect_error(
+    copy_app_files(app, out, "r-shiny", "shinylive", verbose = FALSE),
+    class = "shinytauri_shinylive_site_missing"
+  )
+
+  # Any one of the three R entry files is enough.
+  for (entry in c("app.R", "server.R", "ui.R")) {
+    one <- withr::local_tempdir()
+    writeLines("library(shiny)", file.path(one, entry))
+    expect_no_error(copy_app_files(one, out, "r-shiny", "system", verbose = FALSE))
+    expect_true(file.exists(file.path(out, "resources", "app", entry)))
+  }
+
+  site <- withr::local_tempdir()
+  writeLines("<html></html>", file.path(site, "index.html"))
+  expect_no_error(copy_app_files(site, out, "r-shiny", "shinylive", verbose = FALSE))
+  expect_true(file.exists(file.path(out, "resources", "app", "index.html")))
+})
+
+test_that("shinytauri.json carries the backend settings", {
+  expected <- '{
+    "app_name": "Demo App",
+    "app_slug": "demo-app",
+    "app_version": "1.0.0",
+    "backend": "native-r",
+    "backend_config": {
+      "runtime_strategy": "system",
+      "app_type": "r-shiny",
+      "app_slug": "demo-app",
+      "prompt_before_install": false,
+      "prompt_runtime_version": false,
+      "startup_timeout": 180000
+    },
+    "server_port": 3838,
+    "window": {
+      "width": 1200,
+      "height": 800
+    },
+    "shutdown_timeout": 10000,
+    "log_level": "info",
+    "log_dir": ""
+  }'
+  out <- withr::local_tempdir()
+  result <- withVisible(write_shinytauri_json(out, demo_vars()))
+  path <- result$value
+  expect_false(result$visible)
+  expect_equal(path, as.character(fs::path(out, "resources", "shinytauri.json")))
+  expect_identical(jsonlite::read_json(path), jsonlite::parse_json(expected))
+  expect_snapshot(cat(readLines(path), sep = "\n"))
+})
+
+test_that("shinytauri.json keeps names with quotes, backslashes, backticks and newlines", {
+  name <- "A \"q\" \\ `b`\nc"
+  out <- withr::local_tempdir()
+  path <- write_shinytauri_json(out, demo_vars(name))
+  expect_identical(jsonlite::read_json(path)$app_name, name)
+})
+
+test_that("bad log settings warn with a class and fall back", {
+  for (level in c("debug", "info", "warn", "error")) {
+    expect_no_warning(r <- check_log_settings(level, "", "mac"))
+    expect_identical(r, list(log_level = level, log_dir = ""))
+  }
+  cnd <- expect_warning(r <- check_log_settings("verbose", "", "mac"),
+                        class = "shinytauri_invalid_log_level")
+  expect_match(conditionMessage(cnd),
+               "must be one of debug, info, warn or error; the app uses info.",
+               fixed = TRUE)
+  expect_identical(r$log_level, "info")
+  expect_warning(r <- check_log_settings(TRUE, "", "mac"),
+                 class = "shinytauri_invalid_log_level")
+  expect_identical(r$log_level, "info")
+
+  for (dir in list("logs", c("/a", "/b"), 3)) {
+    cnd <- expect_warning(r <- check_log_settings("info", dir, "mac"),
+                          class = "shinytauri_invalid_log_dir")
+    expect_identical(r$log_dir, "")
+  }
+  expect_match(conditionMessage(cnd), "must be a full path or start with ",
+               fixed = TRUE)
+  expect_match(conditionMessage(cnd), "; the app uses its default log folder.",
+               fixed = TRUE)
+
+  # A folder passes when it passes for one of the target platforms.
+  expect_warning(check_log_settings("info", "~\\logs", "mac"),
+                 class = "shinytauri_invalid_log_dir")
+  expect_no_warning(check_log_settings("info", "~\\logs", "win"))
+  expect_warning(check_log_settings("info", "C:\\logs", "mac"),
+                 class = "shinytauri_invalid_log_dir")
+  expect_no_warning(check_log_settings("info", "C:\\logs", "win"))
+  expect_no_warning(r <- check_log_settings("info", "C:\\logs", c("mac", "win")))
+  expect_identical(r$log_dir, "C:\\logs")
+  for (platform in c("mac", "linux")) {
+    expect_no_warning(check_log_settings("info", "/var/log/demo", platform))
+  }
+  expect_warning(check_log_settings("info", "/var/log/demo", "win"),
+                 class = "shinytauri_invalid_log_dir")
+  for (platform in c("win", "mac", "linux")) {
+    for (dir in c("~/logs", "")) {
+      expect_no_warning(r <- check_log_settings("info", dir, platform))
+      expect_identical(r$log_dir, dir)
+    }
+  }
+})
+
+test_that("an export for Windows keeps a Windows log folder", {
+  vars <- demo_vars()
+  vars$log_dir <- "C:/logs"
+  out <- withr::local_tempdir()
+  expect_no_warning(path <- write_shinytauri_json(out, vars, platform = "win"))
+  expect_identical(jsonlite::read_json(path)$log_dir, "C:/logs")
+})
+
+test_that("process_templates() judges the log folder for the target platforms", {
+  out <- withr::local_tempdir()
+  config <- list(app = list(log_dir = "C:/logs"))
+  expect_no_warning(process_templates(out, "Demo App", "r-shiny", "system",
+                                      config = config, platform = "win",
+                                      verbose = FALSE))
+  settings <- jsonlite::read_json(file.path(out, "resources", "shinytauri.json"))
+  expect_identical(settings$log_dir, "C:/logs")
+  expect_warning(
+    process_templates(out, "Demo App", "r-shiny", "system", config = config,
+                      platform = "linux", verbose = FALSE),
+    class = "shinytauri_invalid_log_dir"
+  )
+  settings <- jsonlite::read_json(file.path(out, "resources", "shinytauri.json"))
+  expect_identical(settings$log_dir, "")
+})
+
+test_that("a log folder with quotes, backslashes and non-ASCII round-trips", {
+  dir <- '/tmp/a "b" \\c é'
+  vars <- demo_vars()
+  vars$log_dir <- dir
+  path <- write_shinytauri_json(withr::local_tempdir(), vars, platform = "linux")
+  expect_identical(jsonlite::read_json(path)$log_dir, dir)
+})
+
+test_that("shinytauri.json gets a whole-number port from a validated config", {
+  # The wrapper reads server_port as u16, so 3838.5 would stop it at start-up.
+  expect_warning(
+    cfg <- validate_config(merge_config_deep(
+      default_config(), list(server = list(port = 3838.5))
+    )),
+    class = "shinytauri_invalid_server_port"
+  )
+  vars <- generate_template_variables(
+    app_name = "Demo App", app_slug = "demo-app", app_type = "r-shiny",
+    runtime_strategy = "system", icon = NULL, backend_module = "native-r",
+    brand = NULL, config = cfg
+  )
+  path <- write_shinytauri_json(withr::local_tempdir(), vars)
+  expect_identical(jsonlite::read_json(path)$server_port, 3838L)
+})
+
+test_that("process_templates writes the shell page, the bridge, the settings and the assets", {
+  out <- withr::local_tempdir()
+  fs::dir_create(fs::path(out, "resources", "app"))
+  writeLines(c("color:", "  primary: \"#ff0000\""),
+             fs::path(out, "resources", "app", "_brand.yml"))
+  icon <- local_png_icon(1024)
+  splash <- local_png_icon(512)
+
+  process_templates(out, "Demo App", "r-shiny", "system", icon = icon,
+                    config = list(splash = list(image = splash)),
+                    verbose = FALSE)
+
+  expect_match(paste(readLines(file.path(out, "ui", "lifecycle.html")), collapse = "\n"),
+               "#ff0000", fixed = TRUE)
+  expect_true(file.exists(file.path(out, "ui", "bridge.js")))
+  settings <- jsonlite::read_json(file.path(out, "resources", "shinytauri.json"))
+  expect_equal(settings$backend, "native-r")
+  expect_identical(
+    unname(tools::md5sum(file.path(out, "resources", "assets", "icon.png"))),
+    unname(tools::md5sum(icon))
+  )
+  expect_identical(
+    unname(tools::md5sum(file.path(out, "ui", "assets", "splash-image.png"))),
+    unname(tools::md5sum(splash))
+  )
+})

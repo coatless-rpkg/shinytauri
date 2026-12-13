@@ -1,0 +1,56 @@
+# Written by shinytauri from inst/tauri/Cargo.toml.whisker. Do not edit.
+[package]
+name = "shinytauri-app"
+version = "0.0.0"
+edition = "2024"
+rust-version = "{{rust_min_version}}"
+resolver = "3"
+publish = false
+
+[lib]
+name = "shinytauri_wrapper"
+crate-type = ["rlib"]
+
+[features]
+devtools = ["tauri/devtools"]
+
+[build-dependencies]
+tauri-build = { version = "{{tauri_build_req}}", features = [] }
+
+[dependencies]
+tauri = { version = "={{tauri_version}}", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "net", "process", "time", "io-util", "macros", "sync", "signal"] }
+hyper = { version = "1", features = ["http1", "server"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
+http-body-util = "0.1"
+bytes = "1"
+process-wrap = { version = "11", features = ["tokio1"] }
+open = "5"
+url = "2"
+percent-encoding = "2"
+reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+sha2 = { version = "0.11", default-features = false }
+tempfile = "3"
+rfd = { version = "=0.18.0", default-features = false, features = ["gtk3", "common-controls-v6"] }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-foundation = { version = "0.3", default-features = false, features = ["NSDate", "NSDictionary", "NSError", "NSSet", "NSString", "NSURL", "NSURLRequest"] }
+objc2-web-kit = { version = "0.3", default-features = false, features = ["block2", "objc2-app-kit", "WKFrameInfo", "WKNavigation", "WKNavigationAction", "WKNavigationDelegate", "WKScriptMessage", "WKScriptMessageHandler", "WKUserContentController", "WKWebView", "WKWebViewConfiguration", "WKWebsiteDataRecord", "WKWebsiteDataStore"] }
+block2 = "0.6"
+
+[target.'cfg(windows)'.dependencies]
+webview2-com = "0.39"
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_System_Threading", "Win32_UI_WindowsAndMessaging"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+webkit2gtk = { version = "3", features = ["v2_40"] }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["test-util"] }

@@ -1,0 +1,7 @@
+{
+  "identifier": "shell-pages",
+  "description": "The bundled shell pages in the main window may call the two lifecycle commands",
+  "local": true,
+  "windows": ["main"],
+  "permissions": ["allow-lifecycle-action", "allow-lifecycle-next"]
+}

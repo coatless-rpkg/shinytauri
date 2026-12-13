@@ -1,0 +1,284 @@
+# The generated project's tauri.conf.json, Cargo.toml and icon set, and the
+# one seam through which the build runs cargo-tauri.
+
+# The Content Security Policy of every page the window shows. Tauri adds the
+# hashes of the shell pages' inline scripts to script-src. It must leave
+# style-src alone (dangerousDisableAssetCspModification), since a hash there
+# would turn off 'unsafe-inline' and so the pages' inline styles.
+TAURI_CSP <- paste(
+  "default-src 'self'; connect-src ipc: http://ipc.localhost; img-src 'self' data:;",
+  "style-src 'self' 'unsafe-inline'; script-src 'self'; frame-src 'none'; object-src 'none'"
+)
+
+#' Bundles built by default for a platform
+#'
+#' The bundles [build_tauri_app()] asks Tauri for: the app and a disk image
+#' on macOS, an NSIS installer on Windows and an AppImage on Linux.
+#'
+#' @param platform Character. `"mac"`, `"win"` or `"linux"`.
+#' @return Character vector of Tauri bundle names.
+#' @keywords internal
+default_bundles <- function(platform) {
+  switch(platform,
+    mac = c("app", "dmg"),
+    win = "nsis",
+    linux = "appimage"
+  )
+}
+
+#' The app's Tauri configuration
+#'
+#' Builds the contents of `src-tauri/tauri.conf.json`. Every key exists in
+#' the configuration schema of Tauri 2.13.0, the lowest version shinytauri
+#' builds with. The window is not declared here: the wrapper opens it itself,
+#' and never sets `withGlobalTauri`.
+#'
+#' The bundle takes its text from [app_metadata()]: the description (or
+#' `"<slug> - Shiny Tauri App"`), the copyright, the author's name as the
+#' publisher and an http or https homepage. `installer.license_file` becomes
+#' `licenseFile`, the copy that `copy_installer_license()` writes, found
+#' from `src-tauri/`. `installer.webview2` picks how the Windows installer
+#' gets WebView2 (see [WEBVIEW2_INSTALL_MODES]); every mode but `skip`
+#' installs it silently.
+#'
+#' With `menu.show_dev_tools` set to true, `build.features` selects the
+#' wrapper crate's `devtools` feature, so the app is built with DevTools.
+#'
+#' @param product_name Character. The product name from
+#'   [tauri_product_name()].
+#' @param app_slug Character. The app slug, which names the binary.
+#' @param version Character. The version from [tauri_app_version()].
+#' @param identifier Character. The identifier from [tauri_identifier()].
+#' @param config List. The effective configuration.
+#' @param bundles Character vector. The bundles to build, such as those of
+#'   [default_bundles()].
+#' @return A list for [write_tauri_conf()]. Values that are JSON arrays are
+#'   wrapped in [I()], so an array of one item stays an array.
+#' @keywords internal
+tauri_conf <- function(product_name, app_slug, version, identifier, config,
+                       bundles) {
+  metadata <- app_metadata(config)
+  license_file <- config$installer$license_file
+  webview2 <- config$installer$webview2 %||% SHINYTAURI_DEFAULTS$installer$webview2
+  install_mode <- list(type = WEBVIEW2_INSTALL_MODES[[webview2]])
+  # Tauri's skip mode has no silent field.
+  if (install_mode$type != "skip") {
+    install_mode$silent <- TRUE
+  }
+
+  bundle <- list(
+    active = TRUE,
+    targets = I(bundles),
+    icon = I(paste0("icons/", c("32x32.png", "128x128.png", "128x128@2x.png",
+                                "icon.icns", "icon.ico"))),
+    resources = list("../resources/" = "resources/"),
+    shortDescription = metadata$description %||%
+      paste(app_slug, "- Shiny Tauri App"),
+    copyright = metadata$copyright,
+    publisher = metadata$author$name,
+    homepage = metadata$homepage,
+    licenseFile = if (!is.null(license_file)) {
+      paste0("../", installer_license_path(license_file))
+    },
+    macOS = list(minimumSystemVersion = "15.0"),
+    windows = list(webviewInstallMode = install_mode),
+    linux = list(appimage = list(bundleMediaFramework = FALSE))
+  )
+
+  build <- list(frontendDist = "../ui")
+  # The Tauri CLI passes these features to cargo. run_tauri_app() asks for
+  # DevTools on the command line instead, never in this file.
+  if (isTRUE(config$menu$show_dev_tools)) {
+    build$features <- I("devtools")
+  }
+
+  list(
+    "$schema" = "https://schema.tauri.app/config/2",
+    productName = product_name,
+    mainBinaryName = app_slug,
+    version = version,
+    identifier = identifier,
+    build = build,
+    app = list(
+      windows = list(),
+      security = list(
+        csp = TAURI_CSP,
+        dangerousDisableAssetCspModification = I("style-src"),
+        capabilities = I("shell-pages")
+      )
+    ),
+    bundle = Filter(Negate(is.null), bundle)
+  )
+}
+
+#' Write the app's Tauri configuration
+#'
+#' Writes `conf` to `<output_dir>/src-tauri/tauri.conf.json` as UTF-8,
+#' creating `src-tauri/` when it is missing. Values wrapped in [I()] stay
+#' JSON arrays; other values of length one become scalars.
+#'
+#' @param output_dir Character. The generated Tauri project directory.
+#' @param conf List from [tauri_conf()].
+#' @return The path of the file, invisibly.
+#' @keywords internal
+write_tauri_conf <- function(output_dir, conf) {
+  src_tauri <- fs::path(output_dir, "src-tauri")
+  fs::dir_create(src_tauri)
+  path <- fs::path(src_tauri, "tauri.conf.json")
+  jsonlite::write_json(conf, path, auto_unbox = TRUE, pretty = TRUE)
+  invisible(as.character(path))
+}
+
+#' Write the app's Cargo.toml
+#'
+#' Renders `inst/tauri/Cargo.toml.whisker` into `src-tauri/Cargo.toml`, the
+#' same way the repository's `inst/tauri/wrapper/Cargo.toml` is rendered, so
+#' that for the pinned Tauri the two files are equal. The pinned Tauri gets
+#' the pinned `tauri-build` and a copy of the wrapper's `Cargo.lock`, so
+#' cargo can build with `--locked`. A later Tauri 2 release gets any
+#' `tauri-build` 2 and no lock, since the pinned lock does not fit it.
+#'
+#' @param output_dir Character. The generated Tauri project directory.
+#' @param tauri_version Character. The Tauri version, from
+#'   [resolve_tauri_build_version()].
+#' @return `TRUE` when it copied `Cargo.lock`, otherwise `FALSE`.
+#' @keywords internal
+write_cargo_toml <- function(output_dir, tauri_version) {
+  pinned <- identical(tauri_version, SHINYTAURI_DEFAULTS$runtime_versions$tauri)
+  data <- list(
+    tauri_version = tauri_version,
+    tauri_build_req = if (pinned) {
+      paste0("=", SHINYTAURI_DEFAULTS$tauri_toolchain$build)
+    } else {
+      "2"
+    },
+    rust_min_version = RUST_MIN_VERSION
+  )
+  template <- system.file("tauri", "Cargo.toml.whisker", package = "shinytauri",
+                          mustWork = TRUE)
+  src_tauri <- fs::path(output_dir, "src-tauri")
+  fs::dir_create(src_tauri)
+  writeLines(whisker::whisker.render(paste(readLines(template), collapse = "\n"), data),
+             fs::path(src_tauri, "Cargo.toml"))
+
+  if (pinned) {
+    lock <- system.file("tauri", "wrapper", "Cargo.lock", package = "shinytauri",
+                        mustWork = TRUE)
+    fs::file_copy(lock, fs::path(src_tauri, "Cargo.lock"), overwrite = TRUE)
+  }
+  pinned
+}
+
+#' Run the Tauri CLI on the generated project
+#'
+#' Runs `cli` with `args` in `<project_dir>/src-tauri`, where
+#' `tauri.conf.json` is. This is the one place the build runs `cargo-tauri`,
+#' so tests mock it.
+#'
+#' @param cli Character. Path to `cargo-tauri`, from [ensure_tauri_cli()].
+#' @param args Character vector. The arguments.
+#' @param project_dir Character. The generated Tauri project directory.
+#' @param env Character vector. The environment for [processx::run()], such
+#'   as the one [rust_subprocess_env()] returns. `"current"` passes this R
+#'   session's environment.
+#' @param verbose Logical. Whether to show the CLI's output as it runs.
+#' @return The [processx::run()] result, invisibly. Stops with class
+#'   `shinytauri_tauri_cli_failed` when the CLI exits with another status
+#'   than 0, naming the command and, when its output was not shown, giving
+#'   the last 20 lines of it.
+#' @keywords internal
+run_tauri_cli <- function(cli, args, project_dir, env = "current",
+                          verbose = TRUE) {
+  result <- processx::run(cli, args, wd = fs::path(project_dir, "src-tauri"),
+                          env = env, echo = verbose, error_on_status = FALSE)
+  if (!isTRUE(result$status == 0)) {
+    command <- paste(c(basename(cli), args), collapse = " ")
+    cli::cli_abort(c(
+      "{.code {command}} failed with exit status {result$status}.",
+      if (!verbose) {
+        local_r_output_bullets(result$stderr, "Last lines of its output:", n = 20)
+      },
+      "i" = "Fix what it reports, then try again.",
+      local_r_verbose_hint(verbose)
+    ), class = "shinytauri_tauri_cli_failed")
+  }
+  invisible(result)
+}
+
+#' Write the app's icon set
+#'
+#' [setup_tauri_project()] has copied the default icons into
+#' `src-tauri/icons`. The app icon replaces them as its format allows:
+#' * a PNG goes through `cargo-tauri icon`, which writes every size and
+#'   format there. A PNG that is not square is padded to a square with
+#'   transparency (`--fit contain`), which never crops the logo; without the
+#'   option the CLI refuses it.
+#' * an `.icns` or `.ico` file is copied over `icon.icns` or `icon.ico`.
+#' * any other format changes nothing: [validate_icon()] has already warned.
+#'
+#' Then, for a build for macOS, `icons.mac`, when it is an `.icns` file, is
+#' copied over `icon.icns`, and for a build for Windows, `icons.win`, when it
+#' is an `.ico` file, over `icon.ico`. A build for another system does not
+#' use them and does not look for them. One that does not exist is left out
+#' with a warning of class `shinytauri_config_file_not_found`, and the icon
+#' made from the app icon, or the default, stays.
+#'
+#' @param output_dir Character. The generated Tauri project directory.
+#' @param icon Character. Path to the app icon, or `NULL` for the default
+#'   icons. A relative path is taken from the working directory, and `~` is
+#'   expanded.
+#' @param config List. The effective configuration.
+#' @param cli Character. Path to `cargo-tauri`, from [ensure_tauri_cli()].
+#' @param platform Character vector. The target platforms: `"mac"`, `"win"`
+#'   or `"linux"`. Defaults to this system, the only one Tauri builds for.
+#' @param verbose Logical. Whether to show the CLI's output.
+#' @return The icon folder, invisibly.
+#' @keywords internal
+write_tauri_icons <- function(output_dir, icon, config, cli,
+                              platform = detect_current_platform(),
+                              verbose = TRUE) {
+  # cargo-tauri runs in src-tauri, with no shell to expand `~`, so it gets
+  # absolute paths with `~` expanded: fs::path_abs() alone keeps a leading
+  # `~`. path.expand() is R's `~`, the one validate_icon() checked.
+  icons_dir <- fs::path_abs(path.expand(fs::path(output_dir, "src-tauri", "icons")))
+  fs::dir_create(icons_dir)
+
+  if (!is.null(icon)) {
+    icon <- fs::path_abs(path.expand(icon))
+    ext <- tolower(tools::file_ext(icon))
+    if (ext == "png") {
+      dims <- png_dimensions(icon)
+      fit <- if (isTRUE(dims[["width"]] != dims[["height"]])) c("--fit", "contain")
+      run_tauri_cli(cli, c("icon", icon, "-o", icons_dir, fit),
+                    output_dir, verbose = verbose)
+    } else if (ext %in% c("icns", "ico")) {
+      fs::file_copy(icon, fs::path(icons_dir, paste0("icon.", ext)),
+                    overwrite = TRUE)
+    }
+  }
+
+  # Only a build for that system reads its override, so a Linux build never
+  # needs the macOS or Windows file.
+  overrides <- list(mac = c(ext = "icns", system = "macOS"),
+                    win = c(ext = "ico", system = "Windows"))
+  for (p in intersect(names(overrides), platform)) {
+    ext <- overrides[[p]][["ext"]]
+    path <- config_value(config, c("icons", p))
+    if (is.null(path) || !identical(tolower(tools::file_ext(path)), ext)) {
+      next
+    }
+    if (!config_file_exists(path)) {
+      from_icon <- !is.null(icon) &&
+        tolower(tools::file_ext(icon)) %in% c("png", ext)
+      signal_missing_config_file(
+        paste0("icons.", p), path,
+        consequence = paste("The", overrides[[p]][["system"]], "build uses the",
+                            if (from_icon) "app" else "default", "icon instead.")
+      )
+      next
+    }
+    fs::file_copy(path.expand(path), fs::path(icons_dir, paste0("icon.", ext)),
+                  overwrite = TRUE)
+  }
+  invisible(as.character(icons_dir))
+}
