@@ -1,0 +1,21 @@
+# A suite of a shinylive app and a system R app: a native stop
+# before the next pick, port 3838 freed and taken again, and a shinylive
+# pick while R stops.
+app:
+  name: "Smoke Suite Mix"
+  slug: "smoke-suite-mix"
+  version: "1.0.0"
+
+build:
+  type: "r-shiny"
+
+apps:
+  - id: live
+    name: "Live"
+    path: "./apps/live"
+    runtime_strategy: shinylive
+
+  - id: native
+    name: "Native"
+    path: "./apps/native"
+    runtime_strategy: system

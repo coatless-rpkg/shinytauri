@@ -1,0 +1,2 @@
+lifecycle:
+  prompt_before_install: true

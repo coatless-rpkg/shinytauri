@@ -1,0 +1,20 @@
+# A suite of two container apps with no container.image: the suite builds
+# its own image, from r-shiny with both apps' packages.
+app:
+  name: "Smoke Suite Container Build"
+  slug: "smoke-suite-container-build"
+  version: "1.0.0"
+
+build:
+  type: "r-shiny"
+
+apps:
+  - id: one
+    name: "One"
+    path: "./apps/one"
+    runtime_strategy: container
+
+  - id: two
+    name: "Two"
+    path: "./apps/two"
+    runtime_strategy: container

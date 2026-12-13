@@ -1,0 +1,319 @@
+# Checks the Tauri wrapper crate, then builds and runs a demo app on each
+# system.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+name: rust.yaml
+
+permissions: read-all
+
+jobs:
+  crate:
+    name: crate (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, windows-latest, ubuntu-22.04]
+    defaults:
+      run:
+        shell: bash
+        working-directory: inst/tauri/wrapper
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Linux packages
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev \
+            build-essential pkg-config file libayatana-appindicator3-dev \
+            librsvg2-dev libdbus-1-dev libgl1-mesa-dri xvfb patchelf
+
+      - name: Rust 1.100.1
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal --component rustfmt,clippy
+          rustup default 1.100.1
+
+      # The real-R tests (tests/real_r.rs) fail rather than skip without R
+      # here.
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: "4.6.2"
+          use-public-rspm: true
+
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets -- -D warnings
+      # DevTools are a crate feature: the crate is checked and
+      # tested with it too.
+      - run: cargo clippy --all-targets --features devtools -- -D warnings
+      - run: cargo test
+        env:
+          SHINYTAURI_TEST_REAL_R: "1"
+      - run: cargo test --features devtools
+        env:
+          SHINYTAURI_TEST_REAL_R: "1"
+
+      - name: Build with the oldest Rust the crate declares (RUST_MIN_VERSION)
+        if: runner.os == 'Linux'
+        run: |
+          rustup toolchain install 1.94.0 --profile minimal
+          cargo +1.94.0 build --locked
+
+  # Not `needs: crate`: a failing crate leg, such as the MSRV build, must not
+  # hold back every system's smoke run.
+  smoke:
+    name: smoke (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, windows-latest, ubuntu-22.04]
+    defaults:
+      run:
+        shell: bash
+    env:
+      SMOKE_OUT: ${{ github.workspace }}/smoke-out
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Linux packages
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev \
+            build-essential pkg-config file libayatana-appindicator3-dev \
+            librsvg2-dev libdbus-1-dev libgl1-mesa-dri xvfb patchelf xdotool
+
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: "4.6.2"
+          use-public-rspm: true
+
+      - name: Long paths before the switch (should be created)
+        if: runner.os == 'Windows'
+        run: Rscript e2e-tests/long-path-probe.R expect-created
+
+      - name: Turn Win32 long paths off, as on a default Windows install
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $key = 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem'
+          "LongPathsEnabled before: $((Get-ItemProperty $key).LongPathsEnabled)" | Tee-Object -Append -FilePath $env:GITHUB_STEP_SUMMARY
+          Set-ItemProperty -Path $key -Name LongPathsEnabled -Value 0 -Type DWord
+          "LongPathsEnabled after: $((Get-ItemProperty $key).LongPathsEnabled)" | Tee-Object -Append -FilePath $env:GITHUB_STEP_SUMMARY
+
+      - name: Long paths after the switch (should be refused)
+        if: runner.os == 'Windows'
+        run: Rscript e2e-tests/long-path-probe.R expect-refused
+
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          extra-packages: any::pkgload, any::shiny, any::bslib
+          install-quarto: false
+
+      - name: Rust 1.100.1
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal
+          rustup default 1.100.1
+
+      - name: Build and run the demo app
+        env:
+          # MSYS2's bash (Rtools', first on PATH after setup-r; Git Bash
+          # does the same) rewrites arguments it takes for paths. It turns
+          # the backslashes in '^https://link\.shinytauri...' into slashes,
+          # so the pattern would never match.
+          # It covers the whole step: its arguments and the environment it
+          # passes to Rscript.exe, so give this step Windows paths only.
+          MSYS_NO_PATHCONV: "1"
+        run: |
+          smoke() {
+            if [ "$RUNNER_OS" = "Linux" ]; then
+              xvfb-run -a -s "-screen 0 1280x1024x24" Rscript e2e-tests/smoke.R "$@"
+            else
+              Rscript e2e-tests/smoke.R "$@"
+            fi
+          }
+          if [ "$RUNNER_OS" = "Windows" ]; then launches="run"; else launches="bundle run"; fi
+          status=0
+          for launch in $launches; do
+            smoke --strategy shinylive --launch "$launch" --launches 2 --out "$SMOKE_OUT" || status=1
+            # The log file's start-up lines. A bundle writes its
+            # log in the real home, so it takes none.
+            system_checks=()
+            if [ "$launch" = "run" ]; then
+              system_checks=(--expect-log '\[INFO\] App starting$'
+                             --expect-log '\[INFO\] Server ready on port [0-9]+$')
+              # Windows' --stop close is taskkill without /F, a window
+              # close: the quit question, answered by SHINYTAURI_QUIT_ANSWER,
+              # then the shutdown screen.
+              if [ "$RUNNER_OS" = "Windows" ]; then
+                system_checks+=(--expect-line '1:\[lifecycle\] shutting_down: Closing application\.\.\.')
+              fi
+            fi
+            smoke --strategy system --launch "$launch" --out "$SMOKE_OUT" "${system_checks[@]}" || status=1
+          done
+          # A second launch while the first copy starts and once its app page
+          # shows: it says the app is running and exits 0.
+          if [ "$RUNNER_OS" != "Windows" ]; then
+            smoke --strategy system --launch run --second-launch --out "$SMOKE_OUT" || status=1
+          fi
+          # A hard kill must leave no R on Windows; elsewhere it is reported.
+          smoke --strategy system --launch run --stop kill --out "$SMOKE_OUT" || status=1
+          # A quit signal before the window is up must stop R too.
+          if [ "$RUNNER_OS" != "Windows" ]; then
+            smoke --strategy system --launch run --stop early --out "$SMOKE_OUT" || status=1
+          fi
+          # On Linux the probe's link gets a real mouse click (--click-at,
+          # inside its 120 px bar): WebKitGTK drops a window that a script
+          # opens without a click. Elsewhere the page clicks it itself, and
+          # also a target="_blank" link and a frame's navigation of the
+          # whole window, which must reach the browser too.
+          probe_opened=()
+          if [ "$RUNNER_OS" != "Linux" ]; then
+            probe_opened=(--expect-opened '^https://blank\.shinytauri\.invalid/$'
+                          --expect-opened '^https://top\.shinytauri\.invalid/$')
+          fi
+          # On Linux each relayed message also reaches Tauri's IPC, which
+          # refuses it; that refusal must not reach the log as a renderer
+          # line.
+          probe_absent=()
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            probe_absent=(--expect-no-line '1:\[renderer\] JSON error: missing field')
+          fi
+          # Its console error must reach the log as a renderer line; on
+          # Windows through the DevTools protocol.
+          smoke --app e2e-tests/ipc-probe --strategy system --launch run --out "$SMOKE_OUT" \
+            --expect-title '^ipc-probe: (refused|no-internals) (refused|no-internals)$' \
+            --expect-blocked 'lifecycle\.html' \
+            --expect-opened '^https://link\.shinytauri\.invalid/$' \
+            "${probe_opened[@]}" \
+            "${probe_absent[@]}" \
+            --expect-frame '^https://frame\.shinytauri\.invalid/$' \
+            --expect-line '1:\[ERROR\] \[renderer\] ipc-probe console check$' \
+            --click-at 100,60 || status=1
+          # The probe's two downloads, clicked by its own script: the run
+          # waits for both `Download finished: ` lines. macOS
+          # and Linux save to the Downloads folder and say where;
+          # Windows saves through WebView2's own download screen. A Linux
+          # runner may have no XDG_DOWNLOAD_DIR, and then every download is
+          # refused, so the step names one. The literal $HOME is for
+          # dirs-sys to expand.
+          download_checks=()
+          if [ "$RUNNER_OS" != "Windows" ]; then
+            mkdir -p "$HOME/Downloads"
+            download_checks=(--expect-line '1:Saved a download to .*report\.csv$'
+                             --expect-line '1:Saved a download to .*link\.csv$')
+          fi
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            user_dirs="${XDG_CONFIG_HOME:-$HOME/.config}/user-dirs.dirs"
+            mkdir -p "$(dirname "$user_dirs")"
+            touch "$user_dirs"
+            grep -v '^[[:blank:]]*XDG_DOWNLOAD_DIR[[:blank:]]*=' "$user_dirs" > "$user_dirs.new" || true
+            echo 'XDG_DOWNLOAD_DIR="$HOME/Downloads"' >> "$user_dirs.new"
+            mv "$user_dirs.new" "$user_dirs"
+          fi
+          smoke --app e2e-tests/ipc-probe --strategy system --launch run --out "$SMOKE_OUT" \
+            --probe-download "${download_checks[@]}" || status=1
+          # A container app with no usable engine ends in an error.
+          if [ "$RUNNER_OS" = "macOS" ]; then
+            smoke --strategy container --launch run --out "$SMOKE_OUT" \
+              --expect-error '^Docker was not found\.' || status=1
+          elif [ "$RUNNER_OS" = "Windows" ]; then
+            smoke --strategy container --launch run --out "$SMOKE_OUT" \
+              --expect-error '^(Cannot connect to Docker|Docker is running Windows containers)' || status=1
+          fi
+          # Suites pick through SHINYTAURI_ANSWERS.
+          smoke --app inst/demos/demo-r-app-suite --strategy shinylive --launch run --out "$SMOKE_OUT" \
+            --answers '[{"type":"select_app","appId":"dashboard"},{"type":"back_to_launcher"},{"type":"select_app","appId":"about"}]' || status=1
+          smoke --app e2e-tests/suite-mix --strategy system --launch run --out "$SMOKE_OUT" \
+            --answers '[{"type":"select_app","appId":"native"},{"type":"back_to_launcher"},{"type":"select_app","appId":"live"},{"type":"back_to_launcher"},{"type":"select_app","appId":"native"}]' \
+            --expect-line '1:mark page_started [0-9]+ms (tauri://localhost|http://tauri\.localhost)/lifecycle\.html\?app=native$' || status=1
+          # On Linux the bundle picks with a real click and goes back with a real Ctrl+L.
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            smoke --app inst/demos/demo-r-app-suite --strategy shinylive --launch bundle --out "$SMOKE_OUT" \
+              --expect-title '^R Shiny Demo Suite$' --click-at 278,230 --key ctrl+l || status=1
+          fi
+          exit "$status"
+
+      - uses: actions/setup-node@v6
+        if: runner.os == 'Linux' && !cancelled()
+        with:
+          node-version: "22"
+
+      - name: Check the page script and the link script with node
+        if: runner.os == 'Linux' && !cancelled()
+        run: |
+          Rscript e2e-tests/check-page-script.R "$RUNNER_TEMP/lifecycle-script.js" "$RUNNER_TEMP/launcher-script.js" "$RUNNER_TEMP/suite-lifecycle-script.js"
+          node --check "$RUNNER_TEMP/lifecycle-script.js"
+          node --check "$RUNNER_TEMP/launcher-script.js"
+          node --check "$RUNNER_TEMP/suite-lifecycle-script.js"
+          node --check inst/tauri/wrapper/src/outside_links.js
+          node --check inst/tauri/wrapper/src/relay.js
+          node --test inst/tauri/wrapper/tests/js/outside-links.test.js inst/tauri/wrapper/tests/js/startup-theme.test.js inst/tauri/wrapper/tests/js/relay.test.js
+
+      - name: The smoke harness tests, with xdotool and a display (Linux)
+        if: runner.os == 'Linux' && !cancelled()
+        run: xvfb-run -a -s "-screen 0 1280x1024x24" Rscript -e 'testthat::test_file("e2e-tests/tests/test-smoke.R", stop_on_failure = TRUE)'
+
+      - name: The R side of the shared fixtures
+        if: runner.os == 'Linux' && !cancelled()
+        run: Rscript -e 'testthat::test_local(filter = "^(suite|container-settings|dependency-fixtures)$", stop_on_failure = TRUE)'
+
+      - name: Linux start-up stall experiment (not gating)
+        if: runner.os == 'Linux' && !cancelled() && hashFiles('smoke-out/linux-demo-single-system-run.command.json') != ''
+        continue-on-error: true
+        run: bash e2e-tests/stall.sh "$SMOKE_OUT/linux-demo-single-system-run.command.json" "$SMOKE_OUT"
+
+      - name: An error reaches the page and the long poll holds
+        if: ${{ !cancelled() }}
+        run: |
+          P="$SMOKE_OUT/demo-single-system/tauri-app"
+          Rscript -e 'p <- commandArgs(TRUE)[1]; d <- jsonlite::read_json(p); d[["packages"]] <- c(unlist(d[["packages"]]), "notapkg123"); jsonlite::write_json(d, p, auto_unbox = TRUE, pretty = TRUE)' "$P/resources/app/dependencies.json"
+          args=(--project "$P" --launch run --out "$SMOKE_OUT" --expect-error 'Failed to install notapkg123:')
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            xvfb-run -a -s "-screen 0 1280x1024x24" Rscript e2e-tests/smoke.R "${args[@]}"
+          else
+            Rscript e2e-tests/smoke.R "${args[@]}"
+          fi
+
+      - name: AppImage without patchelf (not gating)
+        if: runner.os == 'Linux' && !cancelled()
+        continue-on-error: true
+        run: |
+          sudo apt-get remove -y patchelf
+          status=0
+          Rscript -e 'pkgload::load_all(quiet = TRUE)
+            p <- file.path(Sys.getenv("SMOKE_OUT"), "demo-single-system", "tauri-app")
+            triple <- rust_target_triple()
+            run_tauri_cli(ensure_tauri_cli(FALSE), c("build", "--ci", "--target", triple, "--bundles", "appimage"), p,
+                          env = rust_subprocess_env(rust_toolchain(), target_dir = cargo_target_dir("2.13.0", triple)))' || status=$?
+          echo "AppImage build without patchelf: exit $status" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: The five longest paths in the Cargo target folder
+        if: runner.os == 'Windows' && !cancelled()
+        continue-on-error: true
+        run: |
+          dir="$(Rscript -e 'pkgload::load_all(quiet = TRUE); cat(cargo_target_dir("2.13.0", rust_target_triple()))')"
+          python -I -c 'import os, sys
+          root = "\\\\?\\" + os.path.abspath(sys.argv[1])
+          paths = [os.path.join(d, n)[4:] for d, ds, fs in os.walk(root) for n in ds + fs]
+          for p in sorted(paths, key=len, reverse=True)[:5]:
+              print(len(p), p)' "$dir" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: smoke-${{ runner.os }}
+          path: |
+            smoke-out/*.log
+            smoke-out/*.json
+            smoke-out/*.tsv
+            smoke-out/*.txt
+          if-no-files-found: error

@@ -1,0 +1,25 @@
+# A suite of two container apps on one shared container backend. The image is the one the container job's first launch builds,
+# tagged latest right before this suite's row, so nothing is pulled.
+app:
+  name: "Smoke Suite Container"
+  slug: "smoke-suite-container"
+  version: "1.0.0"
+
+build:
+  type: "r-shiny"
+
+container:
+  image: "shinytauri/smoke-demo-single-container"
+  tag: "latest"
+  pull_on_start: false
+
+apps:
+  - id: one
+    name: "One"
+    path: "./apps/one"
+    runtime_strategy: container
+
+  - id: two
+    name: "Two"
+    path: "./apps/two"
+    runtime_strategy: container

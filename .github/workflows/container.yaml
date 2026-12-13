@@ -1,0 +1,139 @@
+# Runs container apps against real Docker (gating) and Podman (not gating
+# yet) on ubuntu-24.04.
+on:
+  push:
+    branches: [main]
+    paths: ["R/**", "inst/**", "e2e-tests/**", "DESCRIPTION", ".github/workflows/container.yaml"]
+  pull_request:
+    branches: [main]
+    paths: ["R/**", "inst/**", "e2e-tests/**", "DESCRIPTION", ".github/workflows/container.yaml"]
+  workflow_dispatch:
+
+name: container.yaml
+
+permissions: read-all
+
+jobs:
+  container:
+    name: ${{ matrix.engine }} (ubuntu-24.04)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    continue-on-error: ${{ matrix.engine == 'podman' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [docker, podman]
+    defaults:
+      run:
+        shell: bash
+    env:
+      SMOKE_OUT: ${{ github.workspace }}/smoke-out
+      ENGINE: ${{ matrix.engine }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Linux packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev \
+            build-essential pkg-config file libayatana-appindicator3-dev \
+            librsvg2-dev libdbus-1-dev libgl1-mesa-dri xvfb patchelf xdotool
+
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: "4.6.2"
+          use-public-rspm: true
+
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          extra-packages: any::pkgload, any::shiny, any::bslib
+          install-quarto: false
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Python packages for the build machine
+        run: python -m pip install shiny
+
+      - name: Rust 1.100.1
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal
+          rustup default 1.100.1
+
+      # A cache of its own: runtimes.yaml builds on ubuntu-22.04, and runner.os
+      # is Linux for both, so a shared key would mix two images' libraries.
+      - name: The Cargo target folder
+        run: |
+          ct="$(Rscript -e 'pkgload::load_all(quiet = TRUE); cat(cargo_target_dir("2.13.0", rust_target_triple()))')"
+          echo "CT=$ct" >> "$GITHUB_ENV"
+
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ${{ env.CT }}
+            !${{ env.CT }}/*/release/bundle
+            !${{ env.CT }}/*/release/resources
+          key: cargo-target-ubuntu-24.04-${{ runner.arch }}-tauri-2.13.0-rust-1.100.1-${{ hashFiles('inst/tauri/wrapper/Cargo.lock') }}
+
+      # Only this job's engine: a broken other engine must not fail this job.
+      - name: The engine on this runner
+        run: |
+          "$ENGINE" version
+
+      - name: Build and run container apps
+        run: |
+          mkdir -p "$SMOKE_OUT"
+          # shell: bash runs with -eo pipefail, so a failed smoke still fails the pipe.
+          # A first launch pulls and builds the image, and the wrapper alone allows
+          # 180 s for readiness, so each launch gets 1200 s, not the default 120 s.
+          smoke() {
+            xvfb-run -a -s "-screen 0 1280x1024x24" Rscript e2e-tests/smoke.R --out "$SMOKE_OUT" --timeout 1200 "$@" 2>&1 |
+              tee -a "$SMOKE_OUT/verdicts.txt"
+          }
+          status=0
+          P="$SMOKE_OUT/demo-single-container/tauri-app"
+          # Launch 1 builds the image and launch 2 reuses it.
+          smoke --strategy container --engine "$ENGINE" --app inst/demos/demo-single \
+            --launch run --launches 2 \
+            --expect-line '1:needs a build' --expect-line '2:is current \(label' || status=1
+          # The AppImage, with the same Dockerfile, reuses it too.
+          smoke --project "$P" --launch bundle --expect-line '1:is current \(label' || status=1
+          # A kill of the container after ready is reported as stopped unexpectedly.
+          smoke --project "$P" --launch run --kill-container || status=1
+          # An edited Dockerfile rebuilds.
+          echo "# edited by container.yaml" >> "$P/resources/dockerfiles/Dockerfile" || status=1
+          smoke --project "$P" --launch run --expect-line '1:needs a build' || status=1
+          # A Python app.
+          smoke --strategy container --engine "$ENGINE" --app e2e-tests/py-min \
+            --launch run --launches 2 \
+            --expect-line '1:needs a build' --expect-line '2:is current \(label' || status=1
+          # A suite of two container apps on the image launch 1 built. R tagged
+          # that image with the R version; the suite asks for :latest.
+          TAG=$(Rscript -e 'cat(jsonlite::read_json(commandArgs(TRUE))[["backend_config"]][["container_tag"]])' "$P/resources/shinytauri.json") || status=1
+          "$ENGINE" tag "shinytauri/smoke-demo-single-container:$TAG" shinytauri/smoke-demo-single-container:latest || status=1
+          smoke --strategy container --engine "$ENGINE" --app e2e-tests/suite-container --launch run \
+            --answers '[{"type":"select_app","appId":"one"},{"type":"back_to_launcher"},{"type":"select_app","appId":"two"},{"type":"back_to_launcher"},{"type":"select_app","appId":"one"}]' || status=1
+          # A Bioconductor app's own image, with Biostrings from Posit Package Manager.
+          smoke --strategy container --engine "$ENGINE" --app inst/demos/demo-bioc --launch run \
+            --expect-line '1:needs a build' || status=1
+          # A suite without container.image builds its own image with both apps' packages.
+          smoke --strategy container --engine "$ENGINE" --app e2e-tests/suite-container-build --launch run \
+            --expect-line '1:Image shinytauri/smoke-suite-container-build:[^ ]+ needs a build' \
+            --answers '[{"type":"select_app","appId":"one"},{"type":"back_to_launcher"},{"type":"select_app","appId":"two"}]' || status=1
+          exit "$status"
+
+      - name: What the engine holds afterwards (not gating)
+        if: always()
+        continue-on-error: true
+        run: |
+          "$ENGINE" ps -a
+          "$ENGINE" images
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: container-${{ matrix.engine }}
+          path: |
+            smoke-out/*.log
+            smoke-out/verdicts.txt

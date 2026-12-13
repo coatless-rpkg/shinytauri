@@ -1,0 +1,297 @@
+# Builds and runs an app under each runtime strategy on each system: R and
+# Python bundled and auto-download, Python system and shinylive, and on Linux
+# the install prompts, the runtime picker and the system libraries. Windows
+# runs one install prompt too, the Bioconductor one (prompt-bioc).
+on:
+  push:
+    branches: [main]
+    paths: ["R/**", "inst/**", "e2e-tests/**", "DESCRIPTION", ".github/workflows/runtimes.yaml"]
+  pull_request:
+    branches: [main]
+    paths: ["R/**", "inst/**", "e2e-tests/**", "DESCRIPTION", ".github/workflows/runtimes.yaml"]
+  workflow_dispatch:
+
+name: runtimes.yaml
+
+permissions: read-all
+
+jobs:
+  runtimes:
+    name: runtimes (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    # Windows compiles again for each export and each run after an edit (about
+    # 2 minutes each). With the suite rows and the prompt-bioc row (an export,
+    # then a run of two launches) its estimate is about 65 minutes.
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, windows-latest, ubuntu-22.04]
+    defaults:
+      run:
+        shell: bash
+    env:
+      SMOKE_OUT: ${{ github.workspace }}/smoke-out
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Linux packages
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev \
+            build-essential pkg-config file libayatana-appindicator3-dev \
+            librsvg2-dev libdbus-1-dev libgl1-mesa-dri xvfb patchelf xdotool
+
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: "4.6.2"
+          use-public-rspm: true
+
+      - name: Long paths before the switch (should be created)
+        if: runner.os == 'Windows'
+        run: Rscript e2e-tests/long-path-probe.R expect-created
+
+      - name: Turn Win32 long paths off, as on a default Windows install
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $key = 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem'
+          "LongPathsEnabled before: $((Get-ItemProperty $key).LongPathsEnabled)" | Tee-Object -Append -FilePath $env:GITHUB_STEP_SUMMARY
+          Set-ItemProperty -Path $key -Name LongPathsEnabled -Value 0 -Type DWord
+          "LongPathsEnabled after: $((Get-ItemProperty $key).LongPathsEnabled)" | Tee-Object -Append -FilePath $env:GITHUB_STEP_SUMMARY
+
+      - name: Long paths after the switch (should be refused)
+        if: runner.os == 'Windows'
+        run: Rscript e2e-tests/long-path-probe.R expect-refused
+
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          extra-packages: any::pkgload, any::shiny, any::bslib
+          install-quarto: false
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      # numpy and matplotlib stay missing, so demo-py-single's system runs go
+      # through the installer.
+      - name: Python packages for the build machine
+        run: python -m pip install shiny shinylive==0.8.13
+
+      - name: Rust 1.100.1
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal
+          rustup default 1.100.1
+
+      # Never on Windows, whose builds are the long-path check.
+      - name: The Cargo target folder (macOS and Linux)
+        if: runner.os != 'Windows'
+        run: |
+          ct="$(Rscript -e 'pkgload::load_all(quiet = TRUE); cat(cargo_target_dir("2.13.0", rust_target_triple()))')"
+          echo "CT=$ct" >> "$GITHUB_ENV"
+
+      - uses: actions/cache@v6
+        if: runner.os != 'Windows'
+        with:
+          path: |
+            ${{ env.CT }}
+            !${{ env.CT }}/*/release/bundle
+            !${{ env.CT }}/*/release/resources
+          key: cargo-target-${{ runner.os }}-${{ runner.arch }}-tauri-2.13.0-rust-1.100.1-${{ hashFiles('inst/tauri/wrapper/Cargo.lock') }}
+
+      - name: Runtime picker, a second R (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo mkdir -p /opt/R/4.5.0/bin
+          sudo ln -s /opt/R/4.6.2/bin/Rscript /opt/R/4.5.0/bin/Rscript
+
+      - name: Build and run each runtime path
+        env:
+          # MSYS2's bash (Rtools', first on PATH after setup-r; Git Bash
+          # does the same) rewrites arguments it takes for paths, as it did
+          # to '^https://link\.shinytauri...' in rust.yaml's smoke step.
+          # It covers the whole step: its arguments and the environment it
+          # passes to Rscript.exe, so give this step Windows paths only.
+          MSYS_NO_PATHCONV: "1"
+        run: |
+          smoke() {
+            if [ "$RUNNER_OS" = "Linux" ]; then
+              xvfb-run -a -s "-screen 0 1280x1024x24" Rscript e2e-tests/smoke.R "$@"
+            else
+              Rscript e2e-tests/smoke.R "$@"
+            fi
+          }
+          # Bundle launches keep the real home. Clear what the smoke apps
+          # leave there before the first one and at the end, so that launch 1
+          # downloads and installs again.
+          clear_real_home() {
+            rm -rf ~/.shinytauri/runtimes/Python-3.14.10 \
+              ~/.shinytauri/venvs/smoke-demo-py-single-system \
+              ~/.shinytauri/apps/smoke-demo-py-single-system \
+              ~/.shinytauri/apps/smoke-py-min-bundled \
+              ~/.shinytauri/venvs/smoke-py-min-auto-download \
+              ~/.shinytauri/apps/smoke-py-min-auto-download \
+              ~/.shinytauri/apps/demo-py-app-suite \
+              ~/.shinytauri/venvs/demo-py-app-suite
+          }
+          # A Bioconductor system app: the release for this R, BiocVersion first. The Linux and Windows blocks below both run this one row.
+          prompt_bioc() {
+            smoke --app e2e-tests/prompt-bioc --strategy system --launch run --launches 2 --out "$SMOKE_OUT" \
+              --answers '[{"type":"install","libPath":"app-local"}]' \
+              --expect-line '1:awaiting_install_confirmation: 2 packages need to be installed missing=BiocVersion,ProtGenerics' \
+              --expect-line '1:checking_packages: Choosing the Bioconductor release for R 4\.6' \
+              --expect-line '1:installing_packages: Installing BiocVersion\.\.\. 1/2' \
+              --expect-line '1:installing_packages: Installing ProtGenerics\.\.\. 2/2' \
+              --expect-no-line 2:awaiting_install_confirmation --expect-no-line 2:installing_packages
+          }
+          # Windows builds the NSIS installer but launches only the binary.
+          if [ "$RUNNER_OS" = "Windows" ]; then bundled_launches="run"; else bundled_launches="bundle run"; fi
+          # On Linux, Python's system and auto-download launches go through
+          # the AppImage.
+          if [ "$RUNNER_OS" = "Linux" ]; then py_launch="bundle"; else py_launch="run"; fi
+          # Which Python the Windows image puts first is unverified; this
+          # line names it.
+          found_py=()
+          if [ "$RUNNER_OS" = "Windows" ]; then found_py=(--expect-line '1:runtime_found: Found Python: '); fi
+          if [ "$RUNNER_OS" = "Linux" ]; then clear_real_home; fi
+          status=0
+
+          # Portable R has no Linux build; a testthat test covers Linux.
+          if [ "$RUNNER_OS" != "Linux" ]; then
+            for launch in $bundled_launches; do
+              smoke --strategy bundled --launch "$launch" --out "$SMOKE_OUT" \
+                --expect-no-line 1:checking_packages || status=1
+            done
+            smoke --strategy auto-download --launch run --launches 2 --out "$SMOKE_OUT" \
+              --expect-line 1:downloading_runtime --expect-no-line 2:downloading_runtime || status=1
+          fi
+
+          smoke --app inst/demos/demo-py-single --strategy system --launch "$py_launch" --launches 2 --out "$SMOKE_OUT" \
+            --expect-line 1:installing_packages --expect-no-line 2:installing_packages "${found_py[@]}" || status=1
+          for launch in $bundled_launches; do
+            smoke --app e2e-tests/py-min --strategy bundled --launch "$launch" --out "$SMOKE_OUT" \
+              --expect-no-line '1:Creating Python virtual environment' || status=1
+          done
+          smoke --app e2e-tests/py-min --strategy auto-download --launch "$py_launch" --launches 2 --out "$SMOKE_OUT" \
+            --expect-line 1:downloading_runtime --expect-no-line 2:downloading_runtime || status=1
+          smoke --app inst/demos/demo-py-single --strategy shinylive --launch run --out "$SMOKE_OUT" || status=1
+
+          # Suites: one download for three R apps, and a bundled Python suite.
+          if [ "$RUNNER_OS" != "Linux" ]; then
+            smoke --app inst/demos/demo-r-app-suite --strategy auto-download --launch run --out "$SMOKE_OUT" \
+              --answers '[{"type":"select_app","appId":"dashboard"}]' --expect-line 1:downloading_runtime || status=1
+            smoke --app inst/demos/demo-py-app-suite --strategy bundled --launch run --out "$SMOKE_OUT" \
+              --answers '[{"type":"select_app","appId":"dashboard"}]' || status=1
+          else
+            smoke --app inst/demos/demo-py-app-suite --strategy bundled --launch bundle --out "$SMOKE_OUT" \
+              --expect-title '^Python Shiny Demo Suite$' --click-at 278,230 || status=1
+          fi
+
+          # The prompts and the picker on Linux, answered through
+          # SHINYTAURI_ANSWERS or a saved preference. Windows runs only the
+          # Bioconductor prompt (prompt_bioc); there and on macOS the Rust
+          # tests cover the rest.
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            smoke --app e2e-tests/prompt-r --strategy system --launch run --launches 2 --out "$SMOKE_OUT" \
+              --answers '[{"type":"install","libPath":"app-local"}]' \
+              --expect-line 1:awaiting_install_confirmation --expect-line 1:installing_packages \
+              --expect-no-line 2:awaiting_install_confirmation --expect-no-line 2:installing_packages || status=1
+            smoke --app e2e-tests/prompt-r --strategy system --launch run --out "$SMOKE_OUT" \
+              --prefs '{"lib_path":"app-local"}' \
+              --expect-no-line 1:awaiting_install_confirmation --expect-line 1:installing_packages || status=1
+            smoke --app e2e-tests/prompt-py --strategy system --launch run --launches 2 --out "$SMOKE_OUT" \
+              --answers '[{"type":"install","libPath":"app-local"}]' \
+              --expect-line 1:awaiting_install_confirmation --expect-line 1:installing_packages \
+              --expect-no-line 2:awaiting_install_confirmation --expect-no-line 2:installing_packages || status=1
+            prompt_bioc || status=1
+            smoke --app e2e-tests/picker-r --strategy system --launch run --launches 2 --out "$SMOKE_OUT" \
+              --answers '[{"type":"select_runtime","runtimePath":"/opt/R/4.5.0/bin/Rscript"}]' \
+              --expect-line '1:runtime_found: Selected R: /opt/R/4\.5\.0/bin/Rscript' \
+              --expect-line '2:runtime_found: Using saved R: /opt/R/4\.5\.0/bin/Rscript' \
+              --expect-no-line 2:runtime_versions_found || status=1
+            clear_real_home
+          fi
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            prompt_bioc || status=1
+          fi
+          exit "$status"
+
+      # After Skip, R stops at library(rematch) before the page is ready,
+      # which is server_crashed. rematch is named only in
+      # detail.stderr, which no debug line carries.
+      - name: System libraries and Skip (Linux)
+        if: runner.os == 'Linux' && !cancelled()
+        run: |
+          P="$SMOKE_OUT/prompt-r-system/tauri-app"
+          Rscript -e 'p <- commandArgs(TRUE)[1]; d <- jsonlite::read_json(p); d[["system_deps"]] <- list(debian = list("libshinytauri-none-dev")); jsonlite::write_json(d, p, auto_unbox = TRUE, pretty = TRUE)' "$P/resources/app/dependencies.json"
+          xvfb-run -a -s "-screen 0 1280x1024x24" Rscript e2e-tests/smoke.R \
+            --project "$P" --launch run --home "$SMOKE_OUT/sysdeps-home" \
+            --answers '[{"type":"skip_install"}]' \
+            --expect-line '1:awaiting_install_confirmation: .* system_deps=libshinytauri-none-dev' \
+            --expect-error 'R process exited unexpectedly \(code 1\)' --out "$SMOKE_OUT"
+
+      # A wrong sha256, then an unreachable URL, in each auto-download
+      # project's runtime manifest, each launched with a fresh home.
+      - name: Download errors
+        if: ${{ !cancelled() }}
+        env:
+          # As in the build step: Windows paths only.
+          MSYS_NO_PATHCONV: "1"
+        run: |
+          smoke() {
+            if [ "$RUNNER_OS" = "Linux" ]; then
+              xvfb-run -a -s "-screen 0 1280x1024x24" Rscript e2e-tests/smoke.R "$@"
+            else
+              Rscript e2e-tests/smoke.R "$@"
+            fi
+          }
+          names="py-min-auto-download"
+          if [ "$RUNNER_OS" != "Linux" ]; then names="demo-single-auto-download $names"; fi
+          status=0
+          for name in $names; do
+            P="$SMOKE_OUT/$name/tauri-app"
+            M="$P/resources/app/runtime-manifest.json"
+            Rscript -e 'p <- commandArgs(TRUE)[1]; d <- jsonlite::read_json(p); d[["sha256"]] <- strrep("0", 64); jsonlite::write_json(d, p, auto_unbox = TRUE, pretty = TRUE)' "$M"
+            smoke --project "$P" --launch run --home "$SMOKE_OUT/$name-sha-home" --out "$SMOKE_OUT" \
+              --expect-error 'Download integrity check failed' || status=1
+            Rscript -e 'p <- commandArgs(TRUE)[1]; d <- jsonlite::read_json(p); d[["download_url"]] <- "https://127.0.0.1:9/runtime.tar.gz"; jsonlite::write_json(d, p, auto_unbox = TRUE, pretty = TRUE)' "$M"
+            smoke --project "$P" --launch run --home "$SMOKE_OUT/$name-url-home" --out "$SMOKE_OUT" \
+              --expect-error 'no internet connection was detected' || status=1
+          done
+          exit "$status"
+
+      - name: The five longest paths in the Cargo target folder
+        if: runner.os == 'Windows' && !cancelled()
+        continue-on-error: true
+        run: |
+          dir="$(Rscript -e 'pkgload::load_all(quiet = TRUE); cat(cargo_target_dir("2.13.0", rust_target_triple()))')"
+          python -I -c 'import os, sys
+          root = "\\\\?\\" + os.path.abspath(sys.argv[1])
+          paths = [os.path.join(d, n)[4:] for d, ds, fs in os.walk(root) for n in ds + fs]
+          for p in sorted(paths, key=len, reverse=True)[:5]:
+              print(len(p), p)' "$dir" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # cache_remove()'s fs::dir_delete() with long paths off is what a user's
+      # machine runs. On Windows it deletes target/<triple> and keeps the
+      # host output beside it.
+      - name: Remove the Cargo target folder with long paths off (Windows)
+        if: runner.os == 'Windows' && !cancelled()
+        run: |
+          Rscript -e 'pkgload::load_all(quiet = TRUE); stopifnot(cache_remove("cargo-target", "2.13.0", "win", "x64"))'
+          dir="$(Rscript -e 'pkgload::load_all(quiet = TRUE); t <- rust_target_triple(); cat(file.path(cargo_target_dir("2.13.0", t), t))')"
+          if [ -e "$dir" ]; then
+            echo "cache_remove() left $dir"
+            exit 1
+          fi
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: runtimes-${{ runner.os }}
+          path: |
+            smoke-out/*.log
+            smoke-out/*.json
+            smoke-out/*.tsv
+            smoke-out/*.txt
+          if-no-files-found: error
