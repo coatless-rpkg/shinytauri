@@ -1,0 +1,4 @@
+inst/dockerfiles/** text eol=lf
+*.sh text eol=lf
+inst/tauri/wrapper/tests/fixtures/** text eol=lf
+inst/tauri/wrapper/tests/fixtures/tls/** -text

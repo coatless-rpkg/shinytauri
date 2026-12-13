@@ -1,0 +1,17 @@
+.Rproj.user
+.Rhistory
+.RData
+.Ruserdata
+/_site/
+.DS_Store
+*-app
+e2e-tests/node_modules/
+e2e-tests/playwright-report/
+e2e-tests/test-results/
+target/
+/.quarto/
+vignettes/*_files/
+inst/tauri/wrapper/target/
+inst/tauri/wrapper/gen/
+inst/tauri/wrapper/permissions/
+/smoke-out/

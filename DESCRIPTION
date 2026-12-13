@@ -1,0 +1,48 @@
+Package: shinytauri
+Title: Export 'Shiny' Applications as Desktop Apps using 'Tauri'
+Version: 0.0.0.9000
+Authors@R: c(
+    person("James Joseph", "Balamuta",
+            email = "james.balamuta@gmail.com", 
+            role = c("aut", "cre", "cph"),
+            comment = c(ORCID = "0000-0003-2826-8458")
+           ),
+    person("FenTouXunGui", role = "ctb")
+    )
+Description: Provides tools to export 'Shiny' applications written in 'R' or
+    'Python' as standalone desktop applications using 'Tauri'. The
+    applications run as native, cross-platform programs. Depending on the
+    runtime strategy chosen, end users do not need 'R' or 'Python' installed on
+    their machine.
+License: AGPL (>= 3)
+URL: https://r-pkg.thecoatlessprofessor.com/shinytauri/, https://github.com/coatless-rpkg/shinytauri
+BugReports: https://github.com/coatless-rpkg/shinytauri/issues
+Depends: R (>= 4.5.0)
+Imports:
+    cli (>= 3.6.6),
+    fs (>= 2.1.0),
+    grDevices,
+    jsonlite (>= 2.0.0),
+    pkgcache (>= 2.2.0),
+    rappdirs (>= 0.3.4),
+    rlang (>= 1.1.0),
+    whisker (>= 0.4.1),
+    processx (>= 3.9.0),
+    stats,
+    tools,
+    utils,
+    yaml (>= 2.3.12)
+Suggests:
+    bslib (>= 0.6.0),
+    testthat (>= 3.3.2),
+    mockery (>= 0.4.5),
+    quarto (>= 1.5.1),
+    renv (>= 1.2.3),
+    shinylive (>= 0.5.0),
+    withr (>= 3.0.3)
+VignetteBuilder: quarto
+SystemRequirements: Rust (>= 1.94.0), Cargo; on Linux webkit2gtk-4.1
+Encoding: UTF-8
+Roxygen: list(markdown = TRUE)
+Config/testthat/edition: 3
+Config/roxygen2/version: 8.1.1
