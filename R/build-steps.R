@@ -1,0 +1,169 @@
+#' Build a prepared Tauri project for its targets
+#'
+#' The tail that [build_tauri_app()] and [build_multi_app()] share, run once
+#' the project holds its app files and [process_templates()] has run. It
+#' writes `src-tauri/Cargo.toml` ([write_cargo_toml()]),
+#' `src-tauri/shinytauri-build.json`, which names the Rust version that
+#' [run_tauri_app()] builds with again, `tauri.conf.json` with the bundles of
+#' [default_bundles()], and the icons ([write_tauri_icons()]). Then it builds
+#' each target with [tauri_build_bundles()] into `<output_dir>/dist`, or, for
+#' several architectures, into `<output_dir>/dist/<Rust target>`, since the
+#' two Mac builds both make `<productName>.app`. The copy of the resources
+#' that tauri-build leaves in the shared target folder is deleted before and
+#' after each build ([clear_resource_copy()]).
+#'
+#' @param output_dir Character. The Tauri project directory.
+#' @param platform Character. The target platform. The callers have checked
+#'   with [check_tauri_build_host()] that it is this system.
+#' @param arch Character vector of target architectures.
+#' @param sign Logical whether to code-sign the build. Not supported
+#'   yet: the build is unsigned, as [warn_sign_and_updates()] has said.
+#' @param config List. The effective configuration, or `NULL`.
+#' @param verbose Logical whether to show progress.
+#' @param identity List. The app's identity, from [tauri_identity()].
+#' @param cli Character. Path to `cargo-tauri`, from [ensure_tauri_cli()].
+#' @param icon Character. Path to the app icon, or `NULL`.
+#' @return The `dist` folder, invisibly. Stops with class
+#'   `shinytauri_build_failed`, whose parent is the error of the step that
+#'   failed.
+#'
+#' @keywords internal
+build_for_platforms <- function(output_dir, platform, arch, sign = FALSE,
+                                config = NULL, verbose = TRUE, identity, cli,
+                                icon = NULL) {
+  tryCatch({
+    locked <- write_cargo_toml(output_dir, identity$tauri_version)
+    jsonlite::write_json(list(rust_version = config$rust$version),
+                         fs::path(output_dir, "src-tauri", "shinytauri-build.json"),
+                         auto_unbox = TRUE, null = "null")
+    bundles <- default_bundles(platform)
+    write_tauri_conf(output_dir, tauri_conf(identity$product_name, identity$app_slug,
+                                            identity$version, identity$identifier,
+                                            config, bundles))
+    write_tauri_icons(output_dir, icon, config, cli, platform, verbose = verbose)
+
+    triples <- unique(vapply(arch, function(a) rust_target_triple(platform, a), ""))
+    rust <- rust_toolchain(config$rust$version)
+    for (triple in triples) {
+      dest <- if (length(triples) > 1) {
+        fs::path(output_dir, "dist", triple)
+      } else {
+        fs::path(output_dir, "dist")
+      }
+      if (verbose) cli::cli_alert_info("Building for {.val {triple}}...")
+      # tauri-build copies the resources into the shared target folder, and
+      # nothing reads that copy. Clear it first, in case a build was killed
+      # halfway, and again when the build ends, however it ends. A failed
+      # delete only warns, so it never replaces the build's own result.
+      target_dir <- cargo_target_dir(identity$tauri_version, triple)
+      clear_resource_copy(target_dir, triple)
+      tryCatch(
+        tauri_build_bundles(output_dir, cli, triple, identity$tauri_version, bundles,
+                            locked, rust, dest, verbose = verbose),
+        finally = clear_resource_copy(target_dir, triple)
+      )
+    }
+  }, error = function(e) {
+    cli::cli_abort("Failed to build Tauri application", parent = e,
+                   class = "shinytauri_build_failed")
+  })
+  invisible(fs::path(output_dir, "dist"))
+}
+
+#' The folder of a Tauri bundle
+#'
+#' tauri-bundler writes each kind of bundle into its own folder under
+#' `<target>/<triple>/release/bundle/`.
+#'
+#' @param kind Character. A bundle from [default_bundles()]: `"app"`,
+#'   `"dmg"`, `"nsis"` or `"appimage"`.
+#' @return Character. The folder name: `"macos"` for the app, otherwise
+#'   `kind` itself.
+#' @keywords internal
+bundle_folder <- function(kind) {
+  switch(kind,
+    app = "macos",
+    dmg = "dmg",
+    nsis = "nsis",
+    appimage = "appimage"
+  )
+}
+
+#' The names of a Tauri bundle's files
+#'
+#' tauri-bundler leaves its work files beside the bundles, such as
+#' `dmg/bundle_dmg.sh` and `appimage/<productName>.AppDir/`, so only the
+#' names that match are bundles.
+#'
+#' @inheritParams bundle_folder
+#' @return Character. A regular expression for the bundle's file names.
+#' @keywords internal
+bundle_pattern <- function(kind) {
+  switch(kind,
+    app = "\\.app$",
+    dmg = "\\.dmg$",
+    nsis = "-setup\\.exe$",
+    appimage = "\\.AppImage$"
+  )
+}
+
+#' Build a Tauri project's bundles for one target and copy them
+#'
+#' Runs `cargo-tauri build` for `triple` in the target folder that
+#' [cargo_target_dir()] gives, then copies the bundles it wrote into `dest`.
+#' That folder is shared by every app built with the same Tauri version for
+#' the same target, so the bundle folder is deleted first: the bundles of the
+#' app built before this one must not reach `dest`. A `.app` folder is
+#' copied whole.
+#'
+#' @param output_dir Character. The generated Tauri project directory.
+#' @param cli Character. Path to `cargo-tauri`, from [ensure_tauri_cli()].
+#' @param triple Character. The Rust target, such as
+#'   `"aarch64-apple-darwin"`.
+#' @param tauri_version Character. The Tauri version, from
+#'   [resolve_tauri_build_version()].
+#' @param bundles Character vector. The bundles to build, from
+#'   [default_bundles()].
+#' @param locked Logical. Whether cargo builds with `--locked`, as when
+#'   [write_cargo_toml()] copied the lock.
+#' @param rust List. The toolchain from [rust_toolchain()].
+#' @param dest Character. The folder to copy the bundles into. It is created
+#'   when missing.
+#' @param verbose Logical. Whether to show the CLI's output.
+#' @return Character vector. The paths of the copies in `dest`.
+#' @keywords internal
+tauri_build_bundles <- function(output_dir, cli, triple, tauri_version, bundles,
+                                locked, rust, dest, verbose = TRUE) {
+  target_dir <- cargo_target_dir(tauri_version, triple)
+  bundle_dir <- fs::path(target_dir, triple, "release", "bundle")
+  if (fs::dir_exists(bundle_dir)) {
+    fs::dir_delete(bundle_dir)
+  }
+
+  args <- c("build", "--ci", "--target", triple,
+            "--bundles", paste(bundles, collapse = ","),
+            if (locked) c("--", "--locked"))
+  # `--ci` does not set CI, and the macOS disk image script reads only CI:
+  # without CI=true it asks Finder to lay out the window, which waits on a
+  # macOS permission prompt or fails. The cost is a plain window layout.
+  env <- c(rust_subprocess_env(rust, target_dir = target_dir) %||% "current",
+           CI = "true")
+  run_tauri_cli(cli, args, output_dir, env = env, verbose = verbose)
+
+  fs::dir_create(dest)
+  copied <- character(0)
+  for (kind in bundles) {
+    found <- list.files(fs::path(bundle_dir, bundle_folder(kind)),
+                        pattern = bundle_pattern(kind), full.names = TRUE)
+    for (from in found) {
+      to <- fs::path(dest, basename(from))
+      if (fs::is_dir(from)) {
+        fs::dir_copy(from, to, overwrite = TRUE)
+      } else {
+        fs::file_copy(from, to, overwrite = TRUE)
+      }
+      copied <- c(copied, as.character(to))
+    }
+  }
+  copied
+}
