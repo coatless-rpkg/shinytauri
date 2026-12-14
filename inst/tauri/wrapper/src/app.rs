@@ -14,7 +14,8 @@ use std::time::{Duration, Instant, SystemTime};
 use tauri::async_runtime::{self, JoinHandle};
 use tauri::menu::Menu;
 use tauri::{
-    AppHandle, LogicalSize, Manager, PackageInfo, RunEvent, WebviewWindow, Window, WindowEvent,
+    AppHandle, LogicalSize, Manager, PackageInfo, RESTART_EXIT_CODE, RunEvent, WebviewWindow,
+    Window, WindowEvent,
 };
 use tokio::sync::{Notify, watch};
 use tokio::time::timeout;
@@ -26,8 +27,8 @@ use crate::backend::{self, Backend, Discoveries, StartError};
 use crate::commands;
 use crate::config::{
     self, ANSWERS_ENV, ConfigError, DEVTOOLS_ENV, HOME_ENV, NO_OPEN_ENV, QUIT_ANSWER_ENV,
-    QuitAnswer, RESOURCES_ENV, ShellConfig, ShellSettings, THEME_ENV, WindowSize, WindowTheme,
-    load_config, resolve_resources_dir,
+    QuitAnswer, RESOURCES_ENV, ShellConfig, ShellSettings, THEME_ENV, UPDATE_FEED_ENV, WindowSize,
+    WindowTheme, load_config, resolve_resources_dir,
 };
 use crate::crash::crash_observer;
 use crate::debug::{self, Level, mark};
@@ -46,7 +47,9 @@ use crate::session::Session;
 use crate::shell::{self, LAUNCHER_PAGE, LIFECYCLE_PAGE, MAIN_LABEL, WindowShell};
 use crate::status::{Phase, Status, StatusLog};
 use crate::suite::{Sender, Suite, SuiteParts};
-use crate::tray;
+use crate::tray::{self, Heard, TrayFeed};
+use crate::updater::{self, ThisApp};
+use crate::updates::{INSTALL_WAIT, InstallGate, Running, Updates};
 use crate::urls::{NavPolicy, shell_page_url};
 use crate::usage;
 use crate::usage_window::{self, Feed};
@@ -110,6 +113,8 @@ pub struct AppState {
     /// What the tray makes of a close of the main window; `None`
     /// until the tray is built, and for the whole run when it is not.
     pub(crate) tray_close: Mutex<TrayClose>,
+    /// Where the tray hears of the run; nothing reads it without one.
+    pub(crate) tray_feed: Arc<TrayFeed>,
     /// The readings the Resource Usage page pulls.
     pub(crate) usage: Arc<Feed>,
     /// The task that takes them, while the Resource Usage window is open;
@@ -127,6 +132,14 @@ pub struct AppState {
     /// Notified when the shutdown screen has loaded, which starts the
     /// quit's stop.
     pub(crate) quit_shown: Arc<Notify>,
+    /// The app's updates. Set in `setup`, and never when updates are
+    /// off.
+    pub(crate) updates: OnceLock<Arc<Updates<ThisApp>>>,
+    /// Holds closes and exits while the app hands over to an update.
+    pub(crate) install_gate: InstallGate,
+    /// The lock that makes this the only running copy; `None` when it could
+    /// not be taken, and once the next copy may have it.
+    pub(crate) instance_lock: Mutex<Option<InstanceLock>>,
     /// The console relay's caps, shared by the window's page loads and the
     /// page's messages.
     pub(crate) relay: Arc<Relay>,
@@ -190,7 +203,7 @@ impl Startup {
         Some(window_state::path(home, &slug))
     }
 
-    /// The menu, tray and About settings and their WARN texts;
+    /// The menu, tray, About and update settings and their WARN texts;
     /// upstream's defaults when the settings were refused.
     fn shell_settings(&self) -> (ShellSettings, Vec<String>) {
         self.config()
@@ -261,7 +274,7 @@ pub fn run() {
     #[cfg(unix)]
     let signals = QuitSignals::listen();
 
-    let ctx = tauri::generate_context!();
+    let mut ctx = tauri::generate_context!();
     let exe_dir = tauri::utils::platform::current_exe()
         .ok()
         .and_then(|exe| exe.parent().map(Path::to_path_buf));
@@ -288,7 +301,7 @@ pub fn run() {
         .as_deref()
         .unwrap_or(&ctx.package_info().name);
     let app_name = started.app_name(product_name).to_owned();
-    let (_instance_lock, instance, instance_warning) =
+    let (instance_lock, instance, instance_warning) =
         single_instance(&ctx.config().identifier, &home, &app_name, &focus);
     let log_dir = open_log(&started, &home);
     // Read before `started` gives its settings to the backend or the suite.
@@ -302,6 +315,22 @@ pub fn run() {
     for warning in instance_warning.iter().chain(&settings_warnings) {
         debug::log(Level::Warn, warning);
     }
+    let feed = config::update_feed(env::var(UPDATE_FEED_ENV).ok().as_deref(), from_cargo);
+    let plugins = &mut ctx.config_mut().plugins.0;
+    let update_plugin = updater::plugin_settings(
+        settings.updates,
+        plugins.get(updater::PLUGIN),
+        feed.as_ref(),
+    )
+    .unwrap_or_else(|warning| {
+        debug::log(Level::Warn, &warning);
+        None
+    });
+    let updates_on = update_plugin.is_some();
+    if let Some(update_plugin) = update_plugin {
+        plugins.insert(updater::PLUGIN.to_owned(), update_plugin);
+    }
+    let running = Running::of(from_cargo, feed.is_some(), updater::runs_packaged());
     let in_suite = matches!(started, Startup::Suite { .. });
     let menu_input = MenuInput {
         os: Os::current(),
@@ -309,6 +338,7 @@ pub fn run() {
         menu: settings.menu.clone(),
         suite: in_suite,
         devtools_built: cfg!(feature = "devtools"),
+        updates: updates_on,
         refused: matches!(started, Startup::Refused(_)),
     };
     let menu_entries = menus::spec(&menu_input).unwrap_or_default();
@@ -430,6 +460,7 @@ pub fn run() {
         zoom: Mutex::new(0.0),
         log_dir,
         tray_close: Mutex::new(TrayClose::None),
+        tray_feed,
         usage: Arc::new(Feed::default()),
         usage_sampler: Mutex::new(None),
         quit_answer,
@@ -437,6 +468,9 @@ pub fn run() {
         shut_down: AtomicBool::new(false),
         quit_run: Mutex::new(None),
         quit_shown: Arc::new(Notify::new()),
+        updates: OnceLock::new(),
+        install_gate: InstallGate::default(),
+        instance_lock: Mutex::new(instance_lock),
         relay: Relay::new(),
     };
 
@@ -447,6 +481,9 @@ pub fn run() {
             commands::usage_next
         ])
         .manage(state);
+    if updates_on {
+        builder = builder.plugin(updater::plugin());
+    }
     // Windows and Linux may have no menu; macOS always has one, so it never
     // gets Tauri's default, whose failure would end the app.
     if !menu_entries.is_empty() {
@@ -548,6 +585,13 @@ pub fn run() {
             if let Some(resources) = &resources {
                 show_tray(&window, resources, tray_phases);
             }
+            if updates_on && let Some(settings) = state.settings.updates {
+                let version = app.package_info().version.to_string();
+                let outside = ThisApp::new(app.handle().clone());
+                let updates = Arc::new(Updates::new(outside, settings, running, version));
+                let _ = state.updates.set(Arc::clone(&updates));
+                async_runtime::spawn(async move { updates.check_at_start().await });
+            }
             // From now on a second launch brings the window forward.
             focus.set(bring_forward(app.handle()));
             let clear = async_runtime::spawn(clear_with_limit(window.clone()));
@@ -582,7 +626,19 @@ pub fn run() {
     app.run(|handle, event| match event {
         // Closing the last window asks to exit on every OS; Cmd+Q on
         // macOS can go straight to `Exit`.
-        RunEvent::ExitRequested { .. } | RunEvent::Exit => shutdown(handle),
+        RunEvent::ExitRequested { code, api, .. } => {
+            let state = handle.state::<AppState>();
+            if state.install_gate.hold_exit() {
+                api.prevent_exit();
+                return;
+            }
+            // After a failure the app only ends.
+            if code.is_some_and(|code| code != 0 && code != RESTART_EXIT_CODE) {
+                hold_update(&state);
+            }
+            shutdown(handle);
+        }
+        RunEvent::Exit => shutdown(handle),
         #[cfg(target_os = "macos")]
         RunEvent::Reopen {
             has_visible_windows,
@@ -691,6 +747,11 @@ pub fn on_menu_id(app: &AppHandle, id: &str) {
             }
         }
         MenuAction::ResourceUsage => usage_window::open(app),
+        MenuAction::CheckForUpdates => {
+            if let Some(updates) = state.updates.get().cloned() {
+                async_runtime::spawn(async move { updates.check_now().await });
+            }
+        }
         MenuAction::About => about::show(app),
         // With no question, as the error screen's Quit.
         MenuAction::Quit => app.exit(0),
@@ -705,10 +766,12 @@ pub fn on_menu_id(app: &AppHandle, id: &str) {
 }
 
 /// Apps > Back to Launcher acts as a shell page's Back button does, the
-/// crashed app address forgotten included.
+/// crashed app address forgotten included. It does nothing while an update
+/// installs.
 fn go_back(state: &AppState, action: MenuAction) {
     if let Some(action) = action.lifecycle()
         && let Some(suite) = &state.suite
+        && !state.install_gate.closed()
     {
         if commands::forgets_crashed_address(&action) {
             state.session.clear_crashed_app_url();
@@ -866,7 +929,7 @@ fn note_window_state(window: &Window) {
 
 /// Writes the window state that still waits, if one does. It
 /// reads no window: at the exit after a close none is left.
-fn flush_window_state(app: &AppHandle) {
+pub(crate) fn flush_window_state(app: &AppHandle) {
     if let Some(saver) = app.state::<AppState>().window_saver.get() {
         saver.flush();
     }
@@ -876,7 +939,7 @@ fn flush_window_state(app: &AppHandle) {
 /// it makes of a close and of a minimize. When it cannot be shown the
 /// window behaves as with no tray, so it never hides where nothing can bring
 /// it back.
-fn show_tray(window: &WebviewWindow, resources: &Path, phases: watch::Receiver<Option<Phase>>) {
+fn show_tray(window: &WebviewWindow, resources: &Path, phases: watch::Receiver<Heard>) {
     let app = window.app_handle();
     let state = app.state::<AppState>();
     let settings = &state.settings.tray;
@@ -909,9 +972,13 @@ fn hide_if_minimized(window: &Window) {
 }
 
 /// What a close of the main window does now, from
-/// the session, the install locks this process holds and the tray.
+/// the session, the install locks this process holds and the tray. It is held
+/// while the app hands over to an update, which shows that in the window.
 fn close_step_now(app: &AppHandle) -> CloseStep {
     let state = app.state::<AppState>();
+    if state.install_gate.closed() {
+        return CloseStep::Hold;
+    }
     let tray = *lock(&state.tray_close);
     quit::close_step(
         state.session.quitting(),
@@ -1247,15 +1314,12 @@ fn clear_line(cleared: &Cleared) -> String {
     }
 }
 
-/// Stops the backend or the suite's servers, once. With no
-/// quit under way it stops them as every exit without a question does,
-/// waiting up to the shutdown timeout. After the question's Quit
-/// it starts no second stop: it starts the quit's one stop if the quit has
-/// not, waits for it until the quit's deadline, kills every process group
-/// still registered, and asks for the recorded container's removal when
-/// the stop has not finished. Only here, once an exit is under
-/// way, does the event-loop thread block. The window state that still waits
-/// is written first.
+/// Stops the backend or the suite's servers, once, and then installs the
+/// update that waits for the quit. The window state that still waits is
+/// written first. While the app already hands over to an update, which only
+/// an exit that macOS does not ask about can meet, the servers stop there, and
+/// the exit waits for the install's end. Only here, once an exit is under
+/// way, does the event-loop thread block.
 fn shutdown(app: &AppHandle) {
     let state = app.state::<AppState>();
     if state.shut_down.swap(true, SeqCst) {
@@ -1263,6 +1327,25 @@ fn shutdown(app: &AppHandle) {
     }
     flush_window_state(app);
     let run = lock(&state.quit_run).clone();
+    if state.install_gate.closed() {
+        let limit = state.shutdown_timeout + INSTALL_WAIT;
+        async_runtime::block_on(state.install_gate.wait(limit));
+        kill_registered_groups();
+        return;
+    }
+    stop_at_exit(&state, run.as_ref());
+    if let Some(updates) = state.updates.get() {
+        updater::install_at_exit(app, updates);
+    }
+}
+
+/// The exit's stop. With no quit under way it stops the servers as every exit
+/// without a question does, waiting up to the shutdown timeout. After the
+/// question's Quit it starts no second stop: it starts the quit's one stop if
+/// the quit has not, waits for it until the quit's deadline, kills every
+/// process group still registered, and asks for the recorded container's
+/// removal when the stop has not finished.
+fn stop_at_exit(state: &AppState, run: Option<&Arc<QuitRun>>) {
     let Some(run) = run else {
         // `timeout` needs the runtime's timer when it is called, so it is
         // called inside `block_on`, not before.
@@ -1280,12 +1363,19 @@ fn shutdown(app: &AppHandle) {
         Arc::clone(&state.log),
     );
     let deadline = run.deadline();
-    async_runtime::block_on(quit::finish_after_quit(&run, move || {
+    async_runtime::block_on(quit::finish_after_quit(run, move || {
         quit::stop_until(deadline, backend, suite, log)
     }));
     kill_registered_groups();
     if !run.stop_finished() {
         backend::container::remove_recorded_container();
+    }
+}
+
+/// Keeps the exit that follows from installing an update.
+fn hold_update(state: &AppState) {
+    if let Some(updates) = state.updates.get() {
+        updates.hold();
     }
 }
 
@@ -1361,6 +1451,8 @@ fn quit_on_signals(
         let name = signals.recv().await;
         if let Ok(app) = rx.try_recv() {
             debug::log(Level::Info, &format!("{name} received; quitting"));
+            // Who sends a signal may not wait for an install.
+            hold_update(&app.state::<AppState>());
             app.exit(0);
             return;
         }

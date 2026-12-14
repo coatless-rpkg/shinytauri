@@ -38,6 +38,8 @@ pub mod static_server;
 pub mod status;
 pub mod suite;
 pub mod tray;
+pub mod updater;
+pub mod updates;
 pub mod urls;
 pub mod usage;
 pub mod usage_procs;

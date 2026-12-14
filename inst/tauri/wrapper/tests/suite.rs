@@ -35,6 +35,7 @@ use shinytauri_wrapper::suite::{
     LAUNCHER_AGAIN, Page, Sender, Suite, SuiteShell, not_from_launcher_line, superseded_line,
     unknown_app_line,
 };
+use shinytauri_wrapper::updates::start_again;
 use shinytauri_wrapper::urls::{NavPolicy, shell_page_url};
 use tokio::net::TcpStream;
 use tokio::runtime::Handle;
@@ -1743,6 +1744,43 @@ async fn an_exit_stops_everything() {
             refused.is_err(),
             "the shared server still answers on {port}"
         );
+        finish(&suite, &fx).await;
+    })
+    .await;
+}
+
+/// After an update that could not be installed, a suite whose servers have
+/// all stopped opens the app it had open again, or its launcher.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_stopped_suite_starts_again() {
+    one_at_a_time(async {
+        let fx = SuiteFixture::new(json!({"mode": "serve"}));
+        let (suite, shell) = fx.attached();
+        suite.sw_cleared();
+        for (count, app) in [(1, "dash"), (3, "a")] {
+            suite.act(select(app), Sender::Launcher);
+            nth_app(&shell, count).await;
+            let open = suite.current();
+            assert_eq!(open.as_deref(), Some(app));
+
+            suite.stop_all(LIMIT).await;
+            assert!(!suite.runs_anything());
+            assert_eq!(suite.current(), None);
+
+            suite.act(start_again(open), Sender::Launcher);
+            let url = nth_app(&shell, count + 1).await;
+            assert_eq!(suite.current().as_deref(), Some(app));
+            let port = url.port().expect("a port");
+            let answers = TcpStream::connect((Ipv4Addr::LOCALHOST, port)).await;
+            assert!(answers.is_ok(), "{app} does not answer on {port}");
+        }
+        suite.act(back(), Sender::Menu);
+        back_at_the_launcher(&shell).await;
+        suite.stop_all(LIMIT).await;
+        let shown = shell.shown().len();
+        suite.act(start_again(None), Sender::Launcher);
+        assert!(wait_until(|| shell.shown().len() > shown, LIMIT).await);
+        back_at_the_launcher(&shell).await;
         finish(&suite, &fx).await;
     })
     .await;

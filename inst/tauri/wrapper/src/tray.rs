@@ -61,14 +61,35 @@ pub fn text(phase: Phase) -> &'static str {
     }
 }
 
+/// What the tray hears of the run.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Heard {
+    /// The newest status, if any since the start or the last reopening.
+    phase: Option<Phase>,
+    /// How often the app has stayed open after "Shutting down...".
+    reopened: u32,
+}
+
 /// The run's texts, in turn.
 #[derive(Debug, Default)]
 pub struct Texts {
     /// Whether "Shutting down..." has shown.
     closing: bool,
+    reopened: u32,
 }
 
 impl Texts {
+    /// The text `heard` changes the tray to. An app that has stayed open
+    /// after all follows its statuses again, from the text it began with.
+    pub fn hear(&mut self, heard: Heard) -> Option<&'static str> {
+        if heard.reopened != self.reopened {
+            self.closing = false;
+            self.reopened = heard.reopened;
+            return self.next(heard.phase.unwrap_or(Phase::StartingServer));
+        }
+        self.next(heard.phase?)
+    }
+
     /// The text `phase` changes the tray to, or `None` once
     /// "Shutting down..." has shown: the app ends there, and the stop's own
     /// statuses would read "Starting...".
@@ -106,11 +127,11 @@ pub fn unreadable_icon_line(file: &str, os: &str) -> String {
 
 /// Where the run's statuses are left for the tray. Only the newest is
 /// kept, so one pushed before the tray exists still reaches it.
-pub struct TrayFeed(watch::Sender<Option<Phase>>);
+pub struct TrayFeed(watch::Sender<Heard>);
 
 /// A feed with no status yet, and where the tray reads it.
-pub fn feed() -> (Arc<TrayFeed>, watch::Receiver<Option<Phase>>) {
-    let (tx, rx) = watch::channel(None);
+pub fn feed() -> (Arc<TrayFeed>, watch::Receiver<Heard>) {
+    let (tx, rx) = watch::channel(Heard::default());
     (Arc::new(TrayFeed(tx)), rx)
 }
 
@@ -121,8 +142,17 @@ impl TrayFeed {
         let feed = Arc::clone(self);
         Arc::new(move |status: &Status| {
             then(status);
-            feed.0.send_replace(Some(status.phase));
+            feed.0.send_modify(|heard| heard.phase = Some(status.phase));
         })
+    }
+
+    /// The app stays open although it was shutting down, as after an update
+    /// that could not be installed.
+    pub fn reopened(&self) {
+        self.0.send_modify(|heard| {
+            heard.phase = None;
+            heard.reopened += 1;
+        });
     }
 }
 
@@ -167,7 +197,7 @@ pub fn build(
     _settings: &TraySettings,
     _name: &str,
     _resources: &std::path::Path,
-    _phases: watch::Receiver<Option<Phase>>,
+    _phases: watch::Receiver<Heard>,
 ) -> bool {
     warn_not_shown("this app was built without it");
     false
@@ -195,8 +225,8 @@ mod shown {
     use tokio::sync::watch;
 
     use super::{
-        DEFAULT_ICON, ID, Texts, decode_png, initial_tooltip, text, tooltip, unreadable_icon_line,
-        warn_not_shown,
+        DEFAULT_ICON, Heard, ID, Texts, decode_png, initial_tooltip, text, tooltip,
+        unreadable_icon_line, warn_not_shown,
     };
     use crate::app::{AppState, bring_forward};
     use crate::config::TraySettings;
@@ -213,7 +243,7 @@ mod shown {
         settings: &TraySettings,
         name: &str,
         resources: &Path,
-        phases: watch::Receiver<Option<Phase>>,
+        phases: watch::Receiver<Heard>,
     ) -> bool {
         #[cfg(target_os = "linux")]
         if !super::library::opens() {
@@ -315,12 +345,12 @@ mod shown {
         app: AppHandle,
         status: MenuItem<Wry>,
         app_name: String,
-        mut phases: watch::Receiver<Option<Phase>>,
+        mut phases: watch::Receiver<Heard>,
     ) {
         let mut texts = Texts::default();
         loop {
-            let phase = *phases.borrow_and_update();
-            if let Some(text) = phase.and_then(|phase| texts.next(phase)) {
+            let heard = *phases.borrow_and_update();
+            if let Some(text) = texts.hear(heard) {
                 let suite = app.state::<AppState>().suite.clone();
                 let pick = suite.as_deref().and_then(Suite::current_name);
                 let tip = tooltip(pick.as_deref().unwrap_or(&app_name), text);
@@ -585,6 +615,53 @@ mod tests {
         assert_eq!(texts.next(Phase::AppExit), None);
     }
 
+    /// In a suite, an app that was still starting can say that its server
+    /// runs after the quit has begun.
+    #[test]
+    fn a_server_that_still_starts_does_not_end_shutting_down() {
+        let mut texts = Texts::default();
+        texts.next(Phase::ShuttingDown);
+        assert_eq!(texts.next(Phase::ServerReady), None);
+        assert_eq!(texts.next(Phase::StoppingServer), None);
+    }
+
+    /// After an update that could not be installed the tray follows the app
+    /// again, also when its server does not come back, and only the newest
+    /// status is there to read.
+    #[test]
+    fn an_app_that_stays_open_is_followed_again() {
+        let mut texts = Texts::default();
+        let (feed, phases) = feed();
+        let status = feed.observer(Arc::new(|_| {}));
+        let mut push = |phase| {
+            status(&Status::bare(phase));
+            texts.hear(*phases.borrow())
+        };
+        assert_eq!(push(Phase::ShuttingDown), Some("Shutting down..."));
+        assert_eq!(push(Phase::AppExit), None);
+        feed.reopened();
+        assert_eq!(push(Phase::Error), Some("Error"));
+        assert_eq!(push(Phase::ServerReady), Some("Running"));
+        assert_eq!(push(Phase::ShuttingDown), Some("Shutting down..."));
+        assert_eq!(push(Phase::ServerReady), None);
+    }
+
+    /// With no server to stop, as after a crash or at a suite's launcher,
+    /// "Shutting down..." is the newest status. The tray then says what it
+    /// does before the first one.
+    #[test]
+    fn an_app_that_stays_open_with_no_server_is_not_shutting_down() {
+        let mut texts = Texts::default();
+        let (feed, phases) = feed();
+        let status = feed.observer(Arc::new(|_| {}));
+        status(&Status::bare(Phase::ShuttingDown));
+        assert_eq!(texts.hear(*phases.borrow()), Some("Shutting down..."));
+        feed.reopened();
+        assert_eq!(texts.hear(*phases.borrow()), Some("Starting..."));
+        status(&Status::bare(Phase::Error));
+        assert_eq!(texts.hear(*phases.borrow()), Some("Error"));
+    }
+
     /// The name is kept as written.
     #[test]
     fn the_tooltip_is_name_dash_text() {
@@ -720,15 +797,15 @@ mod tests {
         let before = Arc::clone(&seen);
         log.set_observer(feed.observer(Arc::new(move |status| {
             crash(status);
-            before.lock().unwrap().push(*held.borrow());
+            before.lock().unwrap().push(held.borrow().phase);
         })));
-        assert_eq!(*phases.borrow(), None);
+        assert_eq!(phases.borrow().phase, None);
 
         log.push(Status::bare(Phase::StartingServer));
         log.push(Status::bare(Phase::ServerReady));
 
         assert!(session.server_running());
-        assert_eq!(*phases.borrow(), Some(Phase::ServerReady));
+        assert_eq!(phases.borrow().phase, Some(Phase::ServerReady));
         assert_eq!(*seen.lock().unwrap(), [None, Some(Phase::StartingServer)]);
     }
 }

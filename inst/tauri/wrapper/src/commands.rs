@@ -8,7 +8,7 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use tauri::{Manager, State, Webview};
+use tauri::{Manager, State, Webview, Wry};
 use url::Url;
 
 use crate::app::{self, AppState};
@@ -52,6 +52,10 @@ pub async fn lifecycle_action(
     action: LifecycleAction,
 ) -> Result<(), String> {
     let url = trusted_sender(&webview, &state)?;
+    // The servers stay stopped while an update installs.
+    if state.install_gate.closed() && action != LifecycleAction::Quit {
+        return Ok(());
+    }
     act(&webview, &state, &url, action).inspect_err(|msg| action_failed(&state, msg))
 }
 
@@ -362,8 +366,8 @@ fn retry_after_crash(webview: &Webview, state: &AppState, sender: Sender) {
 /// Retry. With a backend, a task stops it if it runs, shows
 /// the shell page and starts again, and the controller handles the result.
 /// Without one, the page loads again with the settings error.
-fn retry(webview: &Webview, state: &AppState) -> Result<(), String> {
-    let window = webview
+pub(crate) fn retry(app: &impl Manager<Wry>, state: &AppState) -> Result<(), String> {
+    let window = app
         .get_webview_window(MAIN_LABEL)
         .ok_or_else(|| "the main window is gone".to_string())?;
     let Some(backend) = &state.backend else {
