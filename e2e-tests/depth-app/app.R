@@ -11,8 +11,7 @@ draw <- function() {
   dev.off()
   stopifnot(file.size(file) > 1000)
 }
-steps <- rbind(data.frame(what = "calls", depth = seq(0, 200, by = 10)),
-               data.frame(what = "ggplot2", depth = c(0, 5, 10, 20, 30, 40, 60, 80, 100)))
+steps <- data.frame(what = "ggplot2", depth = c(0, 2, 4, 6, 8, 10, 15, 20, 25, 30, 40, 50, 60, 70, 80))
 ui <- fluidPage(tags$script(HTML(
   "Shiny.addCustomMessageHandler('step', s => window.top.console.warn('STEP ' + s));"
 )))
