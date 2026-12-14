@@ -14,9 +14,9 @@ map_logging_config(config)
 }
 \description{
 \verb{_shinytauri.yml} documents the log settings under a top-level
-\verb{logging:} section, while the build reads them from \code{app.log_dir} and
-\code{app.log_level}, which the file may also set directly. This copies
-\code{logging.log_dir} and \code{logging.log_level} into \code{app} on the parsed YAML,
+\verb{logging:} section, while the build reads them from \code{app.log_dir},
+\code{app.log_level} and \code{app.log_keep_days}, which the file may also set
+directly. This copies them from \code{logging} into \code{app} on the parsed YAML,
 before \code{\link[=merge_config_deep]{merge_config_deep()}} fills in the defaults. When both spellings set
 a field to different values, the \code{logging} value wins and a warning of
 class \code{shinytauri_logging_conflict} names the field. Any other key under

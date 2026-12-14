@@ -355,6 +355,40 @@ test_that("bad log settings warn with a class and fall back", {
   }
 })
 
+test_that("log_keep_days is a whole number of days, false, or left out", {
+  keep <- function(value) {
+    check_log_settings("info", "", "mac", log_keep_days = value)$log_keep_days
+  }
+  expect_no_warning({
+    expect_null(keep(NULL))
+    expect_identical(keep(FALSE), 0L)
+    expect_identical(keep(90L), 90L)
+    expect_identical(keep(90), 90L)
+  })
+  for (bad in list(0L, -5, 1.5, TRUE, "30", NA, c(1L, 2L), Inf, 1e12)) {
+    cnd <- expect_warning(value <- keep(bad), class = "shinytauri_invalid_log_keep_days")
+    expect_identical(value, 0L)
+  }
+  expect_match(conditionMessage(cnd), "deletes no log files", fixed = TRUE)
+})
+
+test_that("log_keep_days goes from _shinytauri.yml to the app", {
+  written <- function(line) {
+    app <- withr::local_tempdir()
+    writeLines(c("logging:", line), file.path(app, "_shinytauri.yml"))
+    out <- withr::local_tempdir()
+    expect_no_warning(
+      process_templates(out, "Demo App", "r-shiny", "system",
+                        config = read_config(app), verbose = FALSE)
+    )
+    jsonlite::read_json(file.path(out, "resources", "shinytauri.json"))
+  }
+  expect_identical(written("  log_keep_days: 90")$log_keep_days, 90L)
+  expect_identical(written("  log_keep_days: false")$log_keep_days, 0L)
+  expect_false("log_keep_days" %in% names(written("  log_keep_days: null")))
+  expect_false("log_keep_days" %in% names(written("  log_level: info")))
+})
+
 test_that("an export for Windows keeps a Windows log folder", {
   vars <- demo_vars()
   vars$log_dir <- "C:/logs"

@@ -1075,7 +1075,7 @@ pub fn begin_quit(app: &AppHandle) {
 
 /// Once the settings are read, and before the backend starts: sets the log
 /// threshold, opens the run's log file, and logs the start-up lines and then
-/// the settings' warnings. Gives the log folder, also when its file could not
+/// the settings' warnings. Log files older than the settings allow go. Gives the log folder, also when its file could not
 /// be opened. Refused settings give no folder and no file, so their lines go
 /// to stderr only.
 fn open_log(started: &Startup, home: &Path) -> Option<PathBuf> {
@@ -1085,9 +1085,16 @@ fn open_log(started: &Startup, home: &Path) -> Option<PathBuf> {
     };
     let (settings, warnings) = config::log_settings(cfg, home);
     debug::set_level(settings.level);
-    logfile::open(&settings.dir, SystemTime::now());
+    let now = SystemTime::now();
+    let opened = logfile::open(&settings.dir, now).is_some();
     for line in startup_lines(cfg, env::consts::OS, env::consts::ARCH) {
         debug::log(Level::Info, &line);
+    }
+    if opened {
+        let removed = logfile::remove_old(&settings.dir, settings.keep_days, now);
+        if removed > 0 {
+            debug::log(Level::Info, &format!("Deleted old log files: {removed}"));
+        }
     }
     for warning in &warnings {
         debug::log(Level::Warn, warning);

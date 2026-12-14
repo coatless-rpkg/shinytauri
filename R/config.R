@@ -24,7 +24,8 @@ default_config <- function() {
       homepage = NULL,
       copyright = NULL,
       log_dir = SHINYTAURI_DEFAULTS$logging$log_dir,
-      log_level = SHINYTAURI_DEFAULTS$logging$log_level
+      log_level = SHINYTAURI_DEFAULTS$logging$log_level,
+      log_keep_days = SHINYTAURI_DEFAULTS$logging$log_keep_days
     ),
     build = list(
       type = NULL,
@@ -161,9 +162,9 @@ read_config <- function(appdir) {
 #' Map the logging section onto the app section
 #'
 #' `_shinytauri.yml` documents the log settings under a top-level
-#' `logging:` section, while the build reads them from `app.log_dir` and
-#' `app.log_level`, which the file may also set directly. This copies
-#' `logging.log_dir` and `logging.log_level` into `app` on the parsed YAML,
+#' `logging:` section, while the build reads them from `app.log_dir`,
+#' `app.log_level` and `app.log_keep_days`, which the file may also set
+#' directly. This copies them from `logging` into `app` on the parsed YAML,
 #' before [merge_config_deep()] fills in the defaults. When both spellings set
 #' a field to different values, the `logging` value wins and a warning of
 #' class `shinytauri_logging_conflict` names the field. Any other key under
@@ -214,8 +215,8 @@ map_logging_config <- function(config) {
 #'
 #' The keys of [default_config()] plus the top-level keys that have no
 #' default: the `icon` shortcut, the multi-app `apps` list and the `logging`
-#' section that [map_logging_config()] maps onto `app.log_dir` and
-#' `app.log_level`.
+#' section that [map_logging_config()] maps onto `app.log_dir`,
+#' `app.log_level` and `app.log_keep_days`.
 #'
 #' @return Named list shaped like [default_config()].
 #' @keywords internal
@@ -1038,6 +1039,7 @@ app:
 # logging:
 #   log_dir: null            # null = default log directory
 #   log_level: "info"        # "debug", "info", "warn", "error"
+#   log_keep_days: 30        # delete older log files; false = keep all of them
 
 build:
   # type is autodetected from files in the app directory (app.R, ui.R/server.R, or app.py).

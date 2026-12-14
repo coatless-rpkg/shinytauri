@@ -104,7 +104,8 @@ copy_app_files <- function(app_dir, output_dir, app_type,
 #' @return The path of the file, invisibly.
 #' @keywords internal
 write_shinytauri_json <- function(output_dir, vars, platform = NULL) {
-  logging <- check_log_settings(vars$log_level, vars$log_dir, platform)
+  logging <- check_log_settings(vars$log_level, vars$log_dir, platform,
+                                log_keep_days = vars$log_keep_days)
   shell <- check_shell_settings(vars)
   settings <- list(
     app_name = vars$app_name,
@@ -120,6 +121,8 @@ write_shinytauri_json <- function(output_dir, vars, platform = NULL) {
     menu = shell$menu,
     tray = shell$tray
   )
+  # The app has its own default, which depends on the log folder.
+  settings$log_keep_days <- logging$log_keep_days
   # jsonlite writes an empty list as [], not as an object.
   if (length(shell$about) > 0) settings$about <- shell$about
   if (vars$updates_enabled) {
@@ -148,15 +151,21 @@ write_shinytauri_json <- function(output_dir, vars, platform = NULL) {
 #' `shinytauri_invalid_log_dir` and gives `""`. A full path starts with `/`
 #' on `"mac"` and `"linux"`, and on `"win"` with a drive and a separator
 #' (`C:\`, `C:/`) or with two separators (`\\server\share`). The app checks
-#' the folder again on the system it runs on.
+#' the folder again on the system it runs on. `log_keep_days` must be a whole
+#' number of days from 1 on, `FALSE` (keep all log files), or `NULL` (the
+#' app's own default); otherwise this warns with class
+#' `shinytauri_invalid_log_keep_days` and gives 0, which deletes nothing.
 #'
 #' @param log_level The app's `log_level` setting.
 #' @param log_dir The app's `log_dir` setting, `""` when unset.
 #' @param platform Character vector of the target platforms (`"win"`,
 #'   `"mac"`, `"linux"`), or `NULL` for the current one.
-#' @return `list(log_level = <chr>, log_dir = <chr>)`.
+#' @param log_keep_days The app's `log_keep_days` setting.
+#' @return `list(log_level = <chr>, log_dir = <chr>)`, and `log_keep_days =
+#'   <int>` when it is set, 0 for `FALSE`.
 #' @keywords internal
-check_log_settings <- function(log_level, log_dir, platform = NULL) {
+check_log_settings <- function(log_level, log_dir, platform = NULL,
+                               log_keep_days = NULL) {
   platform <- platform %||% detect_current_platform()
   if (!(is_single_text(log_level) &&
           log_level %in% c("debug", "info", "warn", "error"))) {
@@ -173,7 +182,24 @@ check_log_settings <- function(log_level, log_dir, platform = NULL) {
     )
     log_dir <- ""
   }
-  list(log_level = log_level, log_dir = log_dir)
+  if (isFALSE(log_keep_days)) {
+    log_keep_days <- 0L
+  } else if (!is.null(log_keep_days)) {
+    valid <- is.numeric(log_keep_days) && length(log_keep_days) == 1L &&
+      isTRUE(log_keep_days >= 1 && log_keep_days <= .Machine$integer.max &&
+               log_keep_days == round(log_keep_days))
+    if (!valid) {
+      cli::cli_warn(
+        "{.field log_keep_days} must be a whole number of days, 1 or more, or false; the app deletes no log files.",
+        class = "shinytauri_invalid_log_keep_days"
+      )
+      log_keep_days <- 0L
+    }
+    log_keep_days <- as.integer(log_keep_days)
+  }
+  settings <- list(log_level = log_level, log_dir = log_dir)
+  settings$log_keep_days <- log_keep_days
+  settings
 }
 
 #' Check the menu, tray and About settings written to shinytauri.json

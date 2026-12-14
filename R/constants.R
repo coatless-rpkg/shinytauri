@@ -292,7 +292,8 @@ SHINYTAURI_DEFAULTS <- list(
   # Logging defaults
   logging = list(
     log_dir = NULL,
-    log_level = "info"
+    log_level = "info",
+    log_keep_days = NULL
   ),
 
   # Code signing defaults

@@ -134,6 +134,7 @@ generate_template_variables <- function(app_name, app_slug, app_type,
     # Logging
     log_level = log_level,
     log_dir = log_dir,
+    log_keep_days = config$app$log_keep_days,
 
     # Multi-app
     is_multi_app = is_multi_app,

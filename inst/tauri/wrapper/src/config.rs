@@ -74,6 +74,10 @@ pub struct ShellConfig {
     /// The log folder, or `""` for the default; read as `log_level` is.
     #[serde(default)]
     pub log_dir: Option<Value>,
+    /// How many days of logs the app keeps, 0 for all of them. Missing, it
+    /// is [`DEFAULT_KEEP_DAYS`] in the app's own log folder and 0 in another.
+    #[serde(default)]
+    pub log_keep_days: Option<Value>,
     /// The application menu's settings, as JSON so that a mistyped member
     /// never refuses the file; [`shell_settings`] reads them.
     #[serde(default)]
@@ -114,11 +118,16 @@ impl BackendKind {
     }
 }
 
-/// The level and folder of the run's log.
+/// How many days of logs the app keeps in its own folder by default.
+pub const DEFAULT_KEEP_DAYS: u64 = 30;
+
+/// The level and folder of the run's log, and how many days of it are kept,
+/// 0 for all of them.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LogSettings {
     pub level: Level,
     pub dir: PathBuf,
+    pub keep_days: u64,
 }
 
 /// The app's default log folder, `<home>/.shinytauri/apps/<slug>/logs`.
@@ -132,6 +141,8 @@ pub fn default_log_dir(home: &Path, slug: &str) -> PathBuf {
 /// four names is `info`, and an empty `log_dir` the default folder, with no
 /// text. A leading `~` and a separator of the running system become `home`;
 /// a folder that is still not a full path, or holds `..`, takes the default.
+/// Without `log_keep_days` old files go only from the default folder: another
+/// one can hold other programs' files. A mistyped one deletes nothing.
 /// The texts are returned, not logged, so the caller can log them once the
 /// threshold is set.
 pub fn log_settings(cfg: &ShellConfig, home: &Path) -> (LogSettings, Vec<String>) {
@@ -153,7 +164,21 @@ pub fn log_settings(cfg: &ShellConfig, home: &Path) -> (LogSettings, Vec<String>
             fallback
         }),
     };
-    (LogSettings { level, dir }, warnings)
+    let keep_days = match &cfg.log_keep_days {
+        None if dir == default_log_dir(home, &cfg.app_slug) => DEFAULT_KEEP_DAYS,
+        None => 0,
+        Some(value) => value.as_u64().unwrap_or_else(|| {
+            warnings
+                .push("Ignored the log setting log_keep_days: it is not a whole number".to_owned());
+            0
+        }),
+    };
+    let settings = LogSettings {
+        level,
+        dir,
+        keep_days,
+    };
+    (settings, warnings)
 }
 
 /// The text of the log setting `name`, or `None` with the WARN text when
@@ -1150,6 +1175,7 @@ mod tests {
             LogSettings {
                 level: Level::Info,
                 dir: demo_logs(),
+                keep_days: 30,
             }
         );
         assert_eq!(
@@ -1228,6 +1254,36 @@ mod tests {
                     )]
                 ),
                 "{raw}"
+            );
+        }
+    }
+
+    /// How many days of logs `log_dir` and `log_keep_days` give, and the
+    /// warnings.
+    fn keep_days(log_dir: &str, keep: &str) -> (u64, Vec<String>) {
+        let members = format!(r#","log_level":"info","log_dir":"{log_dir}"{keep}"#);
+        let (settings, warnings) = log_settings(&log_config(&members), &home());
+        (settings.keep_days, warnings)
+    }
+
+    /// Unset, only the app's own folder is cleared. Set, the named folder too.
+    #[test]
+    fn logs_are_kept_as_long_as_the_setting_says() {
+        for unset in ["", r#","log_keep_days":null"#] {
+            assert_eq!(keep_days("", unset), (30, Vec::new()), "{unset}");
+            assert_eq!(keep_days("~/logs", unset), (0, Vec::new()), "{unset}");
+        }
+        for dir in ["", "~/logs"] {
+            assert_eq!(keep_days(dir, r#","log_keep_days":7"#), (7, Vec::new()));
+            assert_eq!(keep_days(dir, r#","log_keep_days":0"#), (0, Vec::new()));
+        }
+        for bad in ["-1", "1.5", r#""7""#, "true"] {
+            let (days, warnings) = keep_days("", &format!(r#","log_keep_days":{bad}"#));
+            assert_eq!(days, 0, "{bad}");
+            assert_eq!(
+                warnings,
+                ["Ignored the log setting log_keep_days: it is not a whole number"],
+                "{bad}"
             );
         }
     }

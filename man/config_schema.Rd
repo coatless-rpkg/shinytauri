@@ -12,7 +12,7 @@ Named list shaped like \code{\link[=default_config]{default_config()}}.
 \description{
 The keys of \code{\link[=default_config]{default_config()}} plus the top-level keys that have no
 default: the \code{icon} shortcut, the multi-app \code{apps} list and the \code{logging}
-section that \code{\link[=map_logging_config]{map_logging_config()}} maps onto \code{app.log_dir} and
-\code{app.log_level}.
+section that \code{\link[=map_logging_config]{map_logging_config()}} maps onto \code{app.log_dir},
+\code{app.log_level} and \code{app.log_keep_days}.
 }
 \keyword{internal}

@@ -4,7 +4,7 @@
 \alias{check_log_settings}
 \title{Check the log settings written to shinytauri.json}
 \usage{
-check_log_settings(log_level, log_dir, platform = NULL)
+check_log_settings(log_level, log_dir, platform = NULL, log_keep_days = NULL)
 }
 \arguments{
 \item{log_level}{The app's \code{log_level} setting.}
@@ -13,9 +13,11 @@ check_log_settings(log_level, log_dir, platform = NULL)
 
 \item{platform}{Character vector of the target platforms (\code{"win"},
 \code{"mac"}, \code{"linux"}), or \code{NULL} for the current one.}
+
+\item{log_keep_days}{The app's \code{log_keep_days} setting.}
 }
 \value{
-\verb{list(log_level = <chr>, log_dir = <chr>)}.
+\verb{list(log_level = <chr>, log_dir = <chr>)}, and \verb{log_keep_days = <int>} when it is set, 0 for \code{FALSE}.
 }
 \description{
 \code{log_level} must be one of \code{"debug"}, \code{"info"}, \code{"warn"} or \code{"error"};
@@ -26,6 +28,9 @@ least one of \code{platform}; otherwise this warns with class
 \code{shinytauri_invalid_log_dir} and gives \code{""}. A full path starts with \code{/}
 on \code{"mac"} and \code{"linux"}, and on \code{"win"} with a drive and a separator
 (\verb{C:\\}, \verb{C:/}) or with two separators (\verb{\\\\server\\share}). The app checks
-the folder again on the system it runs on.
+the folder again on the system it runs on. \code{log_keep_days} must be a whole
+number of days from 1 on, \code{FALSE} (keep all log files), or \code{NULL} (the
+app's own default); otherwise this warns with class
+\code{shinytauri_invalid_log_keep_days} and gives 0, which deletes nothing.
 }
 \keyword{internal}

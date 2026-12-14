@@ -1,14 +1,15 @@
 //! The run's log file: `app-<YYYY-MM-DD>.log` in the log
 //! folder, appended to, private to the user, and never fatal. Lines logged
-//! before it opens are held, up to [`HELD_LINES`]. Also the escapes and the
-//! cut that keep a log line one line and short.
+//! before it opens are held, up to [`HELD_LINES`]. Old files are deleted
+//! ([`remove_old`]). Also the escapes and the cut that keep a log line one
+//! line and short.
 
 use std::collections::VecDeque;
 use std::fs::{self, DirBuilder, File, OpenOptions};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock, TryLockError};
-use std::time::SystemTime;
+use std::time::{Duration, SystemTime};
 
 use crate::debug::{self, Level};
 use crate::process::lock;
@@ -153,6 +154,46 @@ pub fn file_name(now: SystemTime) -> String {
         .split_once('T')
         .map_or(stamp.as_str(), |(date, _)| date);
     format!("app-{date}.log")
+}
+
+/// Deletes the log files in `dir` that are more than `keep_days` days old, by
+/// the date in their name, and gives how many went. With 0 days all stay.
+/// Links, folders and files with any other name stay, and so does a file that
+/// cannot be deleted.
+pub fn remove_old(dir: &Path, keep_days: u64, now: SystemTime) -> usize {
+    if keep_days == 0 {
+        return 0;
+    }
+    let kept = Duration::from_secs(keep_days.saturating_mul(24 * 60 * 60));
+    let (Some(oldest), Ok(entries)) = (now.checked_sub(kept), fs::read_dir(dir)) else {
+        return 0;
+    };
+    // The names sort by their date.
+    let oldest = file_name(oldest);
+    entries
+        .filter_map(Result::ok)
+        .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_file()))
+        .filter(|entry| {
+            let name = entry.file_name();
+            name.to_str()
+                .is_some_and(|name| is_log_name(name) && name < oldest.as_str())
+        })
+        .filter(|entry| fs::remove_file(entry.path()).is_ok())
+        .count()
+}
+
+/// Whether `name` is one that [`file_name`] gives.
+fn is_log_name(name: &str) -> bool {
+    let date = name
+        .strip_prefix("app-")
+        .and_then(|rest| rest.strip_suffix(".log"));
+    date.is_some_and(|date| {
+        date.len() == 10
+            && date.bytes().enumerate().all(|(at, byte)| match at {
+                4 | 7 => byte == b'-',
+                _ => byte.is_ascii_digit(),
+            })
+    })
 }
 
 /// Makes `dir` and the folders above it that are missing, each with mode
@@ -392,7 +433,7 @@ fn failure_text(path: &Path, error: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::time::{Duration, UNIX_EPOCH};
+    use std::time::UNIX_EPOCH;
 
     /// 2026-12-05T00:00:00Z.
     fn at() -> SystemTime {
@@ -472,6 +513,64 @@ mod tests {
         let (mut log, path) = opened(tmp.path());
         log.write("new").expect("written");
         assert_eq!(read(&path), "old\nnew\n");
+    }
+
+    #[test]
+    fn files_more_than_30_days_old_go() {
+        let tmp = tempfile::tempdir().expect("a temporary folder");
+        let names = [
+            "app-2025-12-31.log",
+            "app-2026-11-04.log",
+            "app-2026-11-05.log",
+            "app-2026-12-05.log",
+            "app-2027-01-01.log",
+        ];
+        for name in names {
+            fs::write(tmp.path().join(name), "x\n").expect("written");
+        }
+        assert_eq!(remove_old(tmp.path(), 30, at()), 2);
+        let left: Vec<bool> = names.map(|name| tmp.path().join(name).exists()).into();
+        assert_eq!(left, [false, false, true, true, true]);
+        assert_eq!(remove_old(tmp.path(), 30, at()), 0);
+        // 0 days is never, and so is a time that no clock reaches.
+        assert_eq!(remove_old(tmp.path(), 0, at()), 0);
+        assert_eq!(remove_old(tmp.path(), u64::MAX, at()), 0);
+        assert_eq!(remove_old(tmp.path(), 1, at()), 1);
+    }
+
+    #[test]
+    fn only_files_named_like_a_log_go() {
+        let tmp = tempfile::tempdir().expect("a temporary folder");
+        let names = [
+            "app-2020-01-01.log.txt",
+            "app-2020-01-01",
+            "app-2020-1-01.log",
+            "app-2020x01-01.log",
+            "app-.log",
+            "other-2020-01-01.log",
+            "notes.txt",
+        ];
+        for name in names {
+            fs::write(tmp.path().join(name), "x\n").expect("written");
+        }
+        let folder = tmp.path().join("app-2020-01-01.log");
+        fs::create_dir(&folder).expect("a folder");
+        assert_eq!(remove_old(tmp.path(), 30, at()), 0);
+        assert!(names.iter().all(|name| tmp.path().join(name).exists()));
+        assert!(folder.is_dir());
+        assert_eq!(remove_old(&tmp.path().join("missing"), 30, at()), 0);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_link_named_like_an_old_log_stays() {
+        let tmp = tempfile::tempdir().expect("a temporary folder");
+        let target = tmp.path().join("notes.txt");
+        fs::write(&target, "x\n").expect("written");
+        let link = tmp.path().join("app-2020-01-01.log");
+        std::os::unix::fs::symlink(&target, &link).expect("a link");
+        assert_eq!(remove_old(tmp.path(), 30, at()), 0);
+        assert!(link.exists() && target.exists());
     }
 
     #[cfg(unix)]

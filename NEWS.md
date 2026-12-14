@@ -22,9 +22,10 @@ follows it up to commit `f22d49e`. Settings live in `_shinytauri.yml`.
   output goes to the log.
 * `_brand.yml` sets the colours and font of the launcher, startup and error
   screens, for each app of a suite too.
-* Apps keep a log in `~/.shinytauri/apps/<slug>/logs/`, show a crash screen
-  with Retry when the server ends, ask before closing while a server runs,
-  and run one copy at a time.
+* Apps keep 30 days of logs in `~/.shinytauri/apps/<slug>/logs/`, show a crash
+  screen with Retry when the server ends, ask before closing while a server
+  runs, and run one copy at a time. `logging.log_keep_days` keeps more or fewer
+  days, or all of them.
 * Links to other sites open in the browser, and downloads and web permissions
   are limited to the app's own page.
 * Apps have shinyelectron's menus, full or `minimal`. The Help menu opens the
