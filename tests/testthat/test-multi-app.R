@@ -663,7 +663,7 @@ test_that("build_multi_app passes the target platforms to process_templates", {
 
 test_that("build_multi_app writes runtime-manifest.json into each auto-download app dir", {
   local_no_r_lookup()
-  local_mocked_bindings(fetch_published_sha256 = function(...) NULL)
+  local_mocked_bindings(fetch_published_sha256 = function(...) strrep("a", 64))
   skip_if_not_installed("mockery")
   local_host("mac")
   local_suite_build_ok()
@@ -1172,6 +1172,39 @@ test_that("auto-download apps get their runtime manifest in their own folder", {
 
   expect_length(rec$dirs, 1)
   expect_same_path(rec$dirs, fs::path(project, "resources", "apps", "dash"))
+})
+
+test_that("a suite looks up each language's checksum once, and warns once when there is none", {
+  skip_if_not_installed("renv")
+  local_layout_build()
+  rec <- new.env()
+  rec$urls <- character(0)
+  local_mocked_bindings(fetch_published_sha256 = function(checksum_url, ...) {
+    rec$urls <- c(rec$urls, checksum_url)
+    NULL
+  })
+  apps <- list(
+    list(id = "r1", name = "R 1", path = "./apps/r1"),
+    list(id = "r2", name = "R 2", path = "./apps/r2"),
+    list(id = "py1", name = "Py 1", path = "./apps/py1", type = "py-shiny", requirements = "shiny"),
+    list(id = "py2", name = "Py 2", path = "./apps/py2", type = "py-shiny", requirements = "shiny")
+  )
+  appdir <- withr::local_tempdir()
+  config <- write_layout_suite(appdir, apps, strategy = "auto-download")
+
+  warned <- capture_warnings(project <- build_layout_suite(appdir, config))
+
+  expect_length(warned, 2)
+  expect_match(warned[[1]], "download R without checking it", fixed = TRUE)
+  expect_match(warned[[2]], "download Python without checking it", fixed = TRUE)
+  expect_length(rec$urls, 2)
+  manifest <- function(id) {
+    readLines(fs::path(project, "resources", "apps", id, "runtime-manifest.json"))
+  }
+  expect_identical(manifest("r1"), manifest("r2"))
+  expect_identical(manifest("py1"), manifest("py2"))
+  expect_match(paste(manifest("r1"), collapse = ""), '"language": "r"', fixed = TRUE)
+  expect_match(paste(manifest("py1"), collapse = ""), '"language": "python"', fixed = TRUE)
 })
 
 test_that("a dead link in a bundled suite stops the build", {

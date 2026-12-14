@@ -899,7 +899,7 @@ test_that("sitrep reports a manifest the wrapper refuses", {
 test_that("sitrep checks each auto-download app's runtime manifest", {
   skip_if_not_installed("renv")
   # The runtime manifest would fetch the published checksum.
-  local_mocked_bindings(fetch_published_sha256 = function(...) NULL)
+  local_mocked_bindings(fetch_published_sha256 = function(...) strrep("a", 64))
   out <- local_built_suite(strategy = "auto-download")
   path <- file.path(out, "resources", "apps", "dash", "runtime-manifest.json")
   expect_true(file.exists(path))

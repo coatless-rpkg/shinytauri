@@ -22,7 +22,8 @@ generate_python_runtime_manifest(
 (YYYYMMDD). If NULL, resolved automatically via \code{resolve_python_pbs()}.}
 }
 \value{
-Character string. JSON content.
+Character string. JSON content. Warns with class
+\code{shinytauri_checksum_unavailable} when no checksum can be fetched.
 }
 \description{
 Generate a Python runtime manifest for auto-download

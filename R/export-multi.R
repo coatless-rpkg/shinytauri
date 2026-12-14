@@ -561,15 +561,13 @@ build_multi_app <- function(apps_dir, output_dir, app_name,
   }
 
   # Auto-download native apps read runtime-manifest.json from their OWN app dir
-  # (resources/apps/<id>/runtime-manifest.json), so write one per such app.
-  for (i in seq_along(config$apps)) {
-    if (app_strategies[i] == "auto-download" && grepl("^(r|py)-", app_types[i])) {
-      app_id <- config$apps[[i]]$id
-      write_runtime_manifest(
-        fs::path(resource_apps_dir, app_id),
-        app_types[i], platform, arch, config, verbose = verbose
-      )
-    }
+  # (resources/apps/<id>/runtime-manifest.json). The apps of one language get
+  # the same one, so its checksum is looked up once.
+  downloads <- app_strategies == "auto-download"
+  for (type in unique(app_types[downloads])) {
+    ids <- vapply(config$apps[downloads & app_types == type], function(app) app$id, character(1))
+    write_runtime_manifest(fs::path(resource_apps_dir, ids), type, platform, arch,
+                           config, verbose = verbose)
   }
 
   write_apps_manifest(fs::path(resources, "apps-manifest.json"), apps_manifest,

@@ -174,6 +174,8 @@ prepare_native_app_files <- function(appdir, destdir, app_type, runtime_strategy
 }
 
 #' Write a runtime-manifest.json for the auto-download strategy
+#'
+#' @param app_dir Character vector. The folders of the apps that share it.
 #' @keywords internal
 write_runtime_manifest <- function(app_dir, app_type, platform, arch, config,
                                    verbose = TRUE) {
@@ -196,5 +198,5 @@ write_runtime_manifest <- function(app_dir, app_type, platform, arch, config,
     if (verbose) cli::cli_alert_info("Runtime manifest written for Python {version}")
   }
 
-  writeLines(manifest, fs::path(app_dir, "runtime-manifest.json"))
+  for (path in fs::path(app_dir, "runtime-manifest.json")) writeLines(manifest, path)
 }

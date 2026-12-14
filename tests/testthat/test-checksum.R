@@ -169,6 +169,39 @@ test_that("generate_runtime_manifest embeds sha256 when available and omits it o
   expect_equal(m$sha256, strrep("a", 64))
 
   mockery::stub(generate_runtime_manifest, "r_expected_sha256", function(...) NULL)
-  m2 <- jsonlite::fromJSON(generate_runtime_manifest("4.4.1", "mac", "arm64"))
-  expect_null(m2$sha256)
+  expect_warning(manifest <- generate_runtime_manifest("4.4.1", "mac", "arm64"),
+                 "Apps made from this build download R without checking it.", fixed = TRUE,
+                 class = "shinytauri_checksum_unavailable")
+  expect_null(jsonlite::fromJSON(manifest)$sha256)
+})
+
+test_that("generate_python_runtime_manifest warns when it has no checksum to embed", {
+  python <- SHINYTAURI_DEFAULTS$runtime_versions$python$version
+  generate <- function() generate_python_runtime_manifest(python, "mac", "arm64")
+
+  local_mocked_bindings(fetch_published_sha256 = function(...) strrep("b", 64))
+  expect_no_warning(manifest <- generate())
+  expect_equal(jsonlite::fromJSON(manifest)$sha256, strrep("b", 64))
+
+  local_mocked_bindings(fetch_published_sha256 = function(...) NULL)
+  expect_warning(manifest <- generate(),
+                 "Apps made from this build download Python without checking it.", fixed = TRUE,
+                 class = "shinytauri_checksum_unavailable")
+  expect_null(jsonlite::fromJSON(manifest)$sha256)
+})
+
+test_that("an auto-download export warns that its apps get no checksum, also when quiet", {
+  local_fake_tauri_build()
+  local_no_r_lookup()
+  local_no_repo_check()
+  local_no_sysreqs_lookup()
+  skip_if_not_installed("renv")
+  local_mocked_bindings(fetch_published_sha256 = function(...) NULL)
+
+  warned <- capture_warnings(
+    export(local_stub_app(), file.path(withr::local_tempdir(), "out"),
+           runtime_strategy = "auto-download", verbose = FALSE)
+  )
+  expect_length(warned, 1)
+  expect_match(warned, "Apps made from this build download R without checking it.", fixed = TRUE)
 })

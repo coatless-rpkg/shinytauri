@@ -243,10 +243,7 @@ install_r_portable <- function(version = NULL, platform = NULL, arch = NULL,
   installed <- r_is_installed(version, platform, arch)
   # Said even with `verbose = FALSE`: the download goes into an app.
   if (is.null(expected_sha256) && (force || !installed)) {
-    cli::cli_warn(c(
-      "Could not fetch the published SHA-256 checksum for R {version}",
-      "i" = "Continuing without checksum verification"
-    ), class = "shinytauri_checksum_unavailable")
+    warn_checksum_unavailable("R", version, "Continuing without checksum verification")
   }
 
   download_and_extract_portable_tool(
@@ -284,7 +281,8 @@ r_expected_sha256 <- function(version, platform = NULL, arch = NULL) {
 #' @param version Character string. R version.
 #' @param platform Character string. Target platform.
 #' @param arch Character string. Target architecture.
-#' @return Character string. JSON content.
+#' @return Character string. JSON content. Warns with class
+#'   `shinytauri_checksum_unavailable` when no checksum can be fetched.
 #' @keywords internal
 generate_runtime_manifest <- function(version, platform = NULL, arch = NULL) {
   platform <- platform %||% detect_current_platform()
@@ -303,10 +301,12 @@ generate_runtime_manifest <- function(version, platform = NULL, arch = NULL) {
   )
 
   # The app checks the archive against the published SHA-256 before it
-  # extracts it. Omitted when unavailable: the app then logs a warning and
-  # extracts the archive unchecked.
+  # extracts it. Without one the app only logs a warning, so say it here too.
   sha256 <- r_expected_sha256(version, platform, arch)
-  if (!is.null(sha256)) manifest$sha256 <- sha256
+  if (is.null(sha256)) {
+    warn_checksum_unavailable("R", version, "Apps made from this build download R without checking it.")
+  }
+  manifest$sha256 <- sha256
 
   jsonlite::toJSON(manifest, pretty = TRUE, auto_unbox = TRUE)
 }
