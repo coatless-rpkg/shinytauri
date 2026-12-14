@@ -1,7 +1,8 @@
-//! The window's permission requests: the engine's own prompt
-//! while the window shows the app page, and Deny everywhere else.
+//! The window's permission requests: the engine's own prompt while the
+//! window shows the app page, which may also save several files without one,
+//! and Deny everywhere else.
 
-use tauri::webview::PermissionResponse;
+use tauri::webview::{PermissionKind, PermissionResponse};
 use url::Url;
 
 use crate::urls;
@@ -17,14 +18,21 @@ pub fn page_allows(top_page: Option<&Url>, app_origin: Option<&str>) -> bool {
     urls::app_origin(page.as_str()).is_some_and(|origin| origin == app)
 }
 
-/// The answer to a permission request: `Default`, the engine's own
-/// prompt, while the window shows the app page, else `Deny`. Never
-/// `Allow`.
-pub fn permission_answer(top_page: Option<&Url>, app_origin: Option<&str>) -> PermissionResponse {
-    if page_allows(top_page, app_origin) {
-        PermissionResponse::Default
-    } else {
-        PermissionResponse::Deny
+/// The answer to a permission request of `kind`: `Deny` unless the window
+/// shows the app page, and there `Default`, the engine's own prompt. Only
+/// several downloads in a row get `Allow`, as macOS and Linux save them
+/// without asking; WebView2 alone asks, and a refusal would lose the files.
+pub fn permission_answer(
+    kind: &PermissionKind,
+    top_page: Option<&Url>,
+    app_origin: Option<&str>,
+) -> PermissionResponse {
+    if !page_allows(top_page, app_origin) {
+        return PermissionResponse::Deny;
+    }
+    match kind {
+        PermissionKind::AutomaticDownloads => PermissionResponse::Allow,
+        _ => PermissionResponse::Default,
     }
 }
 
@@ -42,7 +50,8 @@ mod tests {
 
     /// `Default` while the recorded top page is on the app
     /// origin; `Deny` on an outside page, before any page, on the shell
-    /// pages and with no app origin. Tauri names no requesting address, so
+    /// pages and with no app origin. Several downloads in a row are allowed
+    /// where the others get `Default`. Tauri names no requesting address, so
     /// the recorded page is all there is.
     #[test]
     fn permissions_follow_the_page_the_window_shows() {
@@ -59,19 +68,30 @@ mod tests {
             (Some(&app_page), None, PermissionResponse::Deny),
         ];
         for (page, origin, expected) in cases {
+            let allows = expected == PermissionResponse::Default;
+            assert_eq!(page_allows(page, origin), allows, "{page:?} {origin:?}");
+            for kind in [
+                PermissionKind::Microphone,
+                PermissionKind::Camera,
+                PermissionKind::Geolocation,
+                PermissionKind::Notifications,
+                PermissionKind::ClipboardRead,
+                PermissionKind::Other,
+            ] {
+                assert_eq!(
+                    permission_answer(&kind, page, origin),
+                    expected,
+                    "{kind:?} {page:?} {origin:?}"
+                );
+            }
+            let downloads = if allows {
+                PermissionResponse::Allow
+            } else {
+                PermissionResponse::Deny
+            };
             assert_eq!(
-                permission_answer(page, origin),
-                expected,
-                "{page:?} {origin:?}"
-            );
-            assert_eq!(
-                page_allows(page, origin),
-                expected == PermissionResponse::Default,
-                "{page:?} {origin:?}"
-            );
-            assert_ne!(
-                permission_answer(page, origin),
-                PermissionResponse::Allow,
+                permission_answer(&PermissionKind::AutomaticDownloads, page, origin),
+                downloads,
                 "{page:?} {origin:?}"
             );
         }

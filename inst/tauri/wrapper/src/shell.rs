@@ -96,9 +96,10 @@ pub fn menu_action(id: &str) -> Option<LifecycleAction> {
 /// here; macOS watches it through the builder (`app::run`). On macOS the
 /// proxy navigation delegate decides the frames' navigations; on
 /// Linux an outside page is stopped in the main frame when its answer
-/// comes, and failed loads are logged. A permission request
-/// gets the engine's prompt only while the window shows the app page, and a download is let through only from there, into `downloads`,
-/// the system's Downloads folder.
+/// comes, and failed loads are logged. Only while the window shows the app
+/// page does a permission request get the engine's prompt, and a download is
+/// let through only from there, into `downloads`, the system's Downloads
+/// folder.
 pub fn create_main_window(
     app: &AppHandle,
     size: &WindowSize,
@@ -134,8 +135,9 @@ pub fn create_main_window(
                 allow_navigation(&navigation, no_open, refusing.as_ref(), url)
             })
             .on_new_window(move |url, _features| handle_new_window(&new_window, no_open, &url))
-            .on_permission_request(move |_, _| {
+            .on_permission_request(move |_, kind| {
                 permission_answer(
+                    &kind,
                     permission_session.top_page().as_ref(),
                     lock(&permission_nav).app_origin(),
                 )
