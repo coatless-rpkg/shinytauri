@@ -63,6 +63,8 @@
 #                            `SMOKE KEY` lines; the launcher must load again
 #   --wait-line <regex>      keep the app running until it prints a line that
 #                            matches, up to --timeout
+#   --page-env <NAME=value>  on Linux, once the app has passed, WebKit's page
+#                            process must have this in its environment
 #   --expect-line <n>:<regex>
 #                            launch n must print a line that matches; may
 #                            repeat
@@ -773,6 +775,9 @@ launch <- function(i) {
       # Before the stop: once the app has exited, the copy would take the
       # lock itself.
       failures <- second_launch(p, log, env, "late")
+    }
+    if (is.null(failures) && !is.null(opts$page_env)) {
+      failures <- smoke_page_env(opts$page_env)
     }
     if (is.null(failures) && opts$kill_container) {
       failures <- kill_container(p, log)

@@ -147,9 +147,18 @@ jobs:
           status=0
           for launch in $launches; do
             smoke --strategy shinylive --launch "$launch" --launches 2 --out "$SMOKE_OUT" || status=1
-            # The plot needs more stack than a worker has in macOS's WebKit.
-            smoke --app e2e-tests/plot-app --strategy shinylive --launch "$launch" --out "$SMOKE_OUT" \
-              --wait-line '\[renderer\] plot shown$' || status=1
+            # R's plot. From macOS 27 on R runs on the page's thread, and here
+            # the bare binary does so too, which webR's message channel shows.
+            # WebKitGTK here is an old one, which gets a setting.
+            plot_checks=()
+            if [ "$RUNNER_OS" = "macOS" ] && [ "$launch" = "run" ]; then
+              plot_checks=(--expect-line '1:\[renderer\] WebR is using .PostMessage. communication')
+            elif [ "$RUNNER_OS" = "Linux" ]; then
+              plot_checks=(--page-env JSC_useConcurrentJIT=0)
+            fi
+            SHINYTAURI_R_ON_PAGE=1 smoke --app e2e-tests/plot-app --strategy shinylive \
+              --launch "$launch" --out "$SMOKE_OUT" \
+              --wait-line '\[renderer\] plot shown$' "${plot_checks[@]}" || status=1
             # The log file's start-up lines. A bundle writes its
             # log in the real home, so it takes none.
             system_checks=()
