@@ -4,7 +4,7 @@
 \alias{check_app_runtime}
 \title{Check the runtime and tooling an app needs for \code{\link[=app_check]{app_check()}}}
 \usage{
-check_app_runtime(app_type, runtime_strategy, config, verbose)
+check_app_runtime(app_type, runtime_strategy, config, verbose, platform = NULL)
 }
 \arguments{
 \item{app_type}{Character. \code{"r-shiny"} or \code{"py-shiny"}.}
@@ -14,6 +14,9 @@ check_app_runtime(app_type, runtime_strategy, config, verbose)
 \item{config}{List. The configuration.}
 
 \item{verbose}{Logical. Whether to print the result.}
+
+\item{platform}{Character or \code{NULL}. The first target platform, or \code{NULL}
+for this machine's.}
 }
 \value{
 A list of the \code{errors}, \code{warnings} and \code{info} found.
@@ -21,6 +24,7 @@ A list of the \code{errors}, \code{warnings} and \code{info} found.
 \description{
 A \code{system} app needs R, or Python with Shiny for Python, on this
 computer; a \code{container} app needs a container engine, whose absence is a
-warning; a \code{shinylive} app needs the shinylive package of its language.
+warning; a \code{shinylive} app needs the shinylive package of its language. A
+\code{bundled} or \code{auto-download} R app needs a target that has a portable R.
 }
 \keyword{internal}

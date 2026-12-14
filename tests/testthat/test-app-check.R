@@ -204,6 +204,57 @@ test_that("app_check reports a target for another system with export()'s message
   expect_no_match(res$errors, "Cannot build the", fixed = TRUE)
 })
 
+test_that("app_check reports an R app without a portable R for Linux like export()", {
+  local_no_tauri_lookup()
+  local_tauri_toolchain_ok()
+  local_host("linux", "x64")
+  local_mocked_bindings(resolve_app_dependencies = function(...) NULL)
+  appdir <- local_stub_app()
+  for (strategy in c("bundled", "auto-download")) {
+    stopped <- expect_error(
+      export(appdir, file.path(withr::local_tempdir(), "out"), runtime_strategy = strategy,
+             verbose = FALSE),
+      class = "shinytauri_r_runtime_unsupported"
+    )
+    res <- app_check(appdir, runtime_strategy = strategy, verbose = FALSE)
+    expect_false(res$pass)
+    expect_contains(res$errors, conditionMessage(stopped))
+  }
+
+  # The target decides, not this machine.
+  expect_length(check_app_runtime("r-shiny", "bundled", list(), FALSE, platform = "mac")$errors, 0)
+  # Python has a build for Linux.
+  expect_length(check_app_runtime("py-shiny", "bundled", list(), FALSE)$errors, 0)
+})
+
+test_that("app_check reports a suite's R app without a portable R for Linux", {
+  local_no_tauri_lookup()
+  local_tauri_toolchain_ok()
+  local_host("linux", "x64")
+  local_mocked_bindings(resolve_suite_dependencies = function(...) list(NULL))
+  suite <- withr::local_tempdir()
+  dir.create(file.path(suite, "one"))
+  writeLines("library(shiny)", file.path(suite, "one", "app.R"))
+  config <- list(apps = list(list(id = "one", name = "One", path = "one", type = "r-shiny",
+                                  runtime_strategy = "bundled")))
+  res <- check_suite_apps(suite, "r-shiny", config, verbose = FALSE, platform = "linux")
+  expect_match(res$errors, "App one: .*no Linux build", all = FALSE)
+  res <- check_suite_apps(suite, "r-shiny", config, verbose = FALSE, platform = "mac")
+  expect_no_match(res$errors, "no Linux build")
+})
+
+test_that("app_check looks for the build tools of the architectures to build", {
+  local_no_tauri_lookup()
+  local_tauri_toolchain_ok()
+  local_host("win", "x64")
+  tools <- mockery::mock(list(tool = "tools"), cycle = TRUE)
+  local_mocked_bindings(validate_platform_build_tools = tools)
+  appdir <- local_stub_app()
+  writeLines(c("build:", "  architectures: [arm64]"), file.path(appdir, "_shinytauri.yml"))
+  app_check(appdir, verbose = FALSE)
+  expect_equal(mockery::mock_args(tools)[[1]]$arch, "arm64")
+})
+
 test_that("app_check reports a macOS target off macOS like export()", {
   local_no_tauri_lookup()
   local_tauri_toolchain_ok()
