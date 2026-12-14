@@ -1,5 +1,6 @@
 # run_tauri_app(update_version = ): a local feed that offers a newer version
 # for as long as the app runs.
+# The tests that open the feed's port on this machine are skipped on CRAN.
 
 # A project built with updates on, and no server or cargo.
 local_update_project <- function(config = update_settings(), env = parent.frame()) {
@@ -46,6 +47,7 @@ read_feed <- function(url) {
 
 test_that("update_version serves a feed for the run and cleans up after it", {
   skip_if_not_installed("httpuv")
+  skip_on_cran()
   out <- local_update_project()
   before <- list.files(out, recursive = TRUE, all.files = TRUE)
   seen <- local_fake_app(function(env) {
@@ -74,6 +76,7 @@ test_that("a plain run has no feed", {
 
 test_that("the feed is gone after Ctrl+C, a failed app and an error", {
   skip_if_not_installed("httpuv")
+  skip_on_cran()
   out <- local_update_project()
   seen <- local_fake_app(function(env) rlang::interrupt())
   tryCatch(run_tauri_app(out, verbose = FALSE, update_version = "2.0.0"),
@@ -149,6 +152,7 @@ test_that("update_version says when httpuv is missing", {
 
 test_that("a verbose run names the version and the feed's address", {
   skip_if_not_installed("httpuv")
+  skip_on_cran()
   out <- local_update_project()
   seen <- local_fake_app()
   texts <- paste(capture_messages(run_tauri_app(out, update_version = "2.0.0")), collapse = "")
@@ -170,6 +174,7 @@ test_that("the feed answers while R waits for another program", {
 
 test_that("the feed serves its one file, to its own address only", {
   skip_if_not_installed("httpuv")
+  skip_on_cran()
   withr::local_envvar(NO_PROXY = "127.0.0.1", no_proxy = "127.0.0.1")
   feed <- start_update_feed("2.0.0")
   withr::defer(stop_update_feed(feed))
@@ -190,6 +195,7 @@ test_that("the feed serves its one file, to its own address only", {
 
 test_that("stopping a feed twice or with a failure never stops R", {
   skip_if_not_installed("httpuv")
+  skip_on_cran()
   expect_no_error(stop_update_feed(NULL))
   feed <- start_update_feed("2.0.0")
   local({
@@ -204,6 +210,7 @@ test_that("stopping a feed twice or with a failure never stops R", {
 
 test_that("a feed that cannot start leaves nothing behind", {
   skip_if_not_installed("httpuv")
+  skip_on_cran()
   left <- function() list.files(tempdir(), "^shinytauri-update-feed-")
   before <- left()
   local_mocked_bindings(startServer = function(...) stop("port in use"), .package = "httpuv")
