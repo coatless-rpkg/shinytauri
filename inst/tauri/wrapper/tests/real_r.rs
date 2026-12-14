@@ -1147,3 +1147,45 @@ async fn a_library_named_with_a_percent_sign_reaches_r_as_written() {
     biocversion_in(&lib);
     assert_eq!(probe(&r, &lib).await.as_deref(), Some("3.22"));
 }
+
+/// Where the user may not write to R's library, packages go into the
+/// personal one, which is made as an interactive R would. A library that the
+/// user may write to stays the first, and `NULL` turns the personal one off.
+#[cfg(unix)]
+#[test]
+fn real_r_uses_a_personal_library_where_its_own_is_read_only() {
+    use std::os::unix::fs::PermissionsExt;
+
+    use shinytauri_wrapper::r_launch::PERSONAL_LIBRARY;
+
+    if rscript().is_none() {
+        return;
+    }
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let root = dir.path().canonicalize().expect("a real path");
+    let shared = root.join("shared");
+    fs::create_dir(&shared).expect("a library");
+    let mine = root.join("mine/4.6");
+    let first = |mode: u32, personal: &Path| {
+        fs::set_permissions(&shared, fs::Permissions::from_mode(mode)).expect("set the mode");
+        let code = format!("{PERSONAL_LIBRARY}; cat(.libPaths()[1])");
+        let out = Command::new(RSCRIPT)
+            .args(["-e", &code])
+            .stdin(Stdio::null())
+            .env("R_PROFILE_USER", root.join("none.R"))
+            .env("R_LIBS", &shared)
+            .env("R_LIBS_USER", personal)
+            .output()
+            .expect("run Rscript");
+        let said = String::from_utf8_lossy(&out.stderr);
+        assert!(out.status.success(), "{said}");
+        PathBuf::from(String::from_utf8_lossy(&out.stdout).into_owned())
+    };
+    assert_eq!(first(0o755, &mine), shared);
+    assert!(!mine.exists(), "a personal library that nothing needed");
+    assert_eq!(first(0o555, Path::new("NULL")), shared);
+    assert_eq!(first(0o555, &mine), mine);
+    fs::set_permissions(&shared, fs::Permissions::from_mode(0o755)).expect("reset the mode");
+    let left = fs::read_dir(&shared).expect("the library").count();
+    assert_eq!(left, 0, "files left in the library");
+}

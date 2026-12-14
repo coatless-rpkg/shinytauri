@@ -360,6 +360,18 @@ pub struct InstallerOptions<'a> {
     pub if_still_missing: bool,
 }
 
+/// Puts the user's personal library first, and makes it, when the user may
+/// not write to R's first library. An R that asks questions offers the same,
+/// and one that cannot ask ends with "unable to install packages".
+pub const PERSONAL_LIBRARY: &str = concat!(
+    r#"local({ mark <- tempfile("shinytauri-", .libPaths()[1]); "#,
+    "if (dir.create(mark, showWarnings = FALSE)) unlink(mark, recursive = TRUE) else { ",
+    r#"mine <- strsplit(Sys.getenv("R_LIBS_USER"), .Platform$path.sep, fixed = TRUE)[[1]][1]; "#,
+    r#"if (!mine %in% c(NA, "", "NULL")) { "#,
+    "dir.create(mine, showWarnings = FALSE, recursive = TRUE); ",
+    ".libPaths(c(mine, .libPaths())) } } })",
+);
+
 /// The R code that installs `package` and everything it needs to run, and
 /// fails unless it loads, it is in the library and every package it needs
 /// is installed: upstream's `rInstallCode()`
@@ -434,6 +446,8 @@ pub fn installer_code(package: &str, options: &InstallerOptions<'_>) -> String {
             r#"writeLines(c("local({{", paste0("  f <- ", deparse(Sys.getenv("R_PROFILE_USER"))), "  if (!nzchar(f)) f <- if (file.exists('.Rprofile')) '.Rprofile' else '~/.Rprofile'", "  if (file.exists(f)) try(source(f))", "}})", paste0(".libPaths(c(", deparse({lib}), ", .libPaths()))")), prof)"#
         ));
         code.push("Sys.setenv(R_PROFILE_USER = prof)".to_owned());
+    } else {
+        code.push(PERSONAL_LIBRARY.to_owned());
     }
     if let Some(dir) = &index_dir {
         code.push(copy_indexes(dir, "tempdir()", "FALSE"));
@@ -1080,6 +1094,18 @@ mod tests {
             statement(&code, "todo <- setdiff("),
             r#"todo <- setdiff(c(setdiff(union(setdiff(need, have()), old), "rematch"), "rematch"), base)"#
         );
+    }
+
+    /// Without a library of its own, the install first looks for one that the
+    /// user may write to. With one, nothing else is used.
+    #[test]
+    fn only_rs_own_library_needs_a_writable_one() {
+        assert!(rematch_with(&BARE).contains(PERSONAL_LIBRARY));
+        let code = rematch_with(&InstallerOptions {
+            lib: Some("/l"),
+            ..BARE
+        });
+        assert!(!code.contains("R_LIBS_USER"), "{code}");
     }
 
     /// What the package needs to run, never its

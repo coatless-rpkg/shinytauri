@@ -19,7 +19,7 @@ write_apps_manifest(path, apps_manifest, default_type, runtime_strategy)
 \code{path}, invisibly.
 }
 \description{
-Writes \code{apps-manifest.json} as shinyelectron does: \code{schema_version}, the
+Writes \code{apps-manifest.json}, which holds \code{schema_version}, the
 app entries, the suite's default type and its runtime strategy. Both
 copies, the staging one under \code{destdir} and the project's under
 \verb{resources/}, are written here, so they hold the same bytes.

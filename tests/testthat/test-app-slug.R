@@ -13,7 +13,7 @@ local_app <- function(dir = "dash-app", config = NULL, env = parent.frame()) {
   appdir
 }
 
-# Run export() with conversion and the Electron build replaced, returning the
+# Run export() with conversion and the Tauri build replaced, returning the
 # arguments build_tauri_app() received.
 export_args <- function(appdir, ...) {
   rec <- mockery::mock()
@@ -245,6 +245,16 @@ test_that("check_app_slug accepts a valid slug and names app.slug otherwise", {
                  class = "shinytauri_invalid_slug")
   }
   expect_error(check_app_slug(NULL), class = "shinytauri_invalid_slug")
+})
+
+test_that("the longest slug keeps the update files' names within 255 bytes", {
+  config <- list(app = list(version = "1.2.3"))
+  longest <- strrep("a", 219)
+  expect_invisible(check_app_slug(longest, config))
+  names <- update_file_names(longest, "1.2.3", "aarch64-pc-windows-msvc", c("nsis", "msi"))
+  expect_equal(max(nchar(paste0(names, ".sig"))), 255)
+  expect_error(check_app_slug(paste0(longest, "a"), config), "too long (220 characters)",
+               fixed = TRUE, class = "shinytauri_invalid_slug")
 })
 
 test_that("export() rejects an invalid app.slug before converting the app", {

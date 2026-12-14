@@ -242,7 +242,7 @@ test_that("the auto-download runtime manifest is for build.platforms and build.a
   expect_equal(args[[4]], "x64")
 })
 
-test_that("export() stops on a macOS target before converting anything, except on a Mac", {
+test_that("export() stops on a target for another system before converting anything", {
   local_no_tauri_lookup()
   # What wizard() wrote by default before it suggested the current platform.
   appdir <- local_targets_app(list(build = list(platforms = "mac")))
@@ -257,19 +257,19 @@ test_that("export() stops on a macOS target before converting anything, except o
   expect_error(
     export(appdir, withr::local_tempdir(), overwrite = TRUE, verbose = FALSE),
     "build.platforms",
-    class = "shinytauri_mac_host"
+    class = "shinytauri_cross_build"
   )
   # The argument is checked the same way; the setting it overrides is not
   # named.
   err <- expect_error(
     export(appdir, withr::local_tempdir(), platform = c("win", "mac"),
            overwrite = TRUE, verbose = FALSE),
-    class = "shinytauri_mac_host"
+    class = "shinytauri_cross_build"
   )
   expect_no_match(conditionMessage(err), "build.platforms", fixed = TRUE)
   mockery::expect_called(convert_rec, 0)
 
-  # Without a build, electron-builder never runs.
+  # Without a build, the target does not matter.
   export(appdir, withr::local_tempdir(), build = FALSE,
          overwrite = TRUE, verbose = FALSE)
   mockery::expect_called(convert_rec, 1)
@@ -287,7 +287,9 @@ test_that("a bundled or auto-download build for several targets stops before cop
     detect_current_arch = function() "arm64"
   )
   prep_rec <- mockery::mock()
-  local_mocked_bindings(prepare_native_app_files = prep_rec)
+  # The check for another system would stop two platforms first.
+  local_mocked_bindings(prepare_native_app_files = prep_rec,
+                        check_tauri_build_host = function(...) invisible(NULL))
 
   appdir <- local_targets_app(list(build = list(
     runtime_strategy = "bundled", platforms = c("mac", "win")
@@ -387,7 +389,9 @@ test_that("a suite with a bundled app stops on several targets before staging", 
     runtime_strategy = "bundled", platforms = c("mac", "win")
   ))
   copy_rec <- mockery::mock()
-  local_mocked_bindings(copy_dir_contents = copy_rec)
+  # The check for another system would stop two platforms first.
+  local_mocked_bindings(copy_dir_contents = copy_rec,
+                        check_tauri_build_host = function(...) invisible(NULL))
 
   destdir <- fs::path(withr::local_tempdir(), "out")
   err <- expect_error(

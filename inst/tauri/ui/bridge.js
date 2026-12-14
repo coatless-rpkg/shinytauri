@@ -1,7 +1,7 @@
 // Lets the shell's own pages talk to the wrapper. Loaded by a script tag in
-// the shell pages only; the app's page never gets it. Same window.lifecycle
-// and window.usage APIs as shinyelectron's preload.js; the wrapper answers
-// each only in its own window.
+// the shell pages only; the app's page never gets it. It gives them
+// window.lifecycle and window.usage; the wrapper answers each only in its own
+// window.
 (function () {
   'use strict';
   var internals = window.__TAURI_INTERNALS__;

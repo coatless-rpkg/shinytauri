@@ -178,9 +178,7 @@ check_log_settings <- function(log_level, log_dir, platform = NULL) {
 
 #' Check the menu, tray and About settings written to shinytauri.json
 #'
-#' Takes the settings as they were given, never the `*_js` entries of `vars`,
-#' which are escaped for JavaScript, and checks the four that nothing else
-#' checks:
+#' Checks the four settings that nothing else checks:
 #' * `menu.template`, with [check_menu_template()].
 #' * `menu.help_url` must be one text that starts with `http://`, `https://`
 #'   or `mailto:`; otherwise this warns with class

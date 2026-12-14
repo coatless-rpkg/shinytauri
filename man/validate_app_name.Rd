@@ -4,15 +4,18 @@
 \alias{validate_app_name}
 \title{Validate application name}
 \usage{
-validate_app_name(app_name, field = "app_name")
+validate_app_name(app_name, field = "app_name", config = NULL)
 }
 \arguments{
 \item{app_name}{Character application name}
 
 \item{field}{Character. Where the name came from, for the error message:
 \code{"app_name"} for the argument, or \code{"app.name"} for the config key.}
+
+\item{config}{List. The effective configuration, for \code{app.version}.}
 }
 \description{
-Validate application name
+The installers are named after the app, so its name has the limit of
+\code{\link[=file_name_room]{file_name_room()}}.
 }
 \keyword{internal}

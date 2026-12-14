@@ -157,7 +157,7 @@ build_tauri_app <- function(app_dir, output_dir, app_name = NULL, app_type = "r-
   if (is.null(app_name)) {
     app_name <- app_dir_name(app_dir)
   }
-  validate_app_name(app_name)
+  validate_app_name(app_name, config = config)
 
   # Resolve the R pruning flag now: a config built in R skips read_config(),
   # and a bad value must fail before any output is deleted or runtime fetched.
@@ -393,7 +393,7 @@ check_r_runtime_platform <- function(app_type, runtime_strategy, platform,
       "linux" %in% platform) {
     cli::cli_abort(c(
       "R apps cannot use the {runtime_strategy} strategy on Linux: portable R has no Linux build.",
-      "i" = "Use \"system\" or \"container\" on Linux."
+      "i" = "Use \"shinylive\", \"system\" or \"container\" on Linux."
     ), class = "shinytauri_r_runtime_unsupported", call = call)
   }
   invisible(TRUE)
@@ -402,19 +402,28 @@ check_r_runtime_platform <- function(app_type, runtime_strategy, platform,
 #' Stop when a target is another system than this one
 #'
 #' Tauri builds apps only for the system it runs on: it cannot cross-compile.
+#' [export()] checks this before anything is converted, and [app_check()]
+#' reports it.
 #'
 #' @param platform Character vector. The target platforms.
+#' @param from_config Character vector. The settings that supplied the
+#'   targets, from [resolve_build_targets()].
 #' @param call Environment. The call to name in the error.
 #' @return `TRUE`, invisibly, when every target is this system. Otherwise
 #'   stops with class `shinytauri_cross_build`.
 #' @keywords internal
-check_tauri_build_host <- function(platform, call = rlang::caller_env()) {
+check_tauri_build_host <- function(platform, from_config = character(0),
+                                   call = rlang::caller_env()) {
   host <- detect_current_platform()
   other <- setdiff(platform, host)
   if (length(other) > 0) {
     cli::cli_abort(c(
-      "Cannot build the {.val {other}} target on {.val {host}}: Tauri builds apps only for the system it runs on.",
-      "i" = "Build on that system, or export with {.code build = FALSE} to prepare the app without building it."
+      "Cannot build the {.val {other}} target{?s} on {.val {host}}: Tauri builds apps only for the system it runs on.",
+      "i" = if ("build.platforms" %in% from_config) {
+        "{.field build.platforms} in {.file {CONFIG_FILENAME}} lists {.val {other}}."
+      },
+      "i" = "Leave {.val {other}} out, for example with {.code platform = \"{host}\"}, and build on that system.",
+      "i" = "Or export with {.code build = FALSE} to prepare the app without building it."
     ), class = "shinytauri_cross_build", call = call)
   }
   invisible(TRUE)
@@ -568,9 +577,8 @@ embed_python_or_stop <- function(resources, packages, index_urls, version,
 #'
 #' R's `timeout` option is raised to at least an hour for the call and put
 #' back afterwards. Its default of 60 seconds ends the download of a runtime
-#' of about 100 MB on a link slower than about 1.7 MB/s. The installers are
-#' shared with shinyelectron and use the option as they find it, so the
-#' build raises it here.
+#' of about 100 MB on a link slower than about 1.7 MB/s. The installers use
+#' the option as they find it, so the build raises it here.
 #'
 #' @param language Character. `"r"` or `"python"`.
 #' @param version Character. The runtime version.

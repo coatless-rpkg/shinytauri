@@ -1,5 +1,3 @@
-# Moved from shinyelectron afb9f1e tests/testthat/test-node-env.R:39-79.
-
 test_that("run_command_safe preserves the inherited env and handles values with spaces", {
   skip_on_os("windows")
   res <- run_command_safe(
@@ -10,19 +8,6 @@ test_that("run_command_safe preserves the inherited env and handles values with 
   expect_equal(res$status, 0L)
   expect_match(res$stdout, "FOO=[a b c]", fixed = TRUE)  # space-bearing value intact
   expect_match(res$stdout, "HASPATH=yes", fixed = TRUE)  # inherited PATH survived
-})
-
-test_that("run_command_safe gives the child a compile cache and removes it afterwards", {
-  rscript <- file.path(R.home("bin"), "Rscript")
-  res <- run_command_safe(
-    rscript,
-    c("-e", "d <- Sys.getenv('NODE_COMPILE_CACHE'); cat(d, dir.exists(d), sep = '|')")
-  )
-  expect_equal(res$status, 0L)
-  parts <- strsplit(res$stdout, "|", fixed = TRUE)[[1]]
-  expect_match(parts[[1]], "node-compile-cache-", fixed = TRUE)
-  expect_equal(parts[[2]], "TRUE")
-  expect_false(dir.exists(parts[[1]]))
 })
 
 test_that("package code does not call withr, which is only suggested", {

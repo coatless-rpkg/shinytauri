@@ -18,7 +18,6 @@ Character. The file name of the copy in \verb{resources/assets/}.
 \code{\link[=copy_brand_assets]{copy_brand_assets()}} copies \code{tray.icon} into \verb{resources/assets/} under
 this name. The file keeps its own name unless that is the name of the app
 icon's copy (see \code{\link[=icon_asset_path]{icon_asset_path()}}), ignoring case. Then it gets a
-\verb{tray-} prefix, so that neither copy replaces the other: every platform's
-build takes its icon from the app icon's copy.
+\verb{tray-} prefix.
 }
 \keyword{internal}

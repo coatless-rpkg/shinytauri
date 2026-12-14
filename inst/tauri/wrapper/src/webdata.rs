@@ -9,8 +9,10 @@ use std::time::Duration;
 use tokio::sync::oneshot;
 
 /// How long the controller waits for the clear before it loads the app
-/// anyway.
-pub const CLEAR_LIMIT: Duration = Duration::from_secs(5);
+/// anyway. The clear runs while the server starts and mostly takes
+/// milliseconds, but a slow Windows computer can need more than 5 s for its
+/// first web view, and an updated app would then show old files.
+pub const CLEAR_LIMIT: Duration = Duration::from_secs(20);
 
 /// Clears the main window's service-worker registrations and cache storage,
 /// returning when the platform's completion callback answers.
@@ -192,7 +194,7 @@ mod tests {
 
     #[test]
     fn clear_limit_is_5_seconds() {
-        assert_eq!(CLEAR_LIMIT, Duration::from_secs(5));
+        assert_eq!(CLEAR_LIMIT, Duration::from_secs(20));
     }
 
     #[tokio::test]

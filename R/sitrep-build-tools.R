@@ -21,7 +21,7 @@
 #'   `"webkit"`.
 #'
 #' @examplesIf interactive()
-#' # Starts Rust and the Tauri CLI to ask for their versions
+#' # Looks for the platform's build tools on this computer
 #' sitrep_tauri_build_tools()
 #'
 #' @export
@@ -70,7 +70,7 @@ sitrep_tauri_build_tools <- function(verbose = TRUE) {
     } else {
       results$issues <- c(results$issues, "MSVC Build Tools not found")
       results$recommendations <- c(results$recommendations,
-                                   "Install the Microsoft C++ Build Tools (Desktop development with C++) from https://visualstudio.microsoft.com/visual-cpp-build-tools/")
+                                   "Install the Microsoft C++ Build Tools (Desktop development with C++) from https://visualstudio.microsoft.com/downloads/")
       if (verbose) {
         cli::cli_alert_warning("MSVC Build Tools: Not found")
       }

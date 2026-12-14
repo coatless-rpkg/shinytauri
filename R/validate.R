@@ -11,11 +11,15 @@ validate_directory_exists <- function(dir, name = "Directory") {
 
 #' Validate application name
 #'
+#' The installers are named after the app, so its name has the limit of
+#' [file_name_room()].
+#'
 #' @param app_name Character application name
 #' @param field Character. Where the name came from, for the error message:
 #'   `"app_name"` for the argument, or `"app.name"` for the config key.
+#' @param config List. The effective configuration, for `app.version`.
 #' @keywords internal
-validate_app_name <- function(app_name, field = "app_name") {
+validate_app_name <- function(app_name, field = "app_name", config = NULL) {
   hint <- if (identical(field, "app.name")) {
     c("i" = "Edit {.field app.name} in {.file _shinytauri.yml}, quoting the name if YAML would read it as something else, as in {.code name: \"Yes\"}.")
   }
@@ -25,16 +29,46 @@ validate_app_name <- function(app_name, field = "app_name") {
   if (nchar(app_name) == 0) {
     cli::cli_abort(c("{.field {field}} cannot be empty", hint))
   }
-  # npm package names have a 214-character limit
-  if (nchar(app_name) > 200) {
+  room <- file_name_room(config)
+  # A straight quote becomes a typographic one, see tauri_product_name().
+  bytes <- nchar(gsub("['\"]", "\u2019", enc2utf8(app_name)), "bytes")
+  if (bytes > room$bytes) {
     cli::cli_abort(c(
-      "{.field {field}} is too long ({nchar(app_name)} characters)",
-      "i" = "Maximum 200 characters (npm limit is 214, slug adds overhead)",
+      "{.field {field}} is too long ({bytes} bytes)",
+      "i" = "Maximum {room$bytes} bytes with version {room$version}: the installers are named after the app, and a file name holds at most 255 bytes on Linux.",
+      "i" = "A letter outside ASCII takes two to four bytes.",
       hint
     ))
   }
   # Display names can contain spaces and special characters.
   # The path-safe slug is derived separately via slugify().
+}
+
+#' How long the app's name or slug may be
+#'
+#' The installers are named after the app and the update files after its slug.
+#' On Linux a file name holds at most 255 bytes, and an app gets the same limit
+#' on every system. The longest name is that of an update file's signature
+#' ([update_file_names()]), so this leaves room for the version and that
+#' ending.
+#'
+#' @param config List. The effective configuration, for `app.version`.
+#' @return `list(bytes, version)`: the most bytes the name or slug may have,
+#'   and the version they go with. Stops with class
+#'   `shinytauri_version_too_long` when the version leaves no room.
+#' @keywords internal
+file_name_room <- function(config = NULL) {
+  # An invalid version stops the build elsewhere.
+  version <- tryCatch(tauri_app_version(config$app$version %||% SHINYTAURI_DEFAULTS$app_version),
+                      error = function(e) SHINYTAURI_DEFAULTS$app_version)
+  bytes <- 255L - nchar(paste0("_", version, "_windows-aarch64-setup.exe.sig"))
+  if (bytes < 1) {
+    cli::cli_abort(c(
+      "{.field app.version} is too long ({nchar(version)} characters)",
+      "i" = "The installers and update files have it in their names, and a file name holds at most 255 bytes on Linux."
+    ), class = "shinytauri_version_too_long")
+  }
+  list(bytes = bytes, version = version)
 }
 
 #' Validate target platform

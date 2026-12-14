@@ -16,8 +16,8 @@ copy_brand_assets(output_dir, icon, config, apps = NULL)
 \item{apps}{List or \code{NULL}. The \code{apps} entries of a multi-app suite.}
 }
 \description{
-Copies the app icon (to \code{\link[=icon_asset_path]{icon_asset_path()}}) and the tray icon (to
-\code{\link[=tray_icon_file]{tray_icon_file()}}) under \verb{resources/}, so they land in
+Copies the tray icon (to \code{\link[=tray_icon_file]{tray_icon_file()}}), or the app icon when the tray
+shows that (to \code{\link[=icon_asset_path]{icon_asset_path()}}), under \verb{resources/}, so it lands in
 \verb{resources/assets/}. The splash image goes to \code{ui/assets/splash-image.png}
 and, for a multi-app suite, each app's launcher icon to \verb{ui/} joined with
 \code{\link[=app_icon_asset]{app_icon_asset()}}, that is \verb{ui/assets/apps/<id>.<ext>}: the shell

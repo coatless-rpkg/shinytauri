@@ -20,18 +20,16 @@ one. It is not validated here; \code{\link[=check_app_slug]{check_app_slug()}} d
 build.
 }
 \description{
-The slug is the app's identity. It names the package in \code{package.json},
-the user data folder, the per-app caches under \verb{~/.shinytauri}, and the
-installer files, and unless \code{installer.app_id} is set it also gives the
-app ID, which Windows installers and macOS use to recognize an installed
-copy. \code{app.slug} wins when set. Otherwise the slug comes from \code{name}, and
-then from the name of the app directory: when \code{name} is \code{NULL}, or, with a
-message, when it has no ASCII letters or digits.
+The slug names the app's program file, its folders under \verb{~/.shinytauri},
+its container and image, and its update files. Unless \code{installer.app_id}
+is set, it also gives the identifier (\code{\link[=tauri_identifier]{tauri_identifier()}}), by which macOS
+and an msi recognize an installed copy. \code{app.slug} wins when set. Otherwise
+the slug comes from \code{name}, and then from the name of the app directory:
+when \code{name} is \code{NULL}, or, with a message, when it has no ASCII letters or
+digits.
 }
 \details{
 \code{export()} passes its \code{app_name} argument as \code{name}, so \code{app.name} in the
-configuration sets only the display name and never the slug, as in
-earlier releases: editing the display name never changes the app's
-identity.
+configuration sets only the display name and never the slug.
 }
 \keyword{internal}

@@ -84,7 +84,7 @@ merge_dependency_sets <- function(sets) {
 #'
 #' `export()` settles the suite's slug before it calls this function. When
 #' called directly without `app.slug`, the slug comes from the resolved
-#' suite name, as it did in earlier releases.
+#' suite name.
 #'
 #' @param slug_pinned Logical. Whether the configuration sets `app.slug`, for
 #'   the progress output; `export()` passes it because it fills in the slug
@@ -102,9 +102,10 @@ export_multi_app <- function(appdir, destdir, config,
 
   name_from_config <- is.null(app_name) && !is.null(config$app$name)
   app_name <- app_name %||% config$app$name %||% app_dir_name(appdir)
-  validate_app_name(app_name, field = if (name_from_config) "app.name" else "app_name")
+  validate_app_name(app_name, field = if (name_from_config) "app.name" else "app_name",
+                    config = config)
   config$app$slug <- resolve_app_slug(config, app_name, appdir)
-  if (build) check_app_slug(config$app$slug)
+  if (build) check_app_slug(config$app$slug, config)
 
   # Paths in the suite config are relative to the suite root. export() has
   # already resolved them; resolving again is a no-op for absolute paths and
@@ -186,7 +187,7 @@ export_multi_app <- function(appdir, destdir, config,
     for (i in seq_along(app_types)) {
       check_build_strategy(app_types[[i]], app_strategies[[i]], targets$platform)
     }
-    check_tauri_build_host(targets$platform)
+    check_tauri_build_host(targets$platform, targets$from_config)
     warn_if_tauri_unsupported(config)
   }
 
@@ -293,6 +294,8 @@ export_multi_app <- function(appdir, destdir, config,
           convert_py_to_shinylive(appdir = app_src, output_dir = shinylive_site_dir,
                                   subdir = app_id, verbose = verbose)
         }
+        title_shinylive_page(fs::path(shinylive_site_dir, app_id, "index.html"),
+                             as.character(app_entry$name))
       } else {
         copy_dir_contents(app_src, app_dest)
 
@@ -561,15 +564,13 @@ build_multi_app <- function(apps_dir, output_dir, app_name,
   }
 
   # Auto-download native apps read runtime-manifest.json from their OWN app dir
-  # (resources/apps/<id>/runtime-manifest.json), so write one per such app.
-  for (i in seq_along(config$apps)) {
-    if (app_strategies[i] == "auto-download" && grepl("^(r|py)-", app_types[i])) {
-      app_id <- config$apps[[i]]$id
-      write_runtime_manifest(
-        fs::path(resource_apps_dir, app_id),
-        app_types[i], platform, arch, config, verbose = verbose
-      )
-    }
+  # (resources/apps/<id>/runtime-manifest.json). The apps of one language get
+  # the same one, so its checksum is looked up once.
+  downloads <- app_strategies == "auto-download"
+  for (type in unique(app_types[downloads])) {
+    ids <- vapply(config$apps[downloads & app_types == type], function(app) app$id, character(1))
+    write_runtime_manifest(fs::path(resource_apps_dir, ids), type, platform, arch,
+                           config, verbose = verbose)
   }
 
   write_apps_manifest(fs::path(resources, "apps-manifest.json"), apps_manifest,
@@ -698,7 +699,7 @@ warn_conflicting_requirements <- function(manifests) {
 
 #' Write a suite's apps manifest
 #'
-#' Writes `apps-manifest.json` as shinyelectron does: `schema_version`, the
+#' Writes `apps-manifest.json`, which holds `schema_version`, the
 #' app entries, the suite's default type and its runtime strategy. Both
 #' copies, the staging one under `destdir` and the project's under
 #' `resources/`, are written here, so they hold the same bytes.

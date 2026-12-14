@@ -66,8 +66,8 @@
 #'     also hold these, each starting with "App" and the app's id.}
 #'
 #' @examplesIf interactive()
-#' # Starts Rust and Python to ask for their versions, and looks on crates.io
-#' # for the newest Tauri
+#' # Starts Rust and the Tauri CLI to ask for their versions, and looks on
+#' # crates.io for the newest Tauri
 #' app_check(example_app("r"))
 #'
 #' # Check with explicit overrides
@@ -236,11 +236,13 @@ app_check <- function(appdir = ".", app_type = NULL, runtime_strategy = NULL,
   errors <- c(errors, found$errors)
 
   # --- Check: Build targets ---
-  # export() stops on an invalid platform, on a macOS target anywhere but
-  # macOS, and on a bundled or auto-download build for more than one target.
+  # export() stops on an invalid platform, on a target for another system, and
+  # on a bundled or auto-download build for more than one target.
   target_errs <- list(
     targets_err,
-    catch_error(check_build_host(platform, targets$from_config)),
+    catch_error(check_tauri_build_host(
+      intersect(platform, SHINYTAURI_DEFAULTS$valid_platforms), targets$from_config
+    )),
     catch_error(check_single_target(strategies, platform, targets$arch,
                                     apps = if (suite) config$apps,
                                     from_config = targets$from_config))
@@ -308,7 +310,8 @@ app_check <- function(appdir = ".", app_type = NULL, runtime_strategy = NULL,
 
   # --- Check: Build tools ---
   err <- catch_error({
-    build_tools <- validate_platform_build_tools(tray = isTRUE(config$tray$enabled))
+    build_tools <- validate_platform_build_tools(arch = targets$arch,
+                                                 tray = isTRUE(config$tray$enabled))
     if (verbose) cli::cli_alert_success("Build tools: {build_tools$tool}")
   })
   if (!is.null(err)) {
@@ -320,7 +323,8 @@ app_check <- function(appdir = ".", app_type = NULL, runtime_strategy = NULL,
   # A suite checks these for each of its apps, after the settings below.
   if (!suite) {
     for (found in list(
-      check_app_runtime(app_type, runtime_strategy, config, verbose),
+      check_app_runtime(app_type, runtime_strategy, config, verbose,
+                        platform = r_platform),
       check_app_dependencies(appdir, app_type, runtime_strategy, config, verbose,
                              platform = r_platform)
     )) {
@@ -437,7 +441,7 @@ app_check <- function(appdir = ".", app_type = NULL, runtime_strategy = NULL,
   # name.
   err <- catch_error({
     slug <- resolve_app_slug(config, NULL, appdir)
-    check_app_slug(slug)
+    check_app_slug(slug, config)
     if (verbose) cli::cli_alert_success("App slug: {.val {slug}}")
   })
   if (!is.null(err)) {
@@ -563,18 +567,32 @@ check_app_structure <- function(appdir, app_type, verbose) {
 
 #' Check the runtime and tooling an app needs for [app_check()]
 #'
-#' A `system` app needs R, or Python with Shiny for Python, on this
-#' computer; a `container` app needs a container engine, whose absence is a
-#' warning; a `shinylive` app needs the shinylive package of its language.
+#' A `system` app needs R, or Python with Shiny for Python, and a `container`
+#' app a container engine, on the user's computer. [export()] does without
+#' them, so their absence here is a warning: the app cannot be tried on this
+#' computer. A `shinylive` app needs the shinylive package of its language. A
+#' `bundled` or `auto-download` R app needs a target that has a portable R.
 #'
 #' @inheritParams check_app_structure
 #' @param runtime_strategy Character. The app's runtime strategy.
 #' @param config List. The configuration.
+#' @param platform Character or `NULL`. The first target platform, or `NULL`
+#'   for this machine's.
 #' @return A list of the `errors`, `warnings` and `info` found.
 #' @keywords internal
-check_app_runtime <- function(app_type, runtime_strategy, config, verbose) {
+check_app_runtime <- function(app_type, runtime_strategy, config, verbose,
+                              platform = NULL) {
   errors <- character(0)
   warnings <- character(0)
+
+  # --- Check: A portable R for the target ---
+  err <- catch_error(check_r_runtime_platform(
+    app_type, runtime_strategy, platform %||% detect_current_platform()
+  ))
+  if (!is.null(err)) {
+    errors <- c(errors, conditionMessage(err))
+    if (verbose) cli::cli_alert_danger("Runtime: {conditionMessage(err)}")
+  }
 
   # --- Check: Runtime ---
   if (runtime_strategy == "system") {
@@ -584,8 +602,8 @@ check_app_runtime <- function(app_type, runtime_strategy, config, verbose) {
         if (verbose) cli::cli_alert_success("R: available at {.path {rscript_path}}")
       })
       if (!is.null(err)) {
-        errors <- c(errors, err$message)
-        if (verbose) cli::cli_alert_danger("R: {err$message}")
+        warnings <- c(warnings, err$message)
+        if (verbose) cli::cli_alert_warning("R: {err$message}")
       }
     }
     if (app_type == "py-shiny") {
@@ -594,8 +612,8 @@ check_app_runtime <- function(app_type, runtime_strategy, config, verbose) {
         if (verbose) cli::cli_alert_success("Python: available")
       })
       if (!is.null(err)) {
-        errors <- c(errors, err$message)
-        if (verbose) cli::cli_alert_danger("Python: {err$message}")
+        warnings <- c(warnings, err$message)
+        if (verbose) cli::cli_alert_warning("Python: {err$message}")
       } else {
         # Check that Shiny for Python is installed
         err <- catch_error({
@@ -603,8 +621,8 @@ check_app_runtime <- function(app_type, runtime_strategy, config, verbose) {
           if (verbose) cli::cli_alert_success("Python shiny: {ver}")
         })
         if (!is.null(err)) {
-          errors <- c(errors, err$message)
-          if (verbose) cli::cli_alert_danger("Python shiny: {err$message}")
+          warnings <- c(warnings, err$message)
+          if (verbose) cli::cli_alert_warning("Python shiny: {err$message}")
         }
       }
     }
@@ -805,7 +823,8 @@ check_suite_apps <- function(appdir, suite_type, config, verbose, platform = NUL
     } else {
       parts <- list(
         check_app_structure(path, app_type, verbose),
-        check_app_runtime(app_type, runtime_strategy, config, verbose)
+        check_app_runtime(app_type, runtime_strategy, config, verbose,
+                          platform = platform)
       )
       # The dependencies are resolved for this app alone, as export()
       # resolves them within the suite, which needs the app's id.

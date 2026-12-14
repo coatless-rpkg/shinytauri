@@ -91,8 +91,8 @@ id, and the check fails when any app fails.
 
 \examples{
 \dontshow{if (interactive()) withAutoprint(\{ # examplesIf}
-# Starts Rust and Python to ask for their versions, and looks on crates.io
-# for the newest Tauri
+# Starts Rust and the Tauri CLI to ask for their versions, and looks on
+# crates.io for the newest Tauri
 app_check(example_app("r"))
 
 # Check with explicit overrides

@@ -1029,6 +1029,8 @@ test_that("build_multi_app falls back to the configured repositories", {
 })
 
 test_that("app_check reads a bundled app's local packages before it looks on the repositories", {
+  # An R app cannot be bundled on Linux.
+  local_mocked_bindings(detect_current_platform = function() "mac")
   local_no_tauri_lookup()
   local_no_r_lookup()
   local_tauri_toolchain_ok()

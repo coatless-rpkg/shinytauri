@@ -97,7 +97,7 @@ export <- function(appdir, destdir, app_name = NULL, app_type = NULL,
                    overwrite = FALSE, build = TRUE, run_after = FALSE,
                    open_after = FALSE, verbose = TRUE) {
 
-  # Expand ~ in paths before passing to external tools (Python, npm, etc.)
+  # Expand ~ in paths before passing them to external tools such as Python.
   appdir <- path.expand(appdir)
   destdir <- path.expand(destdir)
 
@@ -133,16 +133,16 @@ export <- function(appdir, destdir, app_name = NULL, app_type = NULL,
   app_name_arg <- app_name
   name_from_config <- is.null(app_name) && !is.null(config$app$name)
   app_name <- app_name %||% config$app$name %||% app_dir_name(appdir)
-  validate_app_name(app_name, field = if (name_from_config) "app.name" else "app_name")
+  validate_app_name(app_name, field = if (name_from_config) "app.name" else "app_name",
+                    config = config)
 
   # Target platforms and architectures: function arg > config
   # build.platforms and build.architectures > the build machine. The icon,
   # signing and installer text checks below and the build itself all use
-  # them, for single apps and suites alike. A macOS target stops a build on
-  # another system now; check_tauri_build_host() below stops a target for
-  # any other system, since Tauri builds only for the system it runs on.
+  # them, for single apps and suites alike. A target for another system stops
+  # a build now.
   targets <- resolve_build_targets(platform, arch, config)
-  if (build) check_build_host(targets$platform, targets$from_config)
+  if (build) check_tauri_build_host(targets$platform, targets$from_config)
 
   # Resolve the icon: function arg > config `icon:` > the `icons:` entry for
   # the first target platform. Wiring the YAML keys here makes them effective
@@ -180,7 +180,7 @@ export <- function(appdir, destdir, app_name = NULL, app_type = NULL,
   # releases, so editing app.name never changes an installed app's identity.
   slug_pinned <- !is.null(config$app$slug)
   config$app$slug <- resolve_app_slug(config, app_name_arg, appdir)
-  if (build) check_app_slug(config$app$slug)
+  if (build) check_app_slug(config$app$slug, config)
 
   # The Windows installer cannot hold a $ in the app's name or metadata; stop
   # a Windows build here, before any conversion or runtime download.
@@ -238,15 +238,14 @@ export <- function(appdir, destdir, app_name = NULL, app_type = NULL,
   # files are prepared.
   check_r_runtime_platform(app_type, runtime_strategy, targets$platform)
 
-  # A bundled or auto-download build takes one target, the strategy must be
-  # one this version builds, and Tauri builds only for the system it runs
-  # on. build_tauri_app() stops on each, but only after the app is converted
-  # and its dependencies resolved, so check here first.
+  # A bundled or auto-download build takes one target, and the strategy must
+  # be one this version builds. build_tauri_app() stops on each, but only
+  # after the app is converted and its dependencies resolved, so check here
+  # first.
   if (build) {
     check_single_target(runtime_strategy, targets$platform, targets$arch,
                         from_config = targets$from_config)
     check_build_strategy(app_type, runtime_strategy, targets$platform)
-    check_tauri_build_host(targets$platform)
     warn_if_tauri_unsupported(config)
   }
 
@@ -330,6 +329,7 @@ export <- function(appdir, destdir, app_name = NULL, app_type = NULL,
       converted_app_dir <- convert_app_to_shinylive(
         appdir, destdir, app_type, verbose = verbose
       )
+      title_shinylive_page(fs::path(converted_app_dir, "index.html"), app_name)
       # shinylive keeps the app's files inside app.json, so copy _brand.yml
       # next to it for the shell's own screens, as a native app's copy has it.
       brand_file <- fs::path(appdir, "_brand.yml")

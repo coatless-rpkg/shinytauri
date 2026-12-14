@@ -14,7 +14,8 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 
 use crate::download::{hex, random_hex16};
-use crate::r_launch::Os;
+use crate::py_launch;
+use crate::r_launch::{self, Os};
 use crate::readiness::format_seconds;
 
 // --- Time limits and counts ---
@@ -1388,7 +1389,7 @@ impl RestartBudget {
     }
 }
 
-/// The status throttle's slot: each line replaces
+/// The status throttle's slot: each message replaces
 /// the one still waiting, and a tick takes the newest.
 #[derive(Clone, Debug, Default)]
 pub struct LatestLine {
@@ -1407,7 +1408,84 @@ impl LatestLine {
     }
 }
 
-/// A build or log line as a status shows it: its first
+/// What the start screen says for a line of an image's build, or `None` for
+/// one that tells a person nothing, such as a layer's checksum. It names the
+/// step, as BuildKit (`#7 [2/5] RUN`), Docker's older builder
+/// (`Step 2/5 : RUN`) and Podman (`STEP 2/5: RUN`) print it, or the package
+/// that R or pip installs in it.
+pub fn build_message(line: &str) -> Option<String> {
+    let line = line.trim();
+    let line = match line.strip_prefix('#').and_then(|rest| rest.split_once(' ')) {
+        Some((number, rest)) if is_number(number) => rest,
+        _ => line,
+    };
+    if let Some((step, steps)) = build_step(line) {
+        return Some(format!(
+            "Building container image, step {step} of {steps}..."
+        ));
+    }
+    // BuildKit puts the step's seconds before what a command prints.
+    let printed = match line.split_once(' ') {
+        Some((seconds, rest)) if seconds.parse::<f64>().is_ok() => rest,
+        _ => line,
+    };
+    package_message(printed)
+}
+
+/// What the start screen says for a line the container's app printed, or
+/// `None` for one that tells a person nothing, such as the server's log of
+/// its requests. A native app's lines are read the same way.
+pub fn app_message(line: &str) -> Option<String> {
+    let line = line.trim();
+    if line.starts_with("Starting Shiny app on ") {
+        Some("Starting Shiny application...".to_owned())
+    } else if line == "Installing Python package dependencies..." {
+        Some(line.to_owned())
+    } else {
+        package_message(line)
+            .or_else(|| r_launch::starting_message(line))
+            .or_else(|| py_launch::starting_message(line))
+    }
+}
+
+/// `n` and `m` of a build's step `n` of `m`.
+fn build_step(line: &str) -> Option<(u32, u32)> {
+    let count = if let Some(rest) = line.strip_prefix('[') {
+        // `[2/5]`, or `[<stage> 2/5]`.
+        rest.split_once(']')?.0.rsplit(' ').next()?
+    } else {
+        let rest = line
+            .strip_prefix("STEP ")
+            .or_else(|| line.strip_prefix("Step "))?;
+        rest.split([' ', ':']).next()?
+    };
+    let (step, steps) = count.split_once('/')?;
+    let (step, steps) = (step.parse().ok()?, steps.parse().ok()?);
+    (1..=steps).contains(&step).then_some((step, steps))
+}
+
+/// `Installing <package>...` for the line R or pip prints when it begins with
+/// a package.
+fn package_message(line: &str) -> Option<String> {
+    let name = if let Some(rest) = line.strip_prefix("* installing *") {
+        let rest = rest.split_once("* package ")?.1;
+        rest.trim_start_matches(['\'', '\u{2018}'])
+            .split(['\'', '\u{2019}', ' '])
+            .next()?
+    } else {
+        line.strip_prefix("Collecting ")?
+            .split([' ', '<', '>', '=', '!', '~', ';', '[', '@'])
+            .next()?
+    };
+    (!name.is_empty()).then(|| format!("Installing {name}..."))
+}
+
+/// Whether `text` is one or more digits.
+fn is_number(text: &str) -> bool {
+    !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit())
+}
+
+/// A message as a status shows it: its first
 /// [`BUILD_LINE_CHARS`] characters.
 pub fn status_text(line: &str) -> String {
     line.chars().take(BUILD_LINE_CHARS).collect()
@@ -2686,6 +2764,87 @@ mod tests {
     fn status_text_cuts_at_100_characters() {
         assert_eq!(status_text(&"é".repeat(150)), "é".repeat(100));
         assert_eq!(status_text("abc"), "abc");
+    }
+
+    #[test]
+    fn build_message_names_steps_and_packages_only() {
+        for (line, message) in [
+            (
+                "#6 [1/5] FROM docker.io/rocker/r-ver:4.6.2",
+                "Building container image, step 1 of 5...",
+            ),
+            (
+                "#7 [stage-0 2/5] RUN R -e \"install.packages('shiny')\"",
+                "Building container image, step 2 of 5...",
+            ),
+            (
+                "STEP 3/7: WORKDIR /app",
+                "Building container image, step 3 of 7...",
+            ),
+            (
+                "Step 4/7 : COPY entrypoint.sh /entrypoint.sh",
+                "Building container image, step 4 of 7...",
+            ),
+            (
+                "#7 2.301 * installing *binary* package \u{2018}rappdirs\u{2019} ...",
+                "Installing rappdirs...",
+            ),
+            ("* installing *source* package 'sf' ...", "Installing sf..."),
+            ("#7 1.207 Collecting shiny>=1.5", "Installing shiny..."),
+            (
+                "Collecting numpy (from -r requirements.txt)",
+                "Installing numpy...",
+            ),
+        ] {
+            assert_eq!(build_message(line).as_deref(), Some(message), "{line}");
+        }
+        for line in [
+            "#3 DONE 0.0s",
+            "#2 [internal] load metadata for docker.io/rocker/r-ver:4.6.2",
+            "#6 sha256:8b4afbde9f214e00 12.58MB / 29.73MB 0.3s",
+            "#7 1.207 trying URL 'https://p3m.dev/cran/src/contrib/x_1.0.tar.gz'",
+            "#7 3.2 * DONE (crayon)",
+            "#7 [0/0] RUN x",
+            "Collecting",
+            "#7",
+            "#",
+            "",
+        ] {
+            assert_eq!(build_message(line), None, "{line}");
+        }
+    }
+
+    #[test]
+    fn app_message_keeps_what_a_person_can_use() {
+        for (line, message) in [
+            (
+                "Starting Shiny app on 0.0.0.0:3838...",
+                "Starting Shiny application...",
+            ),
+            (
+                "Installing Python package dependencies...",
+                "Installing Python package dependencies...",
+            ),
+            ("Collecting numpy", "Installing numpy..."),
+            (
+                "Listening on http://0.0.0.0:3838",
+                "R server listening, loading app...",
+            ),
+            (
+                "INFO:     Uvicorn running on http://0.0.0.0:3838",
+                "Python server listening, loading app...",
+            ),
+        ] {
+            assert_eq!(app_message(line).as_deref(), Some(message), "{line}");
+        }
+        for line in [
+            "INFO:     172.17.0.1:36158 - \"GET /__shinytauri_ready__ HTTP/1.1\" 404 Not Found",
+            "Requirement already satisfied: shiny in /usr/local/lib",
+            "my app says hello",
+            "",
+        ] {
+            assert_eq!(app_message(line), None, "{line}");
+        }
     }
 
     #[test]

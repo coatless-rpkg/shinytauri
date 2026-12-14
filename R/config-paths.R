@@ -186,7 +186,7 @@ config_icon <- function(config, platform) {
 #'
 #' A configured icon that does not exist stops the export, as a missing
 #' `icon` argument does in [validate_icon()]: a build that quietly fell back
-#' to the default Electron icon would be easy to release by mistake.
+#' to the default icon would be easy to release by mistake.
 #'
 #' @inheritParams config_icon
 #' @param base_dir Character. The directory relative paths in
@@ -354,8 +354,8 @@ drop_missing_config_files <- function(config, base_dir = NULL) {
 #' points the launcher at it.
 #'
 #' @param app List. One `apps` entry, with its `icon` already resolved.
-#' @return `"assets/apps/<id>.<ext>"`, relative to the Electron project, or
-#'   `NULL` when the app has no icon.
+#' @return `"assets/apps/<id>.<ext>"`, relative to the project's `ui`
+#'   directory, or `NULL` when the app has no icon.
 #' @keywords internal
 app_icon_asset <- function(app) {
   icon <- app[["icon"]]

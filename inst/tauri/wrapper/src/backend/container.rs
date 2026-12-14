@@ -36,15 +36,15 @@ use crate::container::{
     NEITHER_FOUND, PIPE_INFO_LIMIT, PODMAN_INFO_LIMIT, PORT_LIMIT, PROBE_LIMIT, PS_LIMIT,
     PULL_LIMIT, READY_INTERVAL, REMOVE_LIMIT, RUN_LIMIT, RestartBudget, RunPlan, STATUS_WINDOW,
     STOP_MARGIN, VERSION_LIMIT, VolumeRules, WAIT_RESTART_DELAY, WAIT_RESTART_WINDOW,
-    WAIT_RESTARTS, app_fingerprint, build_args, buildx_version_args, check_engine, container_name,
-    context_inspect_args, could_not_remove_line, current_platform, dockerfile_label, engine_line,
-    env_args, host_line, image_current_line, image_inspect_args, image_name,
-    image_needs_build_line, info_args, inspect_status_args, instance_args, label_from_inspect,
-    label_inspect_args, leftover_args, leftover_removed_line, logs_follow_args, logs_tail_args,
-    machine_inspect_args, not_removed_line, parse_container_id, parse_host_port, parse_ids,
-    parse_wait_code, pipe_info_args, port_args, pull_args, rm_args, rm_removed, run_args,
-    running_args, running_line, says_not_found, server_version_args, status_text, stop_args,
-    version_args, volume_arg, wait_args,
+    WAIT_RESTARTS, app_fingerprint, app_message, build_args, build_message, buildx_version_args,
+    check_engine, container_name, context_inspect_args, could_not_remove_line, current_platform,
+    dockerfile_label, engine_line, env_args, host_line, image_current_line, image_inspect_args,
+    image_name, image_needs_build_line, info_args, inspect_status_args, instance_args,
+    label_from_inspect, label_inspect_args, leftover_args, leftover_removed_line, logs_follow_args,
+    logs_tail_args, machine_inspect_args, not_removed_line, parse_container_id, parse_host_port,
+    parse_ids, parse_wait_code, pipe_info_args, port_args, pull_args, rm_args, rm_removed,
+    run_args, running_args, running_line, says_not_found, server_version_args, status_text,
+    stop_args, version_args, volume_arg, wait_args,
 };
 use crate::debug::{self, Level};
 use crate::download::{RENAME_RETRY_LIMIT, random_hex16, rename_waits};
@@ -1848,7 +1848,7 @@ impl Container {
     /// the start's cancel. Every line of either pipe is kept
     /// in the output's last 1 MiB, in the order read, and each trimmed,
     /// non-empty one goes to DEBUG as `[container <build or pull>] <line>`.
-    /// A build line also waits in the throttle's slot, which each tick of
+    /// A build line's [`build_message`] waits in the throttle's slot, which each tick of
     /// `limits.status_window` sends as a `downloading_runtime` status while
     /// the start is current; once the build has ended and its pipes are read,
     /// the line still waiting is sent. A cancel stops the
@@ -1914,7 +1914,7 @@ impl Container {
         Ok(LongRun { end, output })
     }
 
-    /// Sends the build line waiting in `output`'s slot, if any, as a
+    /// Sends the build message waiting in `output`'s slot, if any, as a
     /// `downloading_runtime` status of its first 100 characters, unless the
     /// start is superseded.
     fn send_latest(
@@ -2350,7 +2350,7 @@ impl Container {
         }
     }
 
-    /// Sends `line`, a `logs -f` stdout line, as a `starting_server` status
+    /// Sends `line`, the message of a `logs -f` stdout line, as a `starting_server` status
     /// of its first 100 characters, unless the start is superseded.
     fn send_log_line(
         &self,
@@ -2656,7 +2656,8 @@ struct Followed {
     /// `printedLog()` reads them
     /// (`a947dca:inst/electron/backends/container.js:741`).
     tail: StderrTail,
-    /// The newest stdout line, for the next `starting_server` status.
+    /// The newest stdout line's [`app_message`], for the next
+    /// `starting_server` status.
     latest: LatestLine,
 }
 
@@ -2665,7 +2666,8 @@ struct Followed {
 /// line, or piece of a long one, of either pipe goes to DEBUG as
 /// `[container] <line>`, trimmed, unless it is blank; into the tail unless
 /// it [`says_not_found`]; and, as the container printed it, to the sink
-/// when it is neither, until the start's cancel or a stop. A stdout line also waits in `latest` for the next
+/// when it is neither, until the start's cancel or a stop. A stdout line's
+/// [`app_message`], if it has one, waits in `latest` for the next
 /// `starting_server` status, which the start sends only until it settles.
 struct LogFollower {
     /// `logs -f`, or `None` when it would not start: then nothing is
@@ -2813,8 +2815,8 @@ fn follow_line(
             if printed {
                 followed.tail.push_line(text);
             }
-            if stdout && let Some(line) = line {
-                followed.latest.push(line.to_owned());
+            if stdout && let Some(message) = line.and_then(app_message) {
+                followed.latest.push(message);
             }
         }
         if let Some(sink) = &sink
@@ -2972,8 +2974,8 @@ impl LongRun {
 }
 
 /// A reader's handler for one pipe of `long`: it keeps each line in the
-/// output's tail and logs each trimmed, non-empty one; a build's also waits
-/// for the next status. The tail holds both pipes, so each piece of a long
+/// output's tail and logs each trimmed, non-empty one; a build's
+/// [`build_message`], if it has one, waits for the next status. The tail holds both pipes, so each piece of a long
 /// line is a line of its own there.
 fn read_long(
     output: &Arc<Mutex<LongOutput>>,
@@ -2987,8 +2989,10 @@ fn read_long(
             return;
         }
         debug::debug(&format!("[container {}] {line}", long.word()));
-        if long == Long::Build {
-            lock(&output).latest.push(line.to_owned());
+        if long == Long::Build
+            && let Some(message) = build_message(line)
+        {
+            lock(&output).latest.push(message);
         }
     }
 }

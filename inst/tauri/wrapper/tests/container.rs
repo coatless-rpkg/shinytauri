@@ -1396,6 +1396,9 @@ fn build_error(title: &str, lines: &[String]) -> String {
     )
 }
 
+/// What the screen says once a build of one step has begun it.
+const ONE_STEP: &str = "Building container image, step 1 of 1...";
+
 /// `downloading_runtime` with `message` and `percent: -1`, as a pull or a
 /// build opens.
 fn opening(message: &str) -> Status {
@@ -1636,7 +1639,7 @@ async fn an_edited_dockerfile_rebuilds() {
     );
 }
 
-/// Build lines become `downloading_runtime` statuses with no
+/// Build steps become `downloading_runtime` statuses with no
 /// `percent`, at most one per 250 ms, and the last line is shown.
 #[tokio::test]
 async fn build_lines_become_throttled_statuses() {
@@ -1669,7 +1672,7 @@ async fn build_lines_become_throttled_statuses() {
     );
     assert_eq!(
         lines.last().and_then(|status| status.message.as_deref()),
-        Some("step 2000"),
+        Some("Building container image, step 2000 of 2000..."),
         "{lines:#?}"
     );
     if let Some(starting) = statuses
@@ -1685,11 +1688,13 @@ async fn build_lines_become_throttled_statuses() {
     }
 }
 
-/// A build line's status holds its first 100 characters.
+/// A build message's status holds its first 100 characters, and a line that
+/// says nothing to a person does not replace it.
 #[tokio::test]
 async fn a_long_build_line_is_cut_to_100_characters() {
     let _serial = ONE_AT_A_TIME.lock().await;
-    let fixture = Fixture::new(json!({"build_lines": ["x".repeat(300)]}));
+    let line = format!("#7 1.2 Collecting {}", "x".repeat(300));
+    let fixture = Fixture::new(json!({"build_lines": [line, "#7 DONE 9.9s"]}));
     let backend = fixture.backend(fixture.settings());
     let log = StatusLog::new();
 
@@ -1703,7 +1708,10 @@ async fn a_long_build_line_is_cut_to_100_characters() {
         .collect();
     assert_eq!(
         shown,
-        [Status::new(Phase::DownloadingRuntime, "x".repeat(100))]
+        [Status::new(
+            Phase::DownloadingRuntime,
+            format!("Installing {}", "x".repeat(89))
+        )]
     );
 }
 
@@ -1830,7 +1838,7 @@ async fn a_stop_cancels_a_build() {
 #[tokio::test]
 async fn a_newer_start_cancels_a_build() {
     let _serial = ONE_AT_A_TIME.lock().await;
-    let fixture = Fixture::new(json!({"build": "hang"}));
+    let fixture = Fixture::new(json!({"build": "hang", "build_line_count": 1}));
     let backend = fixture.backend(fixture.settings());
     let log = StatusLog::new();
 
@@ -1840,7 +1848,7 @@ async fn a_newer_start_cancels_a_build() {
         // The daemon reads the build's mode before it prints the build's
         // lines, so once the last one shows, the first build hangs on and
         // the newer start's build can be made to end.
-        let hangs = wait_for_status(&log, LIMIT, |status| says(status, "#2 DONE 0.1s")).await;
+        let hangs = wait_for_status(&log, LIMIT, |status| says(status, ONE_STEP)).await;
         assert!(hangs, "{:#?}", statuses(&log).await);
         let pid = client_pid(&fixture.engine, is_build).await;
         fixture.engine.set(json!({"build": "ok"}));
@@ -3185,15 +3193,16 @@ async fn podman_reads_its_port_with_a_leading_space() {
     );
 }
 
-/// Stdout lines become `starting_server` statuses, at most one per
-/// 250 ms; stderr lines do not.
+/// Stdout lines a person can use become `starting_server` statuses, at most
+/// one per 250 ms; other stdout lines, such as the server's own log, and
+/// stderr lines do not.
 #[tokio::test]
 async fn log_lines_become_throttled_statuses() {
     let _serial = ONE_AT_A_TIME.lock().await;
     let fixture = with_current_image(json!({"container": {
-        "stdout": ["Listening on http://0.0.0.0:3838"],
+        "stdout": (1..=2000).map(|n| format!("Collecting pkg{n}")).collect::<Vec<_>>(),
         "stderr": ["warn line"],
-        "flood": 2000,
+        "flood": 3,
         "ready_after_ms": 1500,
     }}));
     let backend = fixture.backend(fixture.settings());
@@ -3213,12 +3222,14 @@ async fn log_lines_become_throttled_statuses() {
         lines.len()
     );
     assert!(
-        lines
-            .iter()
-            .any(|s| says(s, "Listening on http://0.0.0.0:3838")
-                || s.message
-                    .as_deref()
-                    .is_some_and(|m| m.starts_with("flood "))),
+        lines.iter().any(|s| says(s, "Installing pkg2000...")),
+        "{lines:#?}"
+    );
+    assert!(
+        lines.iter().all(|s| s
+            .message
+            .as_deref()
+            .is_some_and(|m| m.starts_with("Installing pkg"))),
         "{lines:#?}"
     );
     assert!(!lines.iter().any(|s| says(s, "warn line")), "{lines:#?}");
@@ -3537,7 +3548,7 @@ async fn a_newer_start_removes_the_ready_container() {
 async fn a_long_log_line_is_cut_to_100_characters() {
     let _serial = ONE_AT_A_TIME.lock().await;
     let fixture = with_current_image(json!({"container": {
-        "stdout": ["y".repeat(300)],
+        "stdout": [format!("Collecting {}", "y".repeat(300))],
         "ready_after_ms": 1500,
     }}));
     let backend = fixture.backend(fixture.settings());
@@ -3547,7 +3558,10 @@ async fn a_long_log_line_is_cut_to_100_characters() {
 
     let statuses = statuses(&log).await;
     assert!(result.is_ok(), "{statuses:#?}");
-    let cut = Status::new(Phase::StartingServer, "y".repeat(100));
+    let cut = Status::new(
+        Phase::StartingServer,
+        format!("Installing {}", "y".repeat(89)),
+    );
     assert!(statuses.contains(&cut), "{statuses:#?}");
 }
 
@@ -4670,8 +4684,7 @@ async fn a_timeout_and_an_early_end_dump_the_logs() {
 }
 
 /// A container that prints 2 MiB with no line end before it
-/// serves becomes ready, each `starting_server` status holds at most 100
-/// characters, and a later crash's details hold at most the 1 MiB tail and
+/// serves becomes ready, none of it becomes a status, and a later crash's details hold at most the 1 MiB tail and
 /// one piece. The fake sends the chunk in 64 KiB frames, so the first piece
 /// comes once one small frame is read, not the whole chunk's 8 MB of JSON,
 /// well inside the 1.5 s before the server answers.
@@ -4688,12 +4701,8 @@ async fn an_endless_log_line_stays_bounded() {
     let id = ready(&fixture, &backend, &log).await;
 
     let statuses = statuses(&log).await;
-    let lengths: Vec<usize> = log_statuses(&statuses)
-        .iter()
-        .map(|s| s.message.as_deref().map_or(0, |m| m.chars().count()))
-        .collect();
-    assert!(lengths.contains(&100), "{lengths:?}");
-    assert!(lengths.iter().all(|&n| n <= 100), "{lengths:?}");
+    let shown = log_statuses(&statuses);
+    assert!(shown.is_empty(), "{shown:#?}");
     let killed = fixture.engine.cli(Docker, &["kill", &id]);
     assert!(killed.status.success(), "{killed:?}");
 
@@ -5216,14 +5225,14 @@ async fn a_stopped_container_reads_not_running() {
 #[tokio::test]
 async fn a_stop_before_run_creates_no_container() {
     let _serial = ONE_AT_A_TIME.lock().await;
-    let fixture = Fixture::new(json!({"build": "hang"}));
+    let fixture = Fixture::new(json!({"build": "hang", "build_line_count": 1}));
     let backend = fixture.backend(fixture.settings());
     let log = StatusLog::new();
 
     let stop = async {
         // Once the build's last line shows, the build hangs with nothing
         // more to show.
-        let hangs = wait_for_status(&log, LIMIT, |status| says(status, "#2 DONE 0.1s")).await;
+        let hangs = wait_for_status(&log, LIMIT, |status| says(status, ONE_STEP)).await;
         assert!(hangs, "{:#?}", statuses(&log).await);
         stop_statuses(&backend, &log).await
     };

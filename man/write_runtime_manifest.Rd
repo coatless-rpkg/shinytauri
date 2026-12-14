@@ -13,6 +13,9 @@ write_runtime_manifest(
   verbose = TRUE
 )
 }
+\arguments{
+\item{app_dir}{Character vector. The folders of the apps that share it.}
+}
 \description{
 Write a runtime-manifest.json for the auto-download strategy
 }

@@ -4,14 +4,13 @@
 \alias{merge_latest_json}
 \title{Join the update feeds of several builds}
 \usage{
-merge_latest_json(files, path = "latest.json")
+merge_latest_json(files, path)
 }
 \arguments{
 \item{files}{Character vector. The paths of the \code{latest.json} files.}
 
-\item{path}{Character string. The file to write, in a folder that exists. An
-existing file is replaced. Default \code{"latest.json"} in the working
-directory.}
+\item{path}{Character string. The file to write, such as
+\code{"dist/latest.json"}, in a folder that exists. An existing file is replaced.}
 }
 \value{
 \code{path}, invisibly. Stops with class

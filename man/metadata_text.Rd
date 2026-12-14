@@ -14,8 +14,8 @@ A single string, or \code{NULL} when \code{x} is not a string or holds only
 whitespace.
 }
 \description{
-electron-builder writes the description, copyright, and author name into
-single-line fields such as the Windows file properties, so line breaks
-become spaces and surrounding whitespace is dropped.
+Tauri writes the description, copyright, and author name into single-line
+fields, such as the Windows file properties and a deb's control file, so
+line breaks become spaces and surrounding whitespace is dropped.
 }
 \keyword{internal}

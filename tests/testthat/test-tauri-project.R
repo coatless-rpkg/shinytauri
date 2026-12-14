@@ -414,7 +414,8 @@ test_that("process_templates writes the shell page, the bridge, the settings and
   splash <- local_png_icon(512)
 
   process_templates(out, "Demo App", "r-shiny", "system", icon = icon,
-                    config = list(splash = list(image = splash)),
+                    config = list(splash = list(image = splash),
+                                  tray = list(enabled = TRUE)),
                     verbose = FALSE)
 
   expect_match(paste(readLines(file.path(out, "ui", "lifecycle.html")), collapse = "\n"),

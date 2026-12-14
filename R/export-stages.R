@@ -25,34 +25,6 @@ resolve_build_targets <- function(platform, arch, config) {
   list(platform = platform, arch = arch, from_config = from_config %||% character(0))
 }
 
-#' Stop when a macOS target is built on another system
-#'
-#' electron-builder makes macOS apps and their disk images only on macOS.
-#' Elsewhere a `mac` build fails, and [build_for_platforms()] only reports
-#' the failure, so [export()] would finish without an installer. It calls
-#' this before anything is converted instead.
-#'
-#' @param platform Character vector. The resolved target platforms.
-#' @param from_config Character vector. The settings that supplied the
-#'   targets, from [resolve_build_targets()].
-#' @return Invisibly `TRUE`. Stops with an error of class
-#'   `shinytauri_mac_host` when a target is `mac` and the build machine
-#'   is not.
-#' @keywords internal
-check_build_host <- function(platform, from_config = character(0)) {
-  host <- detect_current_platform()
-  if (!"mac" %in% platform || identical(host, "mac")) {
-    return(invisible(TRUE))
-  }
-  cli::cli_abort(c(
-    "Cannot build the {.val mac} target on {.val {host}}: macOS apps build only on macOS.",
-    "i" = if ("build.platforms" %in% from_config) {
-      "{.field build.platforms} in {.file _shinytauri.yml} lists {.val mac}."
-    },
-    "i" = "Build on a Mac, or leave {.val mac} out, for example with {.code platform = \"{host}\"}."
-  ), class = "shinytauri_mac_host")
-}
-
 #' Stop when a runtime strategy cannot build every target
 #'
 #' The `bundled` and `auto-download` strategies embed a runtime, or a
@@ -122,11 +94,33 @@ convert_app_to_shinylive <- function(appdir, destdir, app_type, verbose = TRUE) 
   }
 }
 
+#' Give an exported shinylive page the app's name as its title
+#'
+#' The window shows the page's title. shinylive gives every page the title
+#' "Shiny App", and the app's own title stays inside the page's frame.
+#'
+#' @param page Character. Path to the page, an `index.html`.
+#' @param title Character. The app's name.
+#' @return `page`, invisibly. A page without shinylive's title stays as it is.
+#' @keywords internal
+title_shinylive_page <- function(page, title) {
+  if (!fs::file_exists(page)) return(invisible(page))
+  html <- readLines(page, encoding = "UTF-8", warn = FALSE)
+  from <- "<title>Shiny App</title>"
+  if (any(grepl(from, html, fixed = TRUE))) {
+    to <- paste0("<title>", whisker::whisker.escape(enc2utf8(title)), "</title>")
+    at <- regexpr(from, html, fixed = TRUE)
+    regmatches(html, at) <- to
+    writeLines(enc2utf8(html), page, useBytes = TRUE)
+  }
+  invisible(page)
+}
+
 #' Prepare native Shiny app files for packaging
 #'
 #' Copies the app source into `destdir/shiny-app/`, detects package
-#' dependencies, and writes runtime + dependency manifests that the
-#' Electron backends will consume at launch time.
+#' dependencies, and writes the runtime and dependency manifests that the
+#' build and the app read.
 #'
 #' @inheritParams convert_app_to_shinylive
 #' @param runtime_strategy Character. Resolved runtime strategy.
@@ -175,6 +169,8 @@ prepare_native_app_files <- function(appdir, destdir, app_type, runtime_strategy
 }
 
 #' Write a runtime-manifest.json for the auto-download strategy
+#'
+#' @param app_dir Character vector. The folders of the apps that share it.
 #' @keywords internal
 write_runtime_manifest <- function(app_dir, app_type, platform, arch, config,
                                    verbose = TRUE) {
@@ -197,5 +193,5 @@ write_runtime_manifest <- function(app_dir, app_type, platform, arch, config,
     if (verbose) cli::cli_alert_info("Runtime manifest written for Python {version}")
   }
 
-  writeLines(manifest, fs::path(app_dir, "runtime-manifest.json"))
+  for (path in fs::path(app_dir, "runtime-manifest.json")) writeLines(manifest, path)
 }

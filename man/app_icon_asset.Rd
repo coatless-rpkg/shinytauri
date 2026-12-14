@@ -10,8 +10,8 @@ app_icon_asset(app)
 \item{app}{List. One \code{apps} entry, with its \code{icon} already resolved.}
 }
 \value{
-\code{"assets/apps/<id>.<ext>"}, relative to the Electron project, or
-\code{NULL} when the app has no icon.
+\code{"assets/apps/<id>.<ext>"}, relative to the project's \code{ui}
+directory, or \code{NULL} when the app has no icon.
 }
 \description{
 \code{\link[=copy_brand_assets]{copy_brand_assets()}} copies each app's \code{icon} here, and the apps manifest

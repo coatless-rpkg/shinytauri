@@ -7,7 +7,7 @@ tauri_conf_json <- function(config, product_name = "Demo App", env = parent.fram
 
 # --- app.author ---
 
-test_that("normalize_app_author splits an npm person string", {
+test_that("normalize_app_author splits a person string", {
   expect_equal(
     normalize_app_author("Jane Doe <jane@example.org> (https://jane.example.org)"),
     list(name = "Jane Doe", email = "jane@example.org", url = "https://jane.example.org")
@@ -92,10 +92,8 @@ test_that("an author map gives the About dialog a name and an Email button", {
     brand = NULL,
     config = list(app = list(author = list(name = "Jane Doe", email = "jane@example.org")))
   )
-  expect_identical(vars$app_author_js, "Jane Doe")
-  expect_true(vars$has_app_author)
-  expect_identical(vars$app_email_js, "jane@example.org")
-  expect_true(vars$has_app_email)
+  expect_identical(vars$about_author, "Jane Doe")
+  expect_identical(vars$about_email, "jane@example.org")
 })
 
 test_that("process_templates warns once about a malformed author", {
@@ -267,15 +265,16 @@ test_that("export() stops a Windows build with a $ in the app name before conver
   )
   mockery::stub(export, "convert_app_to_shinylive", function(...) stop("converted"))
   mockery::stub(export, "build_tauri_app", function(...) stop("built"))
+  # Tauri builds only for the system it runs on, so each build passes the host
+  # check only on its own system; this pretends to be that one.
+  local_mocked_bindings(detect_current_platform = function() "win")
   expect_error(
     export(appdir, withr::local_tempdir(), app_name = "Price$Tracker",
            platform = "win", overwrite = TRUE, verbose = FALSE),
     class = "shinytauri_installer_dollar"
   )
 
-  # Building for another platform only warns, and the export goes on. Tauri
-  # builds only for the system it runs on, so a Linux build passes the host
-  # check only on a Linux host; this pretends to be one.
+  # Building for another platform only warns, and the export goes on.
   local_mocked_bindings(detect_current_platform = function() "linux")
   mockery::stub(export, "convert_app_to_shinylive", function(...) tempdir())
   mockery::stub(export, "build_tauri_app", function(...) tempdir())

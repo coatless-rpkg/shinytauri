@@ -24,7 +24,7 @@ test_that("export copies app source for r-shiny without conversion", {
   outdir <- tempfile()
   on.exit(unlink(c(tmpdir, outdir), recursive = TRUE), add = TRUE)
 
-  # Mock build_tauri_app to avoid needing Node.js
+  # Mock build_tauri_app to avoid needing Rust
   mockery::stub(export, "build_tauri_app", function(...) tempdir())
 
   result <- export(appdir = tmpdir, destdir = outdir, app_type = "r-shiny",

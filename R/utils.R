@@ -53,7 +53,7 @@ detect_current_arch <- function() {
 #' Convert a display name to a path-safe slug
 #'
 #' Converts an application display name to a lowercase, hyphen-separated
-#' string safe for use in file paths, container names, and npm package names.
+#' string safe for use in file paths, container names, and app identifiers.
 #'
 #' @param name Character string. The display name to slugify.
 #' @return Character string. The slugified name.
@@ -108,18 +108,16 @@ app_dir_name <- function(appdir) {
 
 #' Resolve the app slug
 #'
-#' The slug is the app's identity. It names the package in `package.json`,
-#' the user data folder, the per-app caches under `~/.shinytauri`, and the
-#' installer files, and unless `installer.app_id` is set it also gives the
-#' app ID, which Windows installers and macOS use to recognize an installed
-#' copy. `app.slug` wins when set. Otherwise the slug comes from `name`, and
-#' then from the name of the app directory: when `name` is `NULL`, or, with a
-#' message, when it has no ASCII letters or digits.
+#' The slug names the app's program file, its folders under `~/.shinytauri`,
+#' its container and image, and its update files. Unless `installer.app_id`
+#' is set, it also gives the identifier ([tauri_identifier()]), by which macOS
+#' and an msi recognize an installed copy. `app.slug` wins when set. Otherwise
+#' the slug comes from `name`, and then from the name of the app directory:
+#' when `name` is `NULL`, or, with a message, when it has no ASCII letters or
+#' digits.
 #'
 #' `export()` passes its `app_name` argument as `name`, so `app.name` in the
-#' configuration sets only the display name and never the slug, as in
-#' earlier releases: editing the display name never changes the app's
-#' identity.
+#' configuration sets only the display name and never the slug.
 #'
 #' @param config List. The effective configuration.
 #' @param name Character string or `NULL`. The name the slug comes from when
@@ -185,15 +183,17 @@ alert_missing_slug <- function() {
 
 #' Check the app slug before a build starts
 #'
-#' The build uses the slug only when it assembles the Electron app, after the
+#' The build uses the slug only when it assembles the Tauri project, after the
 #' conversion and any runtime download. Checking it right after
 #' [resolve_app_slug()] reports an invalid `app.slug`, or a name and
 #' directory that give no slug, before that work.
 #'
 #' @param slug The resolved slug, or `NULL` when none could be derived.
+#' @param config List. The effective configuration, for `app.version`, which
+#'   limits the slug's length ([file_name_room()]).
 #' @return Invisible `TRUE`; aborts otherwise.
 #' @keywords internal
-check_app_slug <- function(slug) {
+check_app_slug <- function(slug, config = NULL) {
   rule <- c(
     "i" = "Set {.field app.slug} in {.file _shinytauri.yml} to lowercase letters, digits, and hyphens that start and end with a letter or digit, such as {.val my-app}."
   )
@@ -208,6 +208,17 @@ check_app_slug <- function(slug) {
   if (!valid) {
     cli::cli_abort(
       c(if (is_nonempty_string(slug)) "Invalid {.field app.slug}: {.val {slug}}" else "Invalid {.field app.slug}", rule),
+      class = "shinytauri_invalid_slug"
+    )
+  }
+  room <- file_name_room(config)
+  if (nchar(slug) > room$bytes) {
+    cli::cli_abort(
+      c(
+        "The app slug is too long ({nchar(slug)} characters)",
+        "i" = "Maximum {room$bytes} with version {room$version}: the update files are named after the slug, and a file name holds at most 255 bytes on Linux.",
+        "i" = "Set a shorter {.field app.slug} in {.file _shinytauri.yml}."
+      ),
       class = "shinytauri_invalid_slug"
     )
   }
@@ -244,7 +255,7 @@ validate_slug <- function(slug) {
 #'
 #' processx is used rather than [base::system2()] because a modified `env` is
 #' honored on every platform (system2's `env` is a no-op on Windows for programs
-#' like node and python), and arguments are passed as an argv array without
+#' like python), and arguments are passed as an argv array without
 #' shell quoting.
 #'
 #' @param command Character command to run.
@@ -252,29 +263,15 @@ validate_slug <- function(slug) {
 #' @param timeout Numeric timeout in seconds. Default 30.
 #' @param env Environment for the child process. `NULL` (the default) inherits
 #'   the current environment; otherwise the supplied value is used, where the
-#'   special `"current"` entry extends rather than replaces it. In every case
-#'   `NODE_COMPILE_CACHE` is added so Node's compile cache is written to a
-#'   temporary directory that is removed when the call returns.
+#'   special `"current"` entry extends rather than replaces it.
 #' @return List with status, stdout, stderr.
 #' @keywords internal
 run_command_safe <- function(command, args = character(), timeout = 30,
                              env = NULL) {
-  # npm enables Node's V8 compile cache by default, which otherwise writes a
-  # "node-compile-cache" directory into the session temp dir. Point it at a
-  # directory removed when this call returns, threaded into whatever
-  # environment the child receives, so a diagnostic probe leaves no detritus
-  # behind (builds keep the default cache for speed). Base R only: withr is
-  # a suggested package and may not be installed.
-  compile_cache <- tempfile("node-compile-cache-")
-  dir.create(compile_cache, showWarnings = FALSE)
-  on.exit(unlink(compile_cache, recursive = TRUE), add = TRUE)
-  tryCatch({
-    env <- c(if (is.null(env)) "current" else env,
-             NODE_COMPILE_CACHE = compile_cache)
-
-    processx::run(command, args, env = env,
-                  error_on_status = FALSE, timeout = timeout)
-  }, error = function(e) list(status = 1L, stdout = "", stderr = conditionMessage(e)))
+  tryCatch(
+    processx::run(command, args, env = env, error_on_status = FALSE, timeout = timeout),
+    error = function(e) list(status = 1L, stdout = "", stderr = conditionMessage(e))
+  )
 }
 #' Locate Rscript inside a bundled portable-R runtime directory
 #'
@@ -283,7 +280,7 @@ run_command_safe <- function(command, args = character(), timeout = 30,
 #' `<subdir>/bin/Rscript[.exe]`. Searches for that layout first, then falls
 #' back to a flat layout in case a future portable build drops the subdir.
 #'
-#' @param runtime_dir Character path to `runtime/R` inside the Electron app.
+#' @param runtime_dir Character path to `runtime/R` in the app's resources.
 #' @return Character path to Rscript, or NULL if not found.
 #' @keywords internal
 find_bundled_rscript <- function(runtime_dir) {

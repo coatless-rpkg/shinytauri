@@ -31,7 +31,7 @@ Linux.
 }
 \examples{
 \dontshow{if (interactive()) withAutoprint(\{ # examplesIf}
-# Starts Rust and the Tauri CLI to ask for their versions
+# Looks for the platform's build tools on this computer
 sitrep_tauri_build_tools()
 \dontshow{\}) # examplesIf}
 }

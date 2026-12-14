@@ -14,10 +14,11 @@ generate_runtime_manifest(version, platform = NULL, arch = NULL)
 \item{arch}{Character string. Target architecture.}
 }
 \value{
-Character string. JSON content.
+Character string. JSON content. Warns with class
+\code{shinytauri_checksum_unavailable} when no checksum can be fetched.
 }
 \description{
-Creates a JSON manifest that the Electron app reads on first launch
-to download the R runtime.
+Creates the JSON manifest from which the app downloads the R runtime on
+its first launch.
 }
 \keyword{internal}

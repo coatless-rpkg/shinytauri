@@ -226,9 +226,7 @@ test_that("export detects multi-app and copies all apps", {
   on.exit(unlink(c(tmpdir, outdir), recursive = TRUE), add = TRUE)
 
   # build = FALSE exercises multi-app detection and the app-copy step without
-  # a real Electron build. (Previously this stubbed build_multi_app on export,
-  # but export delegates to export_multi_app, so the stub never fired and a
-  # full npm/electron-builder build ran.)
+  # a real build.
   result <- export(appdir = tmpdir, destdir = outdir, build = FALSE,
                    sign = FALSE, verbose = FALSE)
 
@@ -267,16 +265,16 @@ test_that("export_multi_app keeps build output when run_after fails", {
   config <- read_config(appdir)
   destdir <- withr::local_tempdir()
 
-  # Stub build_multi_app to avoid real npm/Electron work; simulate a
+  # Stub build_multi_app to avoid a real build; simulate a
   # successful build by creating the expected tauri-app directory.
   mockery::stub(export_multi_app, "build_multi_app", function(...) {
     d <- file.path(destdir, "tauri-app")
     fs::dir_create(d)
     d
   })
-  # Stub run_tauri_app to simulate a non-zero Electron exit.
+  # Stub run_tauri_app to simulate an app that exits with an error.
   mockery::stub(export_multi_app, "run_tauri_app",
-                function(...) stop("electron exited 1"))
+                function(...) stop("app exited 1"))
 
   expect_warning(
     export_multi_app(
@@ -665,7 +663,7 @@ test_that("build_multi_app passes the target platforms to process_templates", {
 
 test_that("build_multi_app writes runtime-manifest.json into each auto-download app dir", {
   local_no_r_lookup()
-  local_mocked_bindings(fetch_published_sha256 = function(...) NULL)
+  local_mocked_bindings(fetch_published_sha256 = function(...) strrep("a", 64))
   skip_if_not_installed("mockery")
   local_host("mac")
   local_suite_build_ok()
@@ -1174,6 +1172,39 @@ test_that("auto-download apps get their runtime manifest in their own folder", {
 
   expect_length(rec$dirs, 1)
   expect_same_path(rec$dirs, fs::path(project, "resources", "apps", "dash"))
+})
+
+test_that("a suite looks up each language's checksum once, and warns once when there is none", {
+  skip_if_not_installed("renv")
+  local_layout_build()
+  rec <- new.env()
+  rec$urls <- character(0)
+  local_mocked_bindings(fetch_published_sha256 = function(checksum_url, ...) {
+    rec$urls <- c(rec$urls, checksum_url)
+    NULL
+  })
+  apps <- list(
+    list(id = "r1", name = "R 1", path = "./apps/r1"),
+    list(id = "r2", name = "R 2", path = "./apps/r2"),
+    list(id = "py1", name = "Py 1", path = "./apps/py1", type = "py-shiny", requirements = "shiny"),
+    list(id = "py2", name = "Py 2", path = "./apps/py2", type = "py-shiny", requirements = "shiny")
+  )
+  appdir <- withr::local_tempdir()
+  config <- write_layout_suite(appdir, apps, strategy = "auto-download")
+
+  warned <- capture_warnings(project <- build_layout_suite(appdir, config))
+
+  expect_length(warned, 2)
+  expect_match(warned[[1]], "download R without checking it", fixed = TRUE)
+  expect_match(warned[[2]], "download Python without checking it", fixed = TRUE)
+  expect_length(rec$urls, 2)
+  manifest <- function(id) {
+    readLines(fs::path(project, "resources", "apps", id, "runtime-manifest.json"))
+  }
+  expect_identical(manifest("r1"), manifest("r2"))
+  expect_identical(manifest("py1"), manifest("py2"))
+  expect_match(paste(manifest("r1"), collapse = ""), '"language": "r"', fixed = TRUE)
+  expect_match(paste(manifest("py1"), collapse = ""), '"language": "python"', fixed = TRUE)
 })
 
 test_that("a dead link in a bundled suite stops the build", {
@@ -1954,7 +1985,7 @@ branded_suite_config <- function() {
   )
 }
 
-# Export a branded suite with the Electron build stubbed, then render its
+# Export a branded suite with the Tauri build stubbed, then render its
 # launcher with the brand and apps the build was given.
 # `page` names the page to return, read from ui/.
 render_branded_launcher <- function(appdir, page = "launcher.html", env = parent.frame()) {
@@ -2012,7 +2043,7 @@ test_that("the launcher uses the suite root's brand, else the first app's", {
 test_that("a suite's startup page gets every app's theme by id", {
   vars <- generate_template_variables(
     app_name = "Suite", app_slug = "suite", app_type = "r-shiny",
-    runtime_strategy = "system", icon = NULL, backend_module = "native-r.js",
+    runtime_strategy = "system", icon = NULL, backend_module = "native-r",
     brand = NULL, config = list(app = list(version = "1.0.0")), is_multi_app = TRUE,
     apps_manifest = list(
       list(id = "a", name = "A", theme = list(primary = "#ff6600")),
@@ -2023,7 +2054,7 @@ test_that("a suite's startup page gets every app's theme by id", {
 
   single <- generate_template_variables(
     app_name = "App", app_slug = "app", app_type = "r-shiny",
-    runtime_strategy = "system", icon = NULL, backend_module = "native-r.js",
+    runtime_strategy = "system", icon = NULL, backend_module = "native-r",
     brand = NULL, config = list(app = list(version = "1.0.0"))
   )
   expect_identical(single$app_themes_json, "{}")
@@ -2078,7 +2109,7 @@ test_that("an app's brand reaches the pages only as colours", {
   }
 })
 
-test_that("upstream's branded suite reaches the built pages", {
+test_that("a branded suite reaches the built pages", {
   skip_if_not_installed("renv")
   local_layout_build()
   appdir <- file.path(withr::local_tempdir(), "suite")

@@ -171,7 +171,7 @@
     Condition
       Error in `validate_platform_build_tools()`:
       ! The Microsoft C++ Build Tools are required but not found
-      i Install the Desktop development with C++ workload from <https://visualstudio.microsoft.com/visual-cpp-build-tools/>
+      i Install the Desktop development with C++ workload from <https://visualstudio.microsoft.com/downloads/>
 
 ---
 

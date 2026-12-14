@@ -1,7 +1,7 @@
 #' Collect the app metadata settings
 #'
 #' Reads `app.description`, `app.author`, `app.homepage`, and `app.copyright`
-#' for `package.json` and the About dialog, keeping only usable values: text
+#' for `tauri.conf.json` and the About dialog, keeping only usable values: text
 #' is reduced to one line with [metadata_text()], so blank text counts as
 #' unset, the author is normalized with [normalize_app_author()], and a
 #' homepage must be an http or https URL (`validate_config()` rejects any
@@ -23,9 +23,9 @@ app_metadata <- function(config) {
 
 #' Reduce a metadata setting to one line of text
 #'
-#' electron-builder writes the description, copyright, and author name into
-#' single-line fields such as the Windows file properties, so line breaks
-#' become spaces and surrounding whitespace is dropped.
+#' Tauri writes the description, copyright, and author name into single-line
+#' fields, such as the Windows file properties and a deb's control file, so
+#' line breaks become spaces and surrounding whitespace is dropped.
 #'
 #' @param x Value to clean.
 #' @return A single string, or `NULL` when `x` is not a string or holds only
@@ -39,12 +39,8 @@ metadata_text <- function(x) {
 
 #' Replace straight double quotes with typographic ones
 #'
-#' electron-builder writes the product name, the copyright, and the author's
-#' name into double-quoted strings of the Windows installer (NSIS) script
-#' without escaping them, so a straight double quote ends the string and the
-#' installer build fails. electron-builder already turns the quotes in the
-#' description into typographic ones; this applies the same rule to the other
-#' values `generate_package_json()` writes.
+#' Tauri does not allow a straight double quote in the product name, so
+#' [tauri_product_name()] uses this.
 #'
 #' @param x A string, or `NULL`.
 #' @return `x` with each `"` replaced by an opening or closing typographic
@@ -58,12 +54,12 @@ smart_quotes <- function(x) {
 
 #' Stop or warn when app text contains `$`
 #'
-#' electron-builder passes the app name, description, author's name, and
-#' copyright to NSIS, which builds the Windows installer, without escaping
-#' `$`. NSIS reads `$` as the start of a variable: the build fails on an
-#' unknown one (electron-builder treats NSIS warnings as errors), and a known
-#' one silently changes the text. So a `$` stops an export that builds a
-#' Windows installer, before any conversion, and warns for any other.
+#' The tools that build Tauri's Windows installers start a variable with `$`
+#' (NSIS, for the `.exe`) or `$(` (WiX, for the msi). Tauri escapes the text
+#' it gives to NSIS but not the text it gives to WiX, so this check is
+#' stricter than an `.exe` needs. A `$` in the app name, description, author's
+#' name, or copyright stops an export that builds a Windows installer, before
+#' any conversion, and warns for any other.
 #'
 #' @param app_name Character string. The display name.
 #' @param config List. The effective configuration.
@@ -85,8 +81,8 @@ check_installer_text <- function(app_name, config, windows) {
 
   fields <- names(values)[has_dollar]
   problem <- c(
-    "{.field {fields}} {?contains/contain} {.code $}, which a Windows installer cannot hold.",
-    "i" = "electron-builder passes {cli::qty(fields)}{?this value/these values} to NSIS without escaping, and NSIS reads {.code $} as the start of a variable, so the installer build fails or the text changes."
+    "{.field {fields}} {?contains/contain} {.code $}, which shinytauri does not allow in a Windows build.",
+    "i" = "The tools that build Windows installers use {.code $} to start a variable."
   )
   if (windows) {
     cli::cli_abort(
@@ -113,11 +109,10 @@ is_http_url <- function(x) {
 
 #' Normalize the app author
 #'
-#' `app.author` takes either form npm uses for a person: a string
-#' `"Name <email> (url)"`, where each part is optional, or a map with `name`,
-#' `email`, and `url` entries. Both become the same list, which fills the
-#' `author` field of `package.json` and the About dialog. The string is split
-#' the way npm and electron-builder split it.
+#' `app.author` is a string `"Name <email> (url)"`, where each part is
+#' optional, or a map with `name`, `email`, and `url` entries. Both become the
+#' same list. Its name is the publisher in `tauri.conf.json`, and the About
+#' dialog shows the name and writes to the email.
 #'
 #' @param x The `app.author` setting.
 #' @return A list with `name`, `email`, and `url` entries, each a string or

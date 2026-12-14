@@ -142,7 +142,7 @@ test_that("export() resolves config paths against the app directory", {
 
   tauri_app <- result$tauri_app
   assets <- fs::path(tauri_app, "resources", "assets")
-  expect_identical(readBin(fs::path(assets, "icon.ico"), "raw", 100),
+  expect_identical(readBin(fs::path(tauri_app, "src-tauri", "icons", "icon.ico"), "raw", 100),
                    readBin(fs::path(appdir, "branding", "icon.ico"), "raw", 100))
   expect_identical(readBin(fs::path(assets, "tray.png"), "raw", 100),
                    readBin(fs::path(appdir, "branding", "tray.png"), "raw", 100))
@@ -153,7 +153,8 @@ test_that("export() resolves config paths against the app directory", {
 
 test_that("the icon argument stays relative to the working directory", {
   local_no_tauri_lookup()
-  appdir <- local_config_app()
+  # With the tray on, the resources hold a copy of the app icon.
+  appdir <- local_config_app(list(tray = list(enabled = TRUE)))
   write_png(fs::path(appdir, "icon.png"), "app directory")
   wd <- withr::local_tempdir()
   write_png(fs::path(wd, "icon.png"), "working directory")
@@ -176,7 +177,8 @@ test_that("the icon argument stays relative to the working directory", {
 test_that("export() picks the icons entry for the target platform", {
   local_no_tauri_lookup()
   appdir <- local_config_app(list(
-    icons = list(mac = "icons/icon.icns", linux = "icons/icon.png")
+    icons = list(mac = "icons/icon.icns", linux = "icons/icon.png"),
+    tray = list(enabled = TRUE)
   ))
   write_png(fs::path(appdir, "icons", "icon.png"), "linux")
   withr::local_dir(withr::local_tempdir())
@@ -402,6 +404,7 @@ test_that("export() resolves suite paths against the suite root", {
     build = list(type = "r-shiny", runtime_strategy = "system"),
     icon = "branding/icon.png",
     splash = list(image = "branding/logo.png"),
+    tray = list(enabled = TRUE),
     apps = list(
       list(id = "dash", name = "Dash", path = "apps/dash",
            icon = "branding/dash.png"),

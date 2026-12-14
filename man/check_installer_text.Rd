@@ -17,11 +17,11 @@ check_installer_text(app_name, config, windows)
 Invisible \code{TRUE}; aborts or warns when a value contains \code{$}.
 }
 \description{
-electron-builder passes the app name, description, author's name, and
-copyright to NSIS, which builds the Windows installer, without escaping
-\code{$}. NSIS reads \code{$} as the start of a variable: the build fails on an
-unknown one (electron-builder treats NSIS warnings as errors), and a known
-one silently changes the text. So a \code{$} stops an export that builds a
-Windows installer, before any conversion, and warns for any other.
+The tools that build Tauri's Windows installers start a variable with \code{$}
+(NSIS, for the \code{.exe}) or \verb{$(} (WiX, for the msi). Tauri escapes the text
+it gives to NSIS but not the text it gives to WiX, so this check is
+stricter than an \code{.exe} needs. A \code{$} in the app name, description, author's
+name, or copyright stops an export that builds a Windows installer, before
+any conversion, and warns for any other.
 }
 \keyword{internal}

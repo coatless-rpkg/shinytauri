@@ -42,8 +42,9 @@ lookup which packages are on Bioconductor.}
 Character string of JSON content.
 }
 \description{
-Creates a JSON manifest describing the packages an app needs.
-This manifest is written into the Electron app and used by the
-auto-download and container strategies to install packages at runtime.
+Creates a JSON manifest describing the packages an app needs. With the
+system and auto-download strategies the app reads it at its start and
+installs what is missing. The bundled strategy installs the packages at
+build time, and the container strategy in the image.
 }
 \keyword{internal}

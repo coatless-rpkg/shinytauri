@@ -1,5 +1,3 @@
-# Moved from shinyelectron afb9f1e R/install-nodejs.R:96-110.
-
 #' Compute SHA256 checksum
 #'
 #' Uses tools::sha256sum() to compute SHA256 hash.

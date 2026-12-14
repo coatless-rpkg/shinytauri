@@ -4,16 +4,19 @@
 \alias{check_app_slug}
 \title{Check the app slug before a build starts}
 \usage{
-check_app_slug(slug)
+check_app_slug(slug, config = NULL)
 }
 \arguments{
 \item{slug}{The resolved slug, or \code{NULL} when none could be derived.}
+
+\item{config}{List. The effective configuration, for \code{app.version}, which
+limits the slug's length (\code{\link[=file_name_room]{file_name_room()}}).}
 }
 \value{
 Invisible \code{TRUE}; aborts otherwise.
 }
 \description{
-The build uses the slug only when it assembles the Electron app, after the
+The build uses the slug only when it assembles the Tauri project, after the
 conversion and any runtime download. Checking it right after
 \code{\link[=resolve_app_slug]{resolve_app_slug()}} reports an invalid \code{app.slug}, or a name and
 directory that give no slug, before that work.

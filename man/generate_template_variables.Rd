@@ -48,18 +48,13 @@ assembling the Tauri project. Kept separate from \code{process_templates()}
 so the variable construction is testable independently.
 }
 \details{
-Most variables here correspond to a \code{{{...}}} placeholder in
-\code{inst/tauri/ui/lifecycle.html}, and \code{\link[=write_shinytauri_json]{write_shinytauri_json()}} writes some
-of them, such as \code{backend_config}, to \code{shinytauri.json} for the wrapper.
-The list is a superset: other entries are reserved for future
-placeholders. Adding a new placeholder requires adding it here.
+\code{\link[=write_shinytauri_json]{write_shinytauri_json()}} writes most of these, such as \code{backend_config},
+to \code{shinytauri.json} for the wrapper. The others fill the \code{{{...}}}
+placeholders in the pages, such as \code{inst/tauri/ui/lifecycle.html}. Adding a
+new placeholder requires adding it here.
 
-A configuration string that a template's JavaScript (\code{main.js} or an
-inline \verb{<script>} in an HTML template) places inside a single-quoted
-literal also has an escaped \verb{*_js} entry (see \code{\link[=js_str]{js_str()}}), which the
-template renders with a triple mustache, as in \code{'{{{app_name_js}}}'}.
-JSON inlined into a script is built with \code{\link[=json_for_script]{json_for_script()}}. The plain
-entries are HTML-escaped by a double mustache and belong in HTML markup.
+A double mustache HTML-escapes an entry, so it belongs in HTML markup. Text
+in a page's script comes as JSON from \code{\link[=json_for_script]{json_for_script()}}.
 
 The pages' colours and font reach them only as \code{theme_css} and
 \code{launcher_theme_css}, one \verb{--se-<name>: <value>;} line per entry, which

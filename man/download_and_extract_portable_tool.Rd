@@ -47,7 +47,6 @@ common flow: cache-hit short-circuit, download to temp file, extract
 by archive type, verify the expected executable appears, cleanup.
 }
 \details{
-\code{install_rust()} has additional requirements (SHA256 checksums,
-directory renaming after extraction) and implements its own flow.
+\code{install_rust()} does not use it, since it runs rustup's installer.
 }
 \keyword{internal}

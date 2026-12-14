@@ -390,7 +390,11 @@ path_with_first <- function(dir, path = Sys.getenv("PATH")) {
 #'    be a proxy of a rustup that [rust_toolchain()] cannot see, and a `cargo`
 #'    that is not a rustup proxy ignores it;
 #' 3. `PATH`, with `bin_dir` first (see [path_with_first()]);
-#' 4. `CARGO_TARGET_DIR`, when `target_dir` is given.
+#' 4. `DYLD_FALLBACK_LIBRARY_PATH` on macOS, with the toolchain's `lib` first
+#'    when it holds `libLLVM.dylib`. rustup's `rust-objcopy`, which removes
+#'    the symbols from a release build, does not find that library itself,
+#'    and the build then keeps them with only a warning;
+#' 5. `CARGO_TARGET_DIR`, when `target_dir` is given.
 #'
 #' Callers add their own variables with `c(env, KEY = value)`.
 #'
@@ -410,6 +414,13 @@ rust_subprocess_env <- function(rust = rust_toolchain(), target_dir = NULL) {
   }
   if (!is.null(rust$toolchain)) env <- c(env, RUSTUP_TOOLCHAIN = as.character(rust$toolchain))
   env <- c(env, RUSTUP_AUTO_INSTALL = "0", PATH = path_with_first(rust$bin_dir))
+  lib_dir <- fs::path(fs::path_dir(rust$bin_dir), "lib")
+  if (identical(detect_current_platform(), "mac") &&
+      fs::file_exists(fs::path(lib_dir, "libLLVM.dylib"))) {
+    # Setting the variable replaces macOS's own list, so keep that.
+    fallback <- Sys.getenv("DYLD_FALLBACK_LIBRARY_PATH", "/usr/local/lib:/usr/lib")
+    env <- c(env, DYLD_FALLBACK_LIBRARY_PATH = path_with_first(lib_dir, fallback))
+  }
   if (!is.null(target_dir)) env <- c(env, CARGO_TARGET_DIR = as.character(target_dir))
   env
 }

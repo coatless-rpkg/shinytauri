@@ -32,8 +32,7 @@ extract_tar_program <- function(os_type = .Platform$OS.type,
 #' common flow: cache-hit short-circuit, download to temp file, extract
 #' by archive type, verify the expected executable appears, cleanup.
 #'
-#' `install_rust()` has additional requirements (SHA256 checksums,
-#' directory renaming after extraction) and implements its own flow.
+#' `install_rust()` does not use it, since it runs rustup's installer.
 #'
 #' @param label Character. Human-readable tool name for messages ("R", "Python").
 #' @param version Character. Version string.
@@ -158,8 +157,7 @@ download_and_extract_portable_tool <- function(label, version, install_path,
 #'
 #' Returns `NULL` when the checksum cannot be fetched or no matching entry is
 #' found, so callers can continue without verification rather than failing on a
-#' transient network error (the same graceful-skip behavior as the Node.js
-#' installer).
+#' transient network error.
 #'
 #' @param checksum_url Character. URL of the `.sha256` sidecar or `SHA256SUMS`.
 #' @param asset_filename Character or NULL. Archive file name to match within a
@@ -198,4 +196,18 @@ fetch_published_sha256 <- function(checksum_url, asset_filename = NULL) {
     }
     NULL
   }, error = function(e) NULL)
+}
+
+#' Warn that a runtime's checksum could not be fetched
+#'
+#' @param label Character. `"R"` or `"Python"`.
+#' @param version Character. The runtime's version.
+#' @param consequence Character. What goes on unchecked.
+#' @return Nothing. Warns with class `shinytauri_checksum_unavailable`.
+#' @keywords internal
+warn_checksum_unavailable <- function(label, version, consequence) {
+  cli::cli_warn(c(
+    "Could not fetch the published SHA-256 checksum for {label} {version}",
+    "i" = consequence
+  ), class = "shinytauri_checksum_unavailable")
 }

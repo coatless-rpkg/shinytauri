@@ -13,7 +13,6 @@ is_nonempty_string(x)
 \code{TRUE} or \code{FALSE}.
 }
 \description{
-Template flags use this so an optional setting renders only when it holds
-real text: \code{NULL}, \code{""}, \code{NA}, and non-character values all count as unset.
+\code{NULL}, \code{""}, \code{NA}, and non-character values all count as unset.
 }
 \keyword{internal}

@@ -55,6 +55,10 @@ windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Storage_Fil
 [target.'cfg(target_os = "linux")'.dependencies]
 webkit2gtk = { version = "3", features = ["v2_40"] }
 
+[profile.release]
+# Without its symbols the program is a third smaller.
+strip = true
+
 [dev-dependencies]
 base64 = "0.23"
 ring = "0.17"

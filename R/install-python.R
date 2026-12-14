@@ -270,7 +270,8 @@ python_executable <- function(version, platform = NULL, arch = NULL) {
 #' @param platform Character string. Target platform.
 #' @param arch Character string. Target architecture.
 #' @param force Logical. Whether to reinstall if already cached.
-#' @param verbose Logical. Whether to show progress.
+#' @param verbose Logical. Whether to show progress. The warning that a download
+#'   cannot be checked against a published checksum always comes.
 #' @return Character string. Path to the installed Python directory.
 #'
 #' @seealso [install_r_portable()], [install_rust()] for other runtime installers;
@@ -305,11 +306,10 @@ install_python_standalone <- function(version = NULL, platform = NULL, arch = NU
   }
 
   expected_sha256 <- python_expected_sha256(version, platform, arch, pbs$release)
-  if (is.null(expected_sha256) && verbose) {
-    cli::cli_warn(c(
-      "Could not fetch the published SHA-256 checksum for Python {version}",
-      "i" = "Continuing without checksum verification"
-    ))
+  installed <- python_is_installed(version, platform, arch)
+  # Said even with `verbose = FALSE`: the download goes into an app.
+  if (is.null(expected_sha256) && (force || !installed)) {
+    warn_checksum_unavailable("Python", version, "Continuing without checksum verification")
   }
 
   download_and_extract_portable_tool(
@@ -319,7 +319,7 @@ install_python_standalone <- function(version = NULL, platform = NULL, arch = NU
     download_url = python_download_url(version, platform, arch, release_date = pbs$release),
     executable_finder = function() python_executable(version, platform, arch),
     force = force,
-    is_installed = python_is_installed(version, platform, arch),
+    is_installed = installed,
     expected_sha256 = expected_sha256,
     verbose = verbose
   )
@@ -357,7 +357,8 @@ python_expected_sha256 <- function(version, platform = NULL, arch = NULL, releas
 #' @param arch Character string. Target architecture.
 #' @param release_date Character string. python-build-standalone release tag
 #'   (YYYYMMDD). If NULL, resolved automatically via `resolve_python_pbs()`.
-#' @return Character string. JSON content.
+#' @return Character string. JSON content. Warns with class
+#'   `shinytauri_checksum_unavailable` when no checksum can be fetched.
 #' @keywords internal
 generate_python_runtime_manifest <- function(version, platform = NULL, arch = NULL,
                                              release_date = NULL) {
@@ -376,10 +377,13 @@ generate_python_runtime_manifest <- function(version, platform = NULL, arch = NU
     arch = arch
   )
 
-  # Embed the published SHA-256 so the Electron runtime-downloader verifies the
-  # archive before extraction on first launch. Omitted when unavailable.
+  # The app checks the archive against the published SHA-256 before it
+  # extracts it. Without one the app only logs a warning, so say it here too.
   sha256 <- python_expected_sha256(version, platform, arch, release_date)
-  if (!is.null(sha256)) manifest$sha256 <- sha256
+  if (is.null(sha256)) {
+    warn_checksum_unavailable("Python", version, "Apps made from this build download Python without checking it.")
+  }
+  manifest$sha256 <- sha256
 
   jsonlite::toJSON(manifest, pretty = TRUE, auto_unbox = TRUE)
 }

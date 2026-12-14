@@ -166,44 +166,16 @@ test_that("the preloader swap uses the theme's colours", {
   expect_false(grepl("preloaderBackground", page, fixed = TRUE))
 })
 
-test_that("every *_js value sits inside a single-quoted string", {
-  # js_str() escapes for single-quoted literals only. Backticks, ${ and
-  # double quotes pass through, so a *_js value in a template literal or a
-  # double-quoted string would not be safe. Each one must follow an odd
-  # number of unescaped single quotes on its line.
-  lifecycle <- template_text()
-  scripts <- c(
-    head_script_of(lifecycle), script_of(lifecycle),
-    script_of(template_text("launcher.html"))
-  )
-  lines <- unlist(strsplit(scripts, "\n", fixed = TRUE))
-  sites <- 0L
-  for (line in lines) {
-    starts <- gregexpr("\\{\\{\\{[^{}]*_js\\}\\}\\}", line, perl = TRUE)[[1]]
-    for (start in starts[starts > 0]) {
-      sites <- sites + 1L
-      before <- gsub("\\\\.", "", substr(line, 1, start - 1), perl = TRUE)
-      quotes <- nchar(gsub("[^']", "", before))
-      expect_true(quotes %% 2 == 1, info = trimws(line))
-    }
-  }
-  # The page scripts hold no *_js site: colours
-  # reach the pages as CSS custom properties. A new *_js value in a page
-  # script must change this count.
-  expect_identical(sites, 0L)
-})
-
 test_that("config strings reach JavaScript only through escaped variables", {
   # A double mustache HTML-escapes but does not JavaScript-escape, so the
   # page scripts may use one only for sections and for the splash duration,
-  # which validate_config() checks is a number. Every other value comes
-  # through a triple-mustache *_js (js_str()) variable, or is the apps'
-  # themes, which json_for_script() writes for a script block.
+  # which validate_config() checks is a number. The only other value is the
+  # apps' themes, which json_for_script() writes for a script block.
   src <- template_text()
   scripts <- c(head_script_of(src), script_of(src))
   tags <- unlist(regmatches(scripts, gregexpr("\\{\\{\\{?[^}]+\\}?\\}\\}", scripts)))
   raw <- grep("^\\{\\{\\{", tags, value = TRUE)
-  expect_true(all(grepl("_js\\}\\}\\}$", raw) | raw == "{{{app_themes_json}}}"))
+  expect_identical(raw, "{{{app_themes_json}}}")
   plain <- setdiff(tags, raw)
   expect_true(all(grepl("^\\{\\{([#^/]|splash_duration\\}\\})", plain)))
 })
@@ -253,8 +225,7 @@ test_that("install errors fill the log box", {
 })
 
 test_that("the page shows the window crash and closing screens", {
-  # As upstream (afb9f1e:tests/testthat/test-main-js.R:188-200): a
-  # crashed window gets the error state, which has Retry and Quit, and the
+  # A crashed window gets the error state, which has Retry and Quit, and the
   # closing screen gets the shutdown state, which has no buttons.
   page <- render(list())
   script <- script_of(page)
@@ -289,10 +260,9 @@ test_that("the page shows the system library command", {
 })
 
 test_that("the prompt names a maybe package without counting it", {
-  # The R wrapper sends `maybe`, such as BiocVersion when the prompt
-  # cannot tell whether the library keeps its own; the page names those
-  # packages after the count, as a947dca:inst/electron/shared/lifecycle.html
-  # does.
+  # The wrapper sends `maybe`, such as BiocVersion when the prompt cannot
+  # tell whether the library keeps its own; the page names those packages
+  # after the count.
   prompt <- case_of(script_of(render(list())), "awaiting_install_confirmation")
   expect_match(prompt, "var maybe = data.detail.maybe || [];", fixed = TRUE)
   expect_match(
@@ -372,8 +342,7 @@ test_that("every command bridge.js follows takes an optional cursor", {
   }
 })
 
-# The suite launcher. LH is shinyelectron's launcher page,
-# afb9f1e:inst/electron/shared/launcher.html, which launcher.html ports.
+# The suite launcher
 
 demo_apps <- function() {
   list(
@@ -482,16 +451,16 @@ test_that("the launcher can be used from the keyboard", {
     fixed = TRUE
   )
   expect_match(css, ".app-name, .app-desc { display: block; }", fixed = TRUE)
-  # The button fills its grid cell and stacks its contents from the top, as
-  # LH's div card does, so the cards of a row keep one height when their
-  # descriptions differ. A block button with that height would centre them.
+  # The button fills its grid cell and stacks its contents from the top, so
+  # the cards of a row keep one height when their descriptions differ. A block
+  # button with that height would centre them.
   expect_match(
     css,
     "display: flex;\\s+flex-direction: column;\\s+align-items: flex-start;\\s+width: 100%;\\s+height: 100%;"
   )
 })
 
-test_that("the launcher keeps LH's one pick per load and card contents", {
+test_that("the launcher takes one pick per load and shows each card's contents", {
   script <- script_of(render_launcher())
   code <- c(
     "var launching = false;", "if (launching) return;", "launching = true;",
@@ -510,7 +479,7 @@ test_that("the launcher keeps LH's one pick per load and card contents", {
   expect_false(is.unsorted(appends, strictly = TRUE))
 })
 
-test_that("the launcher keeps shinyelectron's texts and colours", {
+test_that("the launcher has its text and its default background", {
   page <- render_launcher()
   expect_match(page, "Select an application to launch", fixed = TRUE)
   expect_match(page, "--se-background: #f8fafc;", fixed = TRUE)

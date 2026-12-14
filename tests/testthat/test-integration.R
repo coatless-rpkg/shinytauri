@@ -107,7 +107,7 @@ test_that("e2e: r-shiny auto-download writes runtime manifest", {
   d <- tempfile(); dir.create(d); o <- tempfile()
   on.exit(unlink(c(d, o), TRUE), add = TRUE)
   writeLines("library(shiny)\nshinyApp(ui=fluidPage(), server=function(i,o){})", file.path(d, "app.R"))
-  local_mocked_bindings(fetch_published_sha256 = function(...) NULL)
+  local_mocked_bindings(fetch_published_sha256 = function(...) strrep("a", 64))
   # Pin R version via config so the test doesn't depend on r_latest_version()
   yaml::write_yaml(list(dependencies = list(r = list(version = "4.4.1"))),
                    file.path(d, "_shinytauri.yml"))
@@ -170,7 +170,7 @@ test_that("e2e: py-shiny auto-download writes Python runtime manifest", {
   # Avoid network access: return pin release for any version
   local_mocked_bindings(
     python_resolve_pbs = function(v) list(version = v, release = "20250101"),
-    fetch_published_sha256 = function(...) NULL,
+    fetch_published_sha256 = function(...) strrep("a", 64),
     .package = "shinytauri"
   )
   r <- export(d, o, app_type = "py-shiny", runtime_strategy = "auto-download",
@@ -353,8 +353,8 @@ test_that("export keeps build output when run_after fails", {
              file.path(appdir, "app.R"))
   destdir <- withr::local_tempdir()
 
-  # Stub the build entrypoints to avoid real shinylive/npm work, and make
-  # run_tauri_app throw to simulate a non-zero Electron exit.
+  # Stub the conversion and the build, and make run_tauri_app throw as it does
+  # when the app exits with an error.
   mockery::stub(export, "convert_app_to_shinylive",
                 function(...) file.path(destdir, "shinylive-app"))
   mockery::stub(export, "build_tauri_app", function(...) {
@@ -363,7 +363,7 @@ test_that("export keeps build output when run_after fails", {
     d
   })
   mockery::stub(export, "run_tauri_app",
-                function(...) stop("electron exited 1"))
+                function(...) stop("app exited 1"))
 
   expect_warning(
     export(appdir, destdir, run_after = TRUE, build = TRUE,

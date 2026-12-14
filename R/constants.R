@@ -1,7 +1,8 @@
-# Schema version for R to JS manifest files (dependencies.json,
-# runtime-manifest.json, apps-manifest.json). Bump when the shape of
-# any manifest changes in a backwards-incompatible way. The JS side
-# warns on mismatch; see inst/electron/backends/utils.js.
+# Schema version of the manifests that the wrapper reads (dependencies.json,
+# runtime-manifest.json, apps-manifest.json). Bump it when the shape of any
+# of them changes in a backwards-incompatible way, together with the copies
+# in the wrapper's manifest.rs and apps_manifest.rs. The wrapper warns on
+# another version.
 MANIFEST_SCHEMA_VERSION <- "2"
 
 # Oldest Rust shinytauri builds with. rfd 0.18.0 and tauri 2.13.0 declare

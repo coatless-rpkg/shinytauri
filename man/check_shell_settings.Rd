@@ -20,9 +20,7 @@ Empty when none is set.
 }
 }
 \description{
-Takes the settings as they were given, never the \verb{*_js} entries of \code{vars},
-which are escaped for JavaScript, and checks the four that nothing else
-checks:
+Checks the four settings that nothing else checks:
 \itemize{
 \item \code{menu.template}, with \code{\link[=check_menu_template]{check_menu_template()}}.
 \item \code{menu.help_url} must be one text that starts with \verb{http://}, \verb{https://}

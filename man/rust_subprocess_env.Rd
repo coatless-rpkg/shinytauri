@@ -32,6 +32,10 @@ than downloading it. A Rust found on \code{PATH} gets it too: its \code{cargo} m
 be a proxy of a rustup that \code{\link[=rust_toolchain]{rust_toolchain()}} cannot see, and a \code{cargo}
 that is not a rustup proxy ignores it;
 \item \code{PATH}, with \code{bin_dir} first (see \code{\link[=path_with_first]{path_with_first()}});
+\item \code{DYLD_FALLBACK_LIBRARY_PATH} on macOS, with the toolchain's \code{lib} first
+when it holds \code{libLLVM.dylib}. rustup's \code{rust-objcopy}, which removes
+the symbols from a release build, does not find that library itself,
+and the build then keeps them with only a warning;
 \item \code{CARGO_TARGET_DIR}, when \code{target_dir} is given.
 }
 

@@ -203,7 +203,8 @@ r_executable <- function(version, platform = NULL, arch = NULL) {
 #' @param platform Character string. Target platform.
 #' @param arch Character string. Target architecture.
 #' @param force Logical. Whether to reinstall if already cached.
-#' @param verbose Logical. Whether to show progress.
+#' @param verbose Logical. Whether to show progress. The warning that a download
+#'   cannot be checked against a published checksum always comes.
 #' @return Character string. Path to the installed R directory.
 #'
 #' @seealso [install_python_standalone()], [install_rust()] for other runtime installers;
@@ -239,11 +240,10 @@ install_r_portable <- function(version = NULL, platform = NULL, arch = NULL,
   }
 
   expected_sha256 <- r_expected_sha256(version, platform, arch)
-  if (is.null(expected_sha256) && verbose) {
-    cli::cli_warn(c(
-      "Could not fetch the published SHA-256 checksum for R {version}",
-      "i" = "Continuing without checksum verification"
-    ))
+  installed <- r_is_installed(version, platform, arch)
+  # Said even with `verbose = FALSE`: the download goes into an app.
+  if (is.null(expected_sha256) && (force || !installed)) {
+    warn_checksum_unavailable("R", version, "Continuing without checksum verification")
   }
 
   download_and_extract_portable_tool(
@@ -253,7 +253,7 @@ install_r_portable <- function(version = NULL, platform = NULL, arch = NULL,
     download_url = r_download_url(version, platform, arch),
     executable_finder = function() r_executable(version, platform, arch),
     force = force,
-    is_installed = r_is_installed(version, platform, arch),
+    is_installed = installed,
     expected_sha256 = expected_sha256,
     verbose = verbose
   )
@@ -275,13 +275,14 @@ r_expected_sha256 <- function(version, platform = NULL, arch = NULL) {
 
 #' Generate a runtime manifest for auto-download
 #'
-#' Creates a JSON manifest that the Electron app reads on first launch
-#' to download the R runtime.
+#' Creates the JSON manifest from which the app downloads the R runtime on
+#' its first launch.
 #'
 #' @param version Character string. R version.
 #' @param platform Character string. Target platform.
 #' @param arch Character string. Target architecture.
-#' @return Character string. JSON content.
+#' @return Character string. JSON content. Warns with class
+#'   `shinytauri_checksum_unavailable` when no checksum can be fetched.
 #' @keywords internal
 generate_runtime_manifest <- function(version, platform = NULL, arch = NULL) {
   platform <- platform %||% detect_current_platform()
@@ -299,11 +300,13 @@ generate_runtime_manifest <- function(version, platform = NULL, arch = NULL) {
     arch = arch
   )
 
-  # Embed the published SHA-256 so the Electron runtime-downloader verifies the
-  # archive before extraction on first launch. Omitted when unavailable; the
-  # downloader treats an absent hash as "verification unavailable".
+  # The app checks the archive against the published SHA-256 before it
+  # extracts it. Without one the app only logs a warning, so say it here too.
   sha256 <- r_expected_sha256(version, platform, arch)
-  if (!is.null(sha256)) manifest$sha256 <- sha256
+  if (is.null(sha256)) {
+    warn_checksum_unavailable("R", version, "Apps made from this build download R without checking it.")
+  }
+  manifest$sha256 <- sha256
 
   jsonlite::toJSON(manifest, pretty = TRUE, auto_unbox = TRUE)
 }

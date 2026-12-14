@@ -4,18 +4,13 @@
 #' assembling the Tauri project. Kept separate from `process_templates()`
 #' so the variable construction is testable independently.
 #'
-#' Most variables here correspond to a `{{...}}` placeholder in
-#' `inst/tauri/ui/lifecycle.html`, and [write_shinytauri_json()] writes some
-#' of them, such as `backend_config`, to `shinytauri.json` for the wrapper.
-#' The list is a superset: other entries are reserved for future
-#' placeholders. Adding a new placeholder requires adding it here.
+#' [write_shinytauri_json()] writes most of these, such as `backend_config`,
+#' to `shinytauri.json` for the wrapper. The others fill the `{{...}}`
+#' placeholders in the pages, such as `inst/tauri/ui/lifecycle.html`. Adding a
+#' new placeholder requires adding it here.
 #'
-#' A configuration string that a template's JavaScript (`main.js` or an
-#' inline `<script>` in an HTML template) places inside a single-quoted
-#' literal also has an escaped `*_js` entry (see [js_str()]), which the
-#' template renders with a triple mustache, as in `'{{{app_name_js}}}'`.
-#' JSON inlined into a script is built with [json_for_script()]. The plain
-#' entries are HTML-escaped by a double mustache and belong in HTML markup.
+#' A double mustache HTML-escapes an entry, so it belongs in HTML markup. Text
+#' in a page's script comes as JSON from [json_for_script()].
 #'
 #' The pages' colours and font reach them only as `theme_css` and
 #' `launcher_theme_css`, one `--se-<name>: <value>;` line per entry, which
@@ -54,17 +49,14 @@ generate_template_variables <- function(app_name, app_slug, app_type,
   # the homepage, and its Email button writes to the author's email.
   metadata <- app_metadata(config)
 
-  # Config strings that main.js or the lifecycle page script places inside
-  # single-quoted JavaScript literals. Each one also gets a js_str()-escaped
-  # `*_js` entry below.
   app_version <- config$app$version %||% SHINYTAURI_DEFAULTS$app_version
   tray_tooltip <- config$tray$tooltip %||% app_name
   # copy_brand_assets() copies the app icon to icon_asset_path(), which keeps
   # its extension in lower case (icon.ico, icon.icns or icon.png).
   icon_file <- if (!is.null(icon)) basename(icon_asset_path(icon))
   # The tray shows tray.icon, which copy_brand_assets() copies to
-  # assets/<tray_icon_file()>, or else the app icon. main.js joins the name
-  # under assets/, so the template carries only the file name.
+  # assets/<tray_icon_file()>, or else the app icon. The wrapper looks for the
+  # name in assets/, so this is only the file name.
   tray_icon <- if (!is.null(config$tray$icon)) {
     tray_icon_file(config$tray$icon, icon)
   } else {
@@ -77,42 +69,20 @@ generate_template_variables <- function(app_name, app_slug, app_type,
 
   list(
     app_name = app_name,
-    app_name_js = js_str(app_name),
     app_slug = app_slug,
-    app_type = app_type,
     app_version = app_version,
-    app_version_js = js_str(app_version),
 
-    # About dialog metadata. main.js renders each value only when its flag
-    # is set, so a blank setting leaves out its line or button.
-    app_description_js = js_str(metadata$description),
-    has_app_description = is_nonempty_string(metadata$description),
-    app_author_js = js_str(metadata$author$name),
-    has_app_author = is_nonempty_string(metadata$author$name),
-    app_email_js = js_str(metadata$author$email),
-    has_app_email = is_nonempty_string(metadata$author$email),
-    app_homepage_js = js_str(metadata$homepage),
-    has_app_homepage = is_nonempty_string(metadata$homepage),
-    app_copyright_js = js_str(metadata$copyright),
-    has_app_copyright = is_nonempty_string(metadata$copyright),
-    # The same values unescaped, NULL when unset, for shinytauri.json.
+    # The app metadata, NULL when unset.
     about_description = metadata$description,
     about_author = metadata$author$name,
     about_email = metadata$author$email,
     about_homepage = metadata$homepage,
     about_copyright = metadata$copyright,
-    # The native About panel's credits hold the description and the author.
-    has_about_credits = is_nonempty_string(metadata$description) ||
-      is_nonempty_string(metadata$author$name),
-    has_icon = !is.null(icon),
-    # Carry the real file name so the BrowserWindow icon path is not broken.
-    icon_file = icon_file %||% "icon.png",
     window_width = config$window$width %||% SHINYTAURI_DEFAULTS$window_width,
     window_height = config$window$height %||% SHINYTAURI_DEFAULTS$window_height,
     server_port = config$server$port %||% SHINYTAURI_DEFAULTS$server_port,
     backend_module = backend_module,
     backend_config = backend,
-    backend_config_json = json_for_script(backend),
 
     # The pages' colours and font, as CSS custom properties: the startup page's
     # from _brand.yml and the splash and preloader settings, the launcher's
@@ -129,21 +99,13 @@ generate_template_variables <- function(app_name, app_slug, app_type,
     minimize_to_tray = config$tray$minimize_to_tray %||% SHINYTAURI_DEFAULTS$tray$minimize_to_tray,
     close_to_tray = config$tray$close_to_tray %||% SHINYTAURI_DEFAULTS$tray$close_to_tray,
     tray_tooltip = tray_tooltip,
-    tray_tooltip_js = js_str(tray_tooltip),
-    has_tray_icon = !is.null(tray_icon),
     tray_icon = tray_icon,
-    tray_icon_js = js_str(tray_icon),
 
     # Menus
     menu_enabled = config$menu$enabled %||% SHINYTAURI_DEFAULTS$menu$enabled,
     menu_template = config$menu$template %||% SHINYTAURI_DEFAULTS$menu$template,
-    menu_minimal = identical(config$menu$template %||% "default", "minimal"),
     show_dev_tools = config$menu$show_dev_tools %||% SHINYTAURI_DEFAULTS$menu$show_dev_tools,
     help_url = help_url,
-    help_url_js = js_str(help_url),
-    # whisker renders a section for "", so gate Help > Documentation on a
-    # real URL rather than on the value itself.
-    has_help_url = is_nonempty_string(config$menu$help_url),
 
     # Automatic updates
     updates_enabled = isTRUE(config$updates$enabled),
@@ -159,9 +121,7 @@ generate_template_variables <- function(app_name, app_slug, app_type,
     splash_image = if (!is.null(config$splash$image)) "assets/splash-image.png" else "",
 
     # Preloader
-    preloader_style = config$preloader$style %||% SHINYTAURI_DEFAULTS$preloader$style,
     preloader_style_spinner = identical(config$preloader$style %||% "spinner", "spinner"),
-    preloader_style_bar = identical(config$preloader$style %||% "spinner", "bar"),
     preloader_style_dots = identical(config$preloader$style %||% "spinner", "dots"),
     preloader_message = config$preloader$message %||% SHINYTAURI_DEFAULTS$preloader$message,
 
@@ -173,10 +133,7 @@ generate_template_variables <- function(app_name, app_slug, app_type,
 
     # Logging
     log_level = log_level,
-    log_level_js = js_str(log_level),
-    has_log_dir = !is.null(config$app$log_dir),
     log_dir = log_dir,
-    log_dir_js = js_str(log_dir),
 
     # Multi-app
     is_multi_app = is_multi_app,
@@ -226,41 +183,6 @@ backend_config <- function(runtime_strategy, app_type, app_slug, config,
   Filter(Negate(is.null), settings)
 }
 
-#' Escape a value for a single-quoted JavaScript string literal
-#'
-#' Rendered templates place configuration strings between single quotes in
-#' JavaScript, both in `main.js` and in the inline `<script>` of
-#' `lifecycle.html`, as in `title: 'Close {{{app_name_js}}}'`. This escapes
-#' backslashes and then single quotes, turns carriage returns and line feeds
-#' into spaces, and writes U+2028, U+2029, and every `<` as escape sequences
-#' (`<` becomes `\u003C`). No value can then end the literal early, change
-#' its meaning (a Windows path keeps its backslashes), or end or disturb an
-#' HTML `<script>` block. Double quotes are left alone, so use the result
-#' only inside single quotes.
-#'
-#' Render the result with a triple mustache (`{{{name_js}}}`). A double
-#' mustache would HTML-escape it again and turn `&` into `&amp;`. HTML
-#' markup, such as the page title in `lifecycle.html`, keeps the double
-#' mustache.
-#'
-#' @param x A character vector, a non-character scalar (coerced with
-#'   [as.character()], such as a version that YAML read as a number), or
-#'   `NULL`.
-#' @return A character vector, or `NULL` when `x` is `NULL`.
-#' @keywords internal
-js_str <- function(x) {
-  if (is.null(x)) return(NULL)
-  if (!is.character(x) && length(x) == 1L) x <- as.character(x)
-  x <- gsub("\\", "\\\\", x, fixed = TRUE)
-  x <- gsub("'", "\\'", x, fixed = TRUE)
-  x <- gsub("\r", " ", x, fixed = TRUE)
-  x <- gsub("\n", " ", x, fixed = TRUE)
-  x <- gsub("\u2028", "\\u2028", x, fixed = TRUE)
-  x <- gsub("\u2029", "\\u2029", x, fixed = TRUE)
-  x <- gsub("<", "\\u003C", x, fixed = TRUE)
-  x
-}
-
 #' Serialize a value as JSON to inline in a script
 #'
 #' JSON from [jsonlite::toJSON()] is a valid JavaScript expression, but a
@@ -269,8 +191,7 @@ js_str <- function(x) {
 #' writes every `<` as `\u003C`, and U+2028 and U+2029 as escape sequences,
 #' so the JSON stays valid and keeps its value. Templates use it for every
 #' JSON value they inline into script code, such as
-#' `var apps = {{{apps_json}}};` in `launcher.html` and the backend config in
-#' `main.js`.
+#' `var apps = {{{apps_json}}};` in `launcher.html`.
 #'
 #' @param x Value to serialize (with `auto_unbox = TRUE`).
 #' @return A single string of JSON.
@@ -284,8 +205,7 @@ json_for_script <- function(x) {
 
 #' Test for a single non-empty string
 #'
-#' Template flags use this so an optional setting renders only when it holds
-#' real text: `NULL`, `""`, `NA`, and non-character values all count as unset.
+#' `NULL`, `""`, `NA`, and non-character values all count as unset.
 #'
 #' @param x Value to test.
 #' @return `TRUE` or `FALSE`.
