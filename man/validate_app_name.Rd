@@ -4,15 +4,20 @@
 \alias{validate_app_name}
 \title{Validate application name}
 \usage{
-validate_app_name(app_name, field = "app_name")
+validate_app_name(app_name, field = "app_name", config = NULL)
 }
 \arguments{
 \item{app_name}{Character application name}
 
 \item{field}{Character. Where the name came from, for the error message:
 \code{"app_name"} for the argument, or \code{"app.name"} for the config key.}
+
+\item{config}{List. The effective configuration, for \code{app.version}.}
 }
 \description{
-Validate application name
+The build's files are named after the app, and a file name holds at most
+255 bytes. The longest is an update file's signature
+(\code{\link[=update_file_names]{update_file_names()}}), so the limit leaves room for the version and that
+ending. Tauri's own names for the installers are shorter.
 }
 \keyword{internal}

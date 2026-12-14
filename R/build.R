@@ -157,7 +157,7 @@ build_tauri_app <- function(app_dir, output_dir, app_name = NULL, app_type = "r-
   if (is.null(app_name)) {
     app_name <- app_dir_name(app_dir)
   }
-  validate_app_name(app_name)
+  validate_app_name(app_name, config = config)
 
   # Resolve the R pruning flag now: a config built in R skips read_config(),
   # and a bad value must fail before any output is deleted or runtime fetched.

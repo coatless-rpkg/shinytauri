@@ -133,7 +133,8 @@ export <- function(appdir, destdir, app_name = NULL, app_type = NULL,
   app_name_arg <- app_name
   name_from_config <- is.null(app_name) && !is.null(config$app$name)
   app_name <- app_name %||% config$app$name %||% app_dir_name(appdir)
-  validate_app_name(app_name, field = if (name_from_config) "app.name" else "app_name")
+  validate_app_name(app_name, field = if (name_from_config) "app.name" else "app_name",
+                    config = config)
 
   # Target platforms and architectures: function arg > config
   # build.platforms and build.architectures > the build machine. The icon,

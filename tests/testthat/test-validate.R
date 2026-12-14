@@ -574,3 +574,75 @@ test_that("validate_icon leaves out values that are not platforms", {
   expect_no_warning(validate_icon(local_png_icon(1024), c("win", "macos")))
   expect_no_warning(validate_icon(local_ico_icon(256), c("win", "windows")))
 })
+
+# --- The app name's length ---
+
+# Every file name a build makes from the app name `name`, with the signature
+# that a build with updates puts beside each update file. Tauri 2.13.0 names
+# the installers; the disk image is first written under a temporary name with
+# the process number in it.
+app_file_names <- function(name, version) {
+  kinds <- list(mac = "app", win = c("nsis", "msi"), linux = c("appimage", "deb", "rpm"))
+  updates <- unlist(lapply(names(kinds), function(platform) {
+    lapply(rust_target_triple(platform, c("x64", "arm64")), function(triple) {
+      update_file_names(slugify(name), version, triple, kinds[[platform]])
+    })
+  }))
+  installers <- paste0(
+    c("", "", "", "", "", "rw.99999."), name, c("_", "_", "_", "_", "-", "_"), version,
+    c("_arm64-setup.exe", "_arm64_en-US.msi", "_aarch64.AppImage", "_amd64.deb",
+      "-1.aarch64.rpm", "_aarch64.dmg")
+  )
+  files <- c(updates, installers, paste0(name, ".app.tar.gz"))
+  c(files, paste0(files, ".sig"))
+}
+
+test_that("the longest app name keeps every file name within 255 bytes", {
+  for (version in c("1.0.0", "12.345.6789-beta.10+build.2026")) {
+    config <- list(app = list(version = version))
+    limit <- 255L - nchar(version) - 31L
+    longest <- strrep("a", limit)
+    expect_no_error(validate_app_name(longest, config = config))
+    expect_equal(max(nchar(app_file_names(longest, version), "bytes")), 255)
+    expect_error(validate_app_name(paste0(longest, "a"), config = config),
+                 paste0("too long (", limit + 1L, " bytes)"), fixed = TRUE)
+  }
+
+  # Tauri gets the version "1.0.0" for "1", and the default without one.
+  expect_error(validate_app_name(strrep("a", 220), config = list(app = list(version = "1"))),
+               "219 bytes", fixed = TRUE)
+  expect_error(validate_app_name(strrep("a", 220), field = "app.name"),
+               "app.name", fixed = TRUE)
+})
+
+test_that("the app name's limit counts bytes, not characters", {
+  # Each of these Japanese characters takes three bytes.
+  name <- strrep("\u30a2", 73)
+  expect_no_error(validate_app_name(name))
+  expect_lte(max(nchar(app_file_names(paste0(name, "a"), "1.0.0"), "bytes")), 255)
+  expect_error(validate_app_name(strrep("\u30a2", 74)), "too long (222 bytes)", fixed = TRUE)
+
+  # So does the typographic quote that replaces a straight one.
+  expect_no_error(validate_app_name(strrep("'", 73)))
+  expect_error(validate_app_name(strrep("'", 74)), "too long (222 bytes)", fixed = TRUE)
+})
+
+test_that("export() and build_tauri_app() stop on a name that is too long", {
+  local_fake_tauri_build()
+  config <- list(app = list(name = strrep("\u30a2", 74), slug = "long-name", version = "1.0.0"))
+  appdir <- local_stub_app()
+  yaml::write_yaml(config, file.path(appdir, "_shinytauri.yml"))
+  out <- file.path(withr::local_tempdir(), "out")
+
+  expect_error(export(appdir, out, verbose = FALSE), "app.name.*too long")
+  expect_error(build_tauri_app(appdir, out, app_name = config$app$name, config = config,
+                               runtime_strategy = "system", verbose = FALSE), "too long")
+  expect_false(dir.exists(out))
+
+  # A longer version leaves less room.
+  config$app$name <- strrep("a", 215)
+  config$app$version <- "10.20.300"
+  expect_error(validate_app_name(config$app$name, config = config), NA)
+  config$app$version <- "10.20.3000"
+  expect_error(validate_app_name(config$app$name, config = config), "214 bytes", fixed = TRUE)
+})

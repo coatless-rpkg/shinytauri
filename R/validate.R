@@ -11,11 +11,17 @@ validate_directory_exists <- function(dir, name = "Directory") {
 
 #' Validate application name
 #'
+#' The build's files are named after the app, and a file name holds at most
+#' 255 bytes. The longest is an update file's signature
+#' ([update_file_names()]), so the limit leaves room for the version and that
+#' ending. Tauri's own names for the installers are shorter.
+#'
 #' @param app_name Character application name
 #' @param field Character. Where the name came from, for the error message:
 #'   `"app_name"` for the argument, or `"app.name"` for the config key.
+#' @param config List. The effective configuration, for `app.version`.
 #' @keywords internal
-validate_app_name <- function(app_name, field = "app_name") {
+validate_app_name <- function(app_name, field = "app_name", config = NULL) {
   hint <- if (identical(field, "app.name")) {
     c("i" = "Edit {.field app.name} in {.file _shinytauri.yml}, quoting the name if YAML would read it as something else, as in {.code name: \"Yes\"}.")
   }
@@ -25,12 +31,17 @@ validate_app_name <- function(app_name, field = "app_name") {
   if (nchar(app_name) == 0) {
     cli::cli_abort(c("{.field {field}} cannot be empty", hint))
   }
-  # Tauri names the installers after the app, and a file name holds at most
-  # 255 characters, with the version and the architecture.
-  if (nchar(app_name) > 200) {
+  # An invalid version stops the build elsewhere.
+  version <- tryCatch(tauri_app_version(config$app$version %||% SHINYTAURI_DEFAULTS$app_version),
+                      error = function(e) SHINYTAURI_DEFAULTS$app_version)
+  limit <- 255L - nchar(paste0("_", version, "_windows-aarch64-setup.exe.sig"))
+  # A straight quote becomes a typographic one, see tauri_product_name().
+  bytes <- nchar(gsub("['\"]", "\u2019", enc2utf8(app_name)), "bytes")
+  if (bytes > limit) {
     cli::cli_abort(c(
-      "{.field {field}} is too long ({nchar(app_name)} characters)",
-      "i" = "Maximum 200 characters: Tauri names the installers after the app, and a file name is limited to 255.",
+      "{.field {field}} is too long ({bytes} bytes)",
+      "i" = "Maximum {limit} bytes with version {version}: the installers and update files are named after the app, and a file name is limited to 255.",
+      "i" = "A letter outside ASCII takes two to four bytes.",
       hint
     ))
   }
