@@ -19,9 +19,11 @@ Character string. Warns once, with class
 \description{
 Tauri names the app bundle, the installers and the Windows install folder
 after \code{productName}, so it must work as a file name: Tauri's config schema
-rejects \verb{/ : * ? " < > |}, and a backslash would split a Windows path. So
-the name gets typographic quotes from \code{\link[=smart_quotes]{smart_quotes()}}, loses the other
-characters, and has its whitespace squished. A name with nothing left
-becomes the slug.
+rejects \verb{/ : * ? " < > |}, and a backslash would split a Windows path. A
+straight apostrophe breaks the Windows installer's script in Tauri 2.13.0.
+So the name gets typographic quotes from \code{\link[=smart_quotes]{smart_quotes()}} and apostrophes,
+loses the other characters, and has its whitespace squished. A name with
+nothing left becomes the slug. The same rules apply on every system, and
+must stay: installed apps are found by their product name.
 }
 \keyword{internal}

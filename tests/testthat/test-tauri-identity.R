@@ -5,6 +5,12 @@ test_that("tauri_product_name removes characters Tauri forbids and warns once", 
   expect_warning(expect_equal(tauri_product_name("???", "sales"), "sales"), class = "shinytauri_product_name_changed")
 })
 
+test_that("a straight apostrophe in the product name becomes a typographic one", {
+  expect_warning(name <- tauri_product_name("Bob's App", "bobs-app"), class = "shinytauri_product_name_changed")
+  expect_equal(name, "Bob\u2019s App")
+  expect_no_warning(expect_equal(tauri_product_name(name, "bobs-app"), name))
+})
+
 test_that("tauri_app_version pads to three parts and rejects the rest", {
   expect_equal(tauri_app_version("1"), "1.0.0")
   expect_equal(tauri_app_version("1.2"), "1.2.0")
