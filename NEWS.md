@@ -30,4 +30,9 @@ follows it up to commit `f22d49e`. Settings live in `_shinytauri.yml`.
   and `tray.close_to_tray` hide the window there. On Linux, building such an
   app needs libayatana-appindicator3 or libappindicator3.
 * The window opens at the size and place it last had.
+* An app keeps working while its window is hidden, so it can go on using the
+  processor and the battery there.
+* From macOS 27 on, `shinylive` apps run R on the page's own thread, as a plot
+  needs more stack than a worker has there. The window does not react while R
+  computes, and `readline()`, `browser()` and `webr::eval_js(await = TRUE)` fail.
 * Not supported yet: code signing and automatic updates.

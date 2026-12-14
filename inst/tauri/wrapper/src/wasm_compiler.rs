@@ -3,8 +3,10 @@
 //! With 2.50.4, which Ubuntu 22.04 has and which an AppImage built there
 //! carries, about a third of shinylive's starts with ggplot2 fail at a random
 //! place, with "byte code version mismatch" or "Out of bounds memory access".
-//! None does when WebKit compiles on the thread that runs the code, nor with
-//! 2.52.6. The page's process takes its settings from the environment.
+//! None of 75 did when the code waits while WebKit compiles, nor any of 10
+//! with 2.52.6. The page's process takes its settings from the environment.
+//! The setting holds for all JavaScript, so a page of any strategy can start a
+//! little slower there.
 
 /// WebKit's variable for its setting `useConcurrentJIT`.
 #[cfg(target_os = "linux")]
@@ -21,14 +23,14 @@ fn is_old(version: &str) -> bool {
     )
 }
 
-/// Has an old WebKitGTK compile on the thread that runs the code, unless the
-/// person has set the variable.
+/// Has the code wait while an old WebKitGTK compiles, unless the person has
+/// set the variable.
 ///
 /// # Safety
 ///
 /// No other thread may exist yet, as for `std::env::set_var`.
 #[cfg(target_os = "linux")]
-pub unsafe fn use_one_thread_if_old() {
+pub unsafe fn wait_for_an_old_compiler() {
     let old = tauri::webview_version().is_ok_and(|version| is_old(&version));
     if old && std::env::var_os(SETTING).is_none() {
         // SAFETY: the caller promises that this is the only thread.

@@ -187,8 +187,9 @@ pub fn create_main_window(
         builder = builder.center();
     }
     // macOS stops the page of a window that is covered, minimized or in the
-    // tray within seconds, and shinylive's R with it. This has no effect
-    // before macOS 14, or on Windows and Linux.
+    // tray within seconds, and shinylive's R with it. So a hidden app goes on
+    // using the processor, and the battery, while its page has work to do.
+    // This has no effect before macOS 14, or on Windows and Linux.
     builder = builder.background_throttling(BackgroundThrottlingPolicy::Disabled);
     // The link script runs in every frame on Linux and Windows, where the
     // navigation hook cannot judge a frame's link; macOS's
@@ -202,7 +203,7 @@ pub fn create_main_window(
         builder = builder.initialization_script(RELAY_JS);
     }
     #[cfg(target_os = "macos")]
-    if needs_r_on_page(&kernel_release()) {
+    if state.r_on_page || needs_r_on_page(&kernel_release()) {
         builder = builder.initialization_script(R_ON_PAGE_JS);
     }
     // macOS and Linux decide downloads in Tauri's hook, which macOS needs,
