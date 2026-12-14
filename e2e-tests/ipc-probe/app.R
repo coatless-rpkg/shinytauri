@@ -16,15 +16,20 @@ library(shiny)
 # `target="_blank"` link, and a frame sends the whole window to an outside
 # address: both must reach the browser, and neither may load in the window.
 #
-# Under SHINYTAURI_PROBE_DOWNLOAD=1 (smoke's --probe-download) the page also
+# Under SHINYTAURI_PROBE_DOWNLOAD (smoke's --probe-download) the page also
 # has a downloadButton serving report.csv and a downloadLink serving
-# link.csv, and clicks each in turn once Shiny has given it an address. The
-# wrapper logs where each file went.
+# link.csv, and clicks the one it names, or with `both` each in turn, once
+# Shiny has given it an address. The wrapper logs where each file went.
 #
 # The page also writes one console error, which the wrapper's log must show
 # as `[ERROR] [renderer] ipc-probe console check` on every system.
 real_click <- Sys.info()[["sysname"]] == "Linux"
-probe_download <- identical(Sys.getenv("SHINYTAURI_PROBE_DOWNLOAD"), "1")
+probe_download <- switch(
+  Sys.getenv("SHINYTAURI_PROBE_DOWNLOAD"),
+  both = c("report", "link"),
+  report = "report",
+  link = "link"
+)
 
 probe <- paste0("
 (function () {
@@ -65,9 +70,9 @@ probe <- paste0("
 # that. A navigation the page starts before a download's policy answer comes
 # back cancels the download: on macOS two clicks in one moment saved only
 # the second file.
-download_probe <- "
+download_probe <- paste0("
 (function () {
-  var ids = ['report', 'link'];
+  var ids = [", toString(sprintf("'%s'", probe_download)), "];
   var WAIT = 2000;
   function clickWhenReady(i) {
     if (i >= ids.length) return;
@@ -81,7 +86,7 @@ download_probe <- "
   }
   setTimeout(function () { clickWhenReady(0); }, WAIT);
 })();
-"
+")
 
 link_style <- paste(
   "position: fixed; left: 0; top: 0; width: 100%; height: 120px;",
@@ -106,7 +111,7 @@ ui <- fluidPage(
       )
     )
   },
-  if (probe_download) {
+  if (!is.null(probe_download)) {
     tagList(
       downloadButton("report", "report"),
       downloadLink("link", "link"),

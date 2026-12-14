@@ -115,7 +115,7 @@ jobs:
 
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
-          extra-packages: any::pkgload, any::shiny, any::bslib
+          extra-packages: any::pkgload, any::shiny, any::bslib, any::bsicons
           install-quarto: false
 
       - name: Rust 1.100.1
@@ -199,14 +199,18 @@ jobs:
             --expect-line '1:\[ERROR\] \[renderer\] ipc-probe console check$' \
             --click-at 100,60 || status=1
           # The probe's two downloads, clicked by its own script: the run
-          # waits for both `Download finished: ` lines. macOS
+          # waits for their `Download finished: ` lines. macOS
           # and Linux save to the Downloads folder and say where;
-          # Windows saves through WebView2's own download screen. A Linux
+          # Windows saves through WebView2's own download screen, and asks
+          # before a second download without a real click, so each gets its
+          # own run there. A Linux
           # runner may have no XDG_DOWNLOAD_DIR, and then every download is
           # refused, so the step names one. The literal $HOME is for
           # dirs-sys to expand.
           download_checks=()
+          downloads="report link"
           if [ "$RUNNER_OS" != "Windows" ]; then
+            downloads=both
             mkdir -p "$HOME/Downloads"
             download_checks=(--expect-line '1:Saved a download to .*report\.csv$'
                              --expect-line '1:Saved a download to .*link\.csv$')
@@ -219,8 +223,10 @@ jobs:
             echo 'XDG_DOWNLOAD_DIR="$HOME/Downloads"' >> "$user_dirs.new"
             mv "$user_dirs.new" "$user_dirs"
           fi
-          smoke --app e2e-tests/ipc-probe --strategy system --launch run --out "$SMOKE_OUT" \
-            --probe-download "${download_checks[@]}" || status=1
+          for download in $downloads; do
+            smoke --app e2e-tests/ipc-probe --strategy system --launch run --out "$SMOKE_OUT" \
+              --probe-download "$download" "${download_checks[@]}" || status=1
+          done
           # A container app with no usable engine ends in an error.
           if [ "$RUNNER_OS" = "macOS" ]; then
             smoke --strategy container --launch run --out "$SMOKE_OUT" \

@@ -95,22 +95,28 @@ pub async fn ends(pid: u32) -> bool {
     wait_until(|| !pid_alive(pid), Duration::from_secs(2)).await
 }
 
-/// Ends the process `pid`, here a fake, at once.
+/// Ends the process `pid`, here a fake, at once. One that has ended by itself
+/// is no error.
 #[cfg(unix)]
 pub fn kill(pid: u32) {
-    let pid = libc::pid_t::try_from(pid).expect("a pid");
+    let signalled = libc::pid_t::try_from(pid).expect("a pid");
     // SAFETY: kill only sends a signal, here to a fake.
-    assert_eq!(unsafe { libc::kill(pid, libc::SIGKILL) }, 0, "kill {pid}");
+    let sent = unsafe { libc::kill(signalled, libc::SIGKILL) };
+    assert!(sent == 0 || !pid_alive(pid), "kill {pid}");
 }
 
-/// Ends the process `pid`, here a fake, at once.
+/// Ends the process `pid`, here a fake, at once. One that has ended by itself
+/// is no error.
 #[cfg(windows)]
 pub fn kill(pid: u32) {
     let status = std::process::Command::new("taskkill")
         .args(["/F", "/PID", &pid.to_string()])
         .status()
         .expect("run taskkill");
-    assert!(status.success(), "taskkill {pid}: {status}");
+    assert!(
+        status.success() || !pid_alive(pid),
+        "taskkill {pid}: {status}"
+    );
 }
 
 /// The calls of a quit's `exit` closure, each as the moment it

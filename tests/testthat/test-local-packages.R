@@ -338,6 +338,8 @@ local_quick_app_check <- function(env = parent.frame()) {
 
 test_that("app_check fails on the local packages export() stops on, and only on those", {
   local_quick_app_check()
+  # On Linux export() refuses a bundled R app before it reads the packages.
+  local_mocked_bindings(check_r_runtime_platform = function(...) invisible(TRUE))
   root <- withr::local_tempdir()
   write_local_pkg(root, "MyPkg")
   dir.create(file.path(root, "NotAPkg"))

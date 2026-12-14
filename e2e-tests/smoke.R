@@ -32,11 +32,15 @@
 #                            container after the app page and expect
 #                            `server_crashed: The app's container stopped
 #                            unexpectedly` within 30 s (--stop close only)
-#   --probe-download         set SHINYTAURI_PROBE_DOWNLOAD=1, so the IPC
-#                            probe clicks its downloadButton and its
-#                            downloadLink, and wait, as for --expect-opened,
-#                            until `Download finished: ` lines end with
-#                            report.csv and link.csv (--launch run only)
+#   --probe-download both|report|link
+#                            set SHINYTAURI_PROBE_DOWNLOAD, so the IPC
+#                            probe clicks its downloadButton (report), its
+#                            downloadLink (link) or both, and wait, as for
+#                            --expect-opened, until `Download finished: `
+#                            lines end with report.csv, link.csv or both
+#                            (--launch run only). On Windows, WebView2 asks
+#                            before a page's second download without a real
+#                            click, so each needs its own run
 #   --expect-title <regex>   a window title must match
 #   --expect-error <regex>   pass when the message of an error,
 #                            install_error or server_crashed status matches
@@ -106,7 +110,7 @@
 #
 # The title, blocked, opened and frame matches are looked for in every line
 # of the launch, until 30 s after the app page, and so are --probe-download's
-# two `Download finished: ` lines. A bundled or auto-download
+# `Download finished: ` lines. A bundled or auto-download
 # project's runtime must come from the project or the home (on a bundle
 # launch, also from the real home's .shinytauri/runtimes or, on Linux, the
 # AppImage's extraction folder), and on macOS a bundle launch must leave
@@ -152,7 +156,7 @@ if (opts$launch == "bundle" &&
   # A bundle ignores SHINYTAURI_NO_OPEN, so it would open the browser.
   stop("--expect-opened and --expect-frame need --launch run", call. = FALSE)
 }
-if (opts$launch == "bundle" && opts$probe_download) {
+if (opts$launch == "bundle" && !is.null(opts$probe_download)) {
   # The variable reaches the probe's R only through the bare binary's run.
   stop("--probe-download needs --launch run", call. = FALSE)
 }
@@ -199,7 +203,7 @@ label_for <- function(project, i) {
     if (opts$kill_container) "-kill-container",
     # Each run's log apart from the plain run's of the same project.
     if (opts$second_launch) "-second-launch",
-    if (opts$probe_download) "-download",
+    if (!is.null(opts$probe_download)) paste0("-download-", opts$probe_download),
     if (opts$launches > 1) paste0("-", i)
   )
 }
@@ -364,8 +368,8 @@ missing_matches <- function(lines) {
     named <- if (length(patterns) > 1L) paste(flag, patterns) else flag
     missing <- c(missing, named[!seen])
   }
-  if (opts$probe_download) {
-    files <- smoke_downloads_missing(lines)
+  if (!is.null(opts$probe_download)) {
+    files <- smoke_downloads_missing(lines, opts$probe_download)
     if (length(files) > 0L) missing <- c(missing, paste("--probe-download", files))
   }
   missing
@@ -707,7 +711,9 @@ launch <- function(i) {
              c(SHINYTAURI_ANSWERS = opts$answers)
            },
            # The IPC probe clicks its download controls.
-           if (opts$probe_download) c(SHINYTAURI_PROBE_DOWNLOAD = "1"))
+           if (!is.null(opts$probe_download)) {
+             c(SHINYTAURI_PROBE_DOWNLOAD = opts$probe_download)
+           })
   p <- processx::process$new(cmd$command, env = env, stdout = "|",
                              stderr = "2>&1", cleanup_tree = TRUE)
 
