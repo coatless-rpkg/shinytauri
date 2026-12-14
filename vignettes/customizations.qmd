@@ -13,10 +13,6 @@ knitr:
     comment: "#>"
 ---
 
-::: {.callout-warning title="Not yet updated for Tauri"}
-shinytauri is forked from shinyelectron, and this article still describes shinyelectron's Electron wrapper. The function names and settings are shinytauri's, but details such as Node.js, npm and electron-builder do not apply. The article will be rewritten for Tauri.
-:::
-
 ```{r}
 #| include: false
 library(shinytauri)
@@ -26,13 +22,13 @@ Three things sit around your Shiny content in a desktop build: a loading window 
 
 ## Lifecycle window
 
-When the user double-clicks your app, the Electron window opens within a few hundred milliseconds. The runtime behind the Shiny app takes longer than that to come up, especially the first time. The lifecycle window fills the gap with feedback, then hands the same window over to the Shiny app once the runtime is ready.
+When the user double-clicks your app, the app's window opens within a few hundred milliseconds. The runtime behind the Shiny app takes longer than that to come up, especially the first time. The lifecycle window fills the gap with feedback, then hands the same window over to the Shiny app once the runtime is ready.
 
-This applies to every [runtime strategy](runtime-strategies.html). For native R or Python the runtime is a child process; for shinylive it is WebR or Pyodide booting in the browser; for the container strategy it is Docker pulling and starting the image. Each takes seconds to ready up, and each surfaces its progress through the same lifecycle window.
+This applies to every [runtime strategy](runtime-strategies.html). For native R or Python the runtime is a child process; for shinylive it is WebR or Pyodide booting in the window; for the container strategy it is the engine pulling or building the image and starting the container. Each takes seconds to ready up, and each surfaces its progress through the same lifecycle window.
 
 It moves through several phases. You configure the first two; the rest are driven automatically by what the runtime is doing.
 
-<figure><img class="only-light" src="../man/figures/lifecycle-phases.svg" alt="Three large window-shaped cards in a row connected by dashed arrows. Splash on the left has a yellow stripe and shows a logo, the app name, a loading message, and a pulse bar. Preloader in the middle has a blue stripe and shows a headline, a phase detail, and a 40 percent progress bar. Shiny app on the right has a green stripe and a sketch of a sidebar layout with a chart and table rows. A note below reads: Same Electron window throughout. The user never sees a hand-off. Three smaller pills underneath label the optional automatic states: dependency confirmation when packages are missing, runtime version picker when several R or Python versions are found, and an error state with retry or quit." style="width: 100%;" /><img class="only-dark" src="../man/figures/lifecycle-phases-dark.svg" alt="Three large window-shaped cards in a row connected by dashed arrows. Splash on the left has a yellow stripe and shows a logo, the app name, a loading message, and a pulse bar. Preloader in the middle has a blue stripe and shows a headline, a phase detail, and a 40 percent progress bar. Shiny app on the right has a green stripe and a sketch of a sidebar layout with a chart and table rows. A note below reads: Same Electron window throughout. The user never sees a hand-off. Three smaller pills underneath label the optional automatic states: dependency confirmation when packages are missing, runtime version picker when several R or Python versions are found, and an error state with retry or quit." style="width: 100%;" /><figcaption>The lifecycle window flows through three main phases in the same Electron window: a splash card while the app starts, a preloader card while the runtime is coming up, then the loaded Shiny app. Below the main flow, three smaller cards label the optional automatic states the runtime may insert.</figcaption></figure>
+<figure><img class="only-light" src="../man/figures/lifecycle-phases.svg" alt="Three large window-shaped cards in a row connected by dashed arrows. Splash on the left has a yellow stripe and shows a logo, the app name, a loading message, and a pulse bar. Preloader in the middle has a blue stripe and shows a headline, a phase detail, and a 40 percent progress bar. Shiny app on the right has a green stripe and a sketch of a sidebar layout with a chart and table rows. A note below reads: Same window throughout. The user never sees a hand-off. Three smaller pills underneath label the optional automatic states: dependency confirmation when packages are missing, runtime version picker when several R or Python versions are found, and an error state with retry or quit." style="width: 100%;" /><img class="only-dark" src="../man/figures/lifecycle-phases-dark.svg" alt="Three large window-shaped cards in a row connected by dashed arrows. Splash on the left has a yellow stripe and shows a logo, the app name, a loading message, and a pulse bar. Preloader in the middle has a blue stripe and shows a headline, a phase detail, and a 40 percent progress bar. Shiny app on the right has a green stripe and a sketch of a sidebar layout with a chart and table rows. A note below reads: Same window throughout. The user never sees a hand-off. Three smaller pills underneath label the optional automatic states: dependency confirmation when packages are missing, runtime version picker when several R or Python versions are found, and an error state with retry or quit." style="width: 100%;" /><figcaption>The lifecycle window flows through three main phases in the same Electron window: a splash card while the app starts, a preloader card while the runtime is coming up, then the loaded Shiny app. Below the main flow, three smaller cards label the optional automatic states the runtime may insert.</figcaption></figure>
 
 | Phase | Shown when | What you control |
 |-------|------------|------------------|
@@ -192,11 +188,11 @@ The system tray (the menu bar on macOS, the system tray on Windows, the system a
 
 Reach for it when:
 
-- A background process should keep running while the window is hidden.
+- A background process should keep running while the window is hidden. The app goes on working, and using battery, while its window is hidden.
 - Users expect the app to stay reachable from the OS chrome rather than the dock.
 - You want a one-click reopen path without keeping the window visible.
 
-<figure><img class="only-light" src="../man/figures/tray-anatomy.svg" alt="A stylised macOS-style menu bar at the top right shows three faded system icons (battery, wifi, bluetooth) followed by a highlighted yellow tray icon labelled M and a clock reading 10:42 AM. Below the bar, a dark tooltip reads My Dashboard. Underneath the tooltip, a white drop-down menu has two items separated by a thin divider: Show window and Quit. Three labels on the left, each connected by a thin dashed line to the corresponding visual: Tray icon (your app's icon by default; override with tray.icon), Tooltip on hover (tray.tooltip, defaults to the app name), Right-click menu (built in: Show window, Quit; opens with left-click on macOS). A caption at the bottom reads: The tray icon keeps the app reachable when no window is open. minimize_to_tray and close_to_tray decide when the window hides there." style="width: 100%;" /><img class="only-dark" src="../man/figures/tray-anatomy-dark.svg" alt="A stylised macOS-style menu bar at the top right shows three faded system icons (battery, wifi, bluetooth) followed by a highlighted yellow tray icon labelled M and a clock reading 10:42 AM. Below the bar, a dark tooltip reads My Dashboard. Underneath the tooltip, a white drop-down menu has two items separated by a thin divider: Show window and Quit. Three labels on the left, each connected by a thin dashed line to the corresponding visual: Tray icon (your app's icon by default; override with tray.icon), Tooltip on hover (tray.tooltip, defaults to the app name), Right-click menu (built in: Show window, Quit; opens with left-click on macOS). A caption at the bottom reads: The tray icon keeps the app reachable when no window is open. minimize_to_tray and close_to_tray decide when the window hides there." style="width: 100%;" /><figcaption>Anatomy of a shinytauri tray icon: a stylised OS bar at the top right shows the highlighted app icon next to the system battery, wifi, and bluetooth icons; on hover, a dark tooltip shows the app name; a right-click opens a small menu with Show window and Quit. Annotations point to each part.</figcaption></figure>
+<figure><img class="only-light" src="../man/figures/tray-anatomy.svg" alt="A stylised macOS-style menu bar at the top right shows three faded system icons (battery, wifi, bluetooth) followed by a highlighted yellow tray icon labelled M and a clock reading 10:42 AM. Below the bar, a dark tooltip reads My Dashboard - Running. Underneath the tooltip, a white drop-down menu has three items separated by thin dividers: a greyed-out Status: Running, Show, and Quit. Three labels on the left, each connected by a thin dashed line to the corresponding visual: Tray icon (your app's icon by default, as a PNG; override with tray.icon), Tooltip on hover (tray.tooltip at first, then name - status), Tray menu (built in: Status, Show, Quit; left-click, or right-click on Windows). A caption at the bottom reads: The tray icon keeps the app reachable when no window is open. minimize_to_tray and close_to_tray decide when the window hides there." style="width: 100%;" /><img class="only-dark" src="../man/figures/tray-anatomy-dark.svg" alt="A stylised macOS-style menu bar at the top right shows three faded system icons (battery, wifi, bluetooth) followed by a highlighted yellow tray icon labelled M and a clock reading 10:42 AM. Below the bar, a dark tooltip reads My Dashboard - Running. Underneath the tooltip, a white drop-down menu has three items separated by thin dividers: a greyed-out Status: Running, Show, and Quit. Three labels on the left, each connected by a thin dashed line to the corresponding visual: Tray icon (your app's icon by default, as a PNG; override with tray.icon), Tooltip on hover (tray.tooltip at first, then name - status), Tray menu (built in: Status, Show, Quit; left-click, or right-click on Windows). A caption at the bottom reads: The tray icon keeps the app reachable when no window is open. minimize_to_tray and close_to_tray decide when the window hides there." style="width: 100%;" /><figcaption>Anatomy of a shinytauri tray icon: a stylised OS bar at the top right shows the highlighted app icon next to the system battery, wifi, and bluetooth icons; on hover, a dark tooltip shows the app name and status; a click opens a small menu with a Status line, Show and Quit. Annotations point to each part.</figcaption></figure>
 
 The simplest configuration enables the tray and inherits everything else:
 
@@ -205,7 +201,9 @@ tray:
   enabled: true
 ```
 
-Everything else defaults sensibly: the icon comes from the top-level `icon` key, the tooltip from `app.name`, and the buttons behave as users expect. To override:
+On Linux, an app with a tray needs libayatana-appindicator3 or libappindicator3, and building one needs the matching development package.
+
+Everything else defaults sensibly: the icon comes from the top-level `icon` key when that is a PNG, the tooltip from `app.name`, and the buttons behave as users expect. To override:
 
 ```yaml
 tray:
@@ -221,8 +219,8 @@ tray:
 | `enabled` | Turn on the tray icon | `false` |
 | `minimize_to_tray` | Minimize button hides the window to the tray | `true` |
 | `close_to_tray` | Close button hides to the tray instead of quitting | `false` |
-| `tooltip` | Text shown when the user hovers the icon | App name |
-| `icon` | Path to a custom tray icon, relative to the app directory. If the file is missing, the build warns and uses the app icon | App icon |
+| `tooltip` | Text shown when the user hovers the icon, until the app reports its first status. After that the tooltip reads `<name> - <status>`, such as `My Dashboard - Running` | App name |
+| `icon` | Path to a PNG tray icon, relative to the app directory. If the file is missing, the build warns and uses the app icon | App icon |
 
 ### What the buttons do
 
@@ -238,8 +236,9 @@ The two toggles route the window's minimize and close buttons:
 
 ### Tray menu
 
-Right-clicking the tray icon (or left-clicking on macOS) opens a built-in menu with two entries:
+Clicking the tray icon opens a built-in menu: a left click on macOS and Linux, and a right click on Windows. On Windows, a double click on the icon brings the window forward. The menu has three entries:
 
+- **Status: ...**, a greyed-out line that says what the app is doing, such as Starting... or Running.
 - **Show** brings the window forward.
 - **Quit** exits the app.
 
@@ -247,19 +246,19 @@ Right-clicking the tray icon (or left-clicking on macOS) opens a built-in menu w
 
 | Platform | Format | Recommended size |
 |----------|--------|------------------|
-| macOS | PNG (template) | 16×16 or 32×32 |
-| Windows | ICO or PNG | 16×16 to 256×256 |
+| macOS | PNG | 16×16 or 32×32 |
+| Windows | PNG | 16×16 to 256×256 |
 | Linux | PNG | 16×16 to 512×512 |
 
 ::: {.callout-note}
-On macOS, supply a *template* image: solid black with transparency. The system inverts it for light and dark mode automatically.
+The default icon, a window outline, is a *template* image on macOS: the menu bar draws it in the colour of its text, for light and dark mode. An icon you supply is shown as it is, in its own colours.
 :::
 
-Electron reads a tray icon from a PNG or JPEG file on every platform, and from an ICO file only on Windows. It cannot read `.icns` files. So when the app icon is an `.icns` file, or an `.ico` file in a macOS or Linux build, set `tray.icon` to a PNG. Otherwise `export()` warns, and on each platform that cannot read the file the tray shows a built-in icon, a small window outline. The tray also shows this icon when neither `tray.icon` nor an app icon is set.
+The tray reads PNG files only, on every platform. So when the app icon is an `.icns` or an `.ico` file, set `tray.icon` to a PNG. Otherwise `export()` warns, and the tray shows a built-in icon, a small window outline. The tray also shows this icon when neither `tray.icon` nor an app icon is set, and when the PNG cannot be read at run time.
 
 ## Application menu
 
-Users expect File, Edit, View, and Help menus and the keyboard shortcuts their OS provides. Electron does not give you these by default. shinytauri generates one for you and follows each platform's conventions.
+Users expect File, Edit, View, and Help menus and the keyboard shortcuts their OS provides. A Tauri window has none of these on its own. shinytauri generates them for you and follows each platform's conventions.
 
 The default template is on automatically, so the simplest configuration is no configuration. To switch to the minimal template, or wire a documentation URL, set only the keys you need:
 
@@ -284,29 +283,31 @@ menu:
 | `enabled` | Build a native application menu | `true` |
 | `template` | `"default"` (full menu) or `"minimal"` (essentials only) | `"default"` |
 | `show_dev_tools` | Add a DevTools toggle to the View menu | `false` |
-| `help_url` | URL opened by Help → Documentation | none |
+| `help_url` | `http://`, `https://` or `mailto:` address opened by Help → Documentation | none |
 
-Turning the menu off with `menu.enabled: false` also removes Help > Resource Usage, which is the only way to open that window.
+Turning the menu off with `menu.enabled: false` also removes Help > Resource Usage, which is the only way to open that window, and Help > View Logs. On macOS the app keeps its app-name menu (About, Hide, Quit) and an Edit menu so that Cmd+Q, Cmd+C and Cmd+V keep working. On Windows and Linux the window has no menu bar. A suite keeps its Apps menu either way.
 
 ### What each template includes
 
-<figure><img class="only-light" src="../man/figures/menu-templates.svg" alt="Two stacked menu visualisations. The top half is labelled Default template and shows a horizontal menu bar with six entries (App, File, Edit, View, Window, Help) above six drop-down panels listing each menu's items: App with About, Services, Hide, Hide Others, Quit (macOS only); File with Close on macOS or Quit on Windows or Linux; Edit with Undo, Redo, Cut, Copy, Paste, Select All; View with Reload, Force Reload, Reset Zoom, Zoom In, Zoom Out, Fullscreen; Window with Minimize and Zoom; Help with Documentation (when help_url set), View Logs, Resource Usage, About. The bottom half is labelled Minimal template with the same layout but the View and Window menus are shown as faded dashed-outline cards labelled removed, and the Edit menu is trimmed to only Cut, Copy, Paste, Select All. App, File, and Help are unchanged. A caption notes that DevTools adds to View when menu.show_dev_tools is true." style="width: 100%;" /><img class="only-dark" src="../man/figures/menu-templates-dark.svg" alt="Two stacked menu visualisations. The top half is labelled Default template and shows a horizontal menu bar with six entries (App, File, Edit, View, Window, Help) above six drop-down panels listing each menu's items: App with About, Services, Hide, Hide Others, Quit (macOS only); File with Close on macOS or Quit on Windows or Linux; Edit with Undo, Redo, Cut, Copy, Paste, Select All; View with Reload, Force Reload, Reset Zoom, Zoom In, Zoom Out, Fullscreen; Window with Minimize and Zoom; Help with Documentation (when help_url set), View Logs, Resource Usage, About. The bottom half is labelled Minimal template with the same layout but the View and Window menus are shown as faded dashed-outline cards labelled removed, and the Edit menu is trimmed to only Cut, Copy, Paste, Select All. App, File, and Help are unchanged. A caption notes that DevTools adds to View when menu.show_dev_tools is true." style="width: 100%;" /><figcaption>Side-by-side comparison of the default and minimal menu templates, with each top-level menu drawn as a drop-down beneath the menu bar.</figcaption></figure>
+<figure><img class="only-light" src="../man/figures/menu-templates.svg" alt="Two stacked menu visualisations. The top half is labelled Default template and shows a horizontal menu bar with six entries (App, File, Edit, View, Window, Help; a suite adds Apps) above six drop-down panels listing each menu's items: App with About, Services, Hide, Hide Others, Show All, Quit (macOS only); File with Close Window on macOS, or Exit on Windows or Quit on Linux; Edit with Undo, Redo, Cut, Copy, Paste, Select All; View with Reload, Force Reload, Actual Size, Zoom In, Zoom Out, Toggle Full Screen; Window with Minimize, Zoom, Bring All to Front (macOS) and Close (Windows, Linux); Help with Documentation (when help_url set), View Logs, Resource Usage, Check for Updates (when updates are on), About. The bottom half is labelled Minimal template with the same layout but the View and Window menus are shown as faded dashed-outline cards labelled removed, and the Edit menu is trimmed to only Cut, Copy, Paste, Select All. App, File, and Help are unchanged. A caption notes that with menu.show_dev_tools the default template's View menu also holds Toggle Developer Tools." style="width: 100%;" /><img class="only-dark" src="../man/figures/menu-templates-dark.svg" alt="Two stacked menu visualisations. The top half is labelled Default template and shows a horizontal menu bar with six entries (App, File, Edit, View, Window, Help; a suite adds Apps) above six drop-down panels listing each menu's items: App with About, Services, Hide, Hide Others, Show All, Quit (macOS only); File with Close Window on macOS, or Exit on Windows or Quit on Linux; Edit with Undo, Redo, Cut, Copy, Paste, Select All; View with Reload, Force Reload, Actual Size, Zoom In, Zoom Out, Toggle Full Screen; Window with Minimize, Zoom, Bring All to Front (macOS) and Close (Windows, Linux); Help with Documentation (when help_url set), View Logs, Resource Usage, Check for Updates (when updates are on), About. The bottom half is labelled Minimal template with the same layout but the View and Window menus are shown as faded dashed-outline cards labelled removed, and the Edit menu is trimmed to only Cut, Copy, Paste, Select All. App, File, and Help are unchanged. A caption notes that with menu.show_dev_tools the default template's View menu also holds Toggle Developer Tools." style="width: 100%;" /><figcaption>Side-by-side comparison of the default and minimal menu templates, with each top-level menu drawn as a drop-down beneath the menu bar.</figcaption></figure>
 
 **`default`** is the full application menu:
 
-- **App** (macOS only) About, Services, Hide, Hide Others, Quit
-- **File** Close (macOS) / Quit (Windows, Linux)
+- **App** (macOS only) About, Services, Hide, Hide Others, Show All, Quit
+- **File** Close Window (macOS) / Exit (Windows) / Quit (Linux)
 - **Edit** Undo, Redo, Cut, Copy, Paste, Select All
-- **View** Reload, Force Reload, Reset Zoom, Zoom In, Zoom Out, Fullscreen
-- **Window** Minimize, Zoom
-- **Help** Documentation (when `help_url` is set), View Logs, Resource Usage, About
+- **View** Reload, Force Reload (the same action as Reload), Toggle Developer Tools (only with `show_dev_tools`), Actual Size, Zoom In, Zoom Out, Toggle Full Screen
+- **Window** Minimize, Zoom, and on macOS Bring All to Front; on Windows and Linux also Close
+- **Apps** (suites only) Back to Launcher
+- **Help** Documentation (when `help_url` is set), View Logs, Resource Usage, Check for Updates... (when updates are on), About
 
 **`minimal`** drops View and Window, and trims Edit to clipboard verbs:
 
 - **App** (macOS only) About, Quit
-- **File** Close (macOS) / Quit (Windows, Linux)
+- **File** Close Window (macOS) / Exit (Windows) / Quit (Linux)
 - **Edit** Cut, Copy, Paste, Select All
-- **Help** Documentation (when `help_url` is set), View Logs, Resource Usage, About
+- **Apps** (suites only) Back to Launcher
+- **Help** Documentation (when `help_url` is set), View Logs, Resource Usage, Check for Updates... (when updates are on), About
 
 ### Platform conventions
 
@@ -315,10 +316,10 @@ macOS, Windows, and Linux disagree about where Quit lives. The generated menu ho
 | Platform | App-name menu? | Quit menu item | Keyboard shortcut |
 |----------|----------------|----------------|-------------------|
 | macOS | Yes (About, Services, Hide, Quit) | App-name menu | Cmd+Q |
-| Windows | No | File menu | (none bound) |
-| Linux | No | File menu | (none bound) |
+| Windows | No | File menu, named Exit | (none bound) |
+| Linux | No | File menu | Ctrl+Q |
 
-On Windows, Alt+F4 is an OS-level shortcut that closes the active window. That is distinct from the menu's Quit item, and is what `close_to_tray` intercepts when enabled.
+On Windows, Alt+F4 is an OS-level shortcut that closes the active window. That is distinct from the menu's Exit item. With `close_to_tray` on, closing the window, Alt+F4 included, hides it to the tray instead.
 
 ### About dialog
 
@@ -339,19 +340,18 @@ Buttons appear for the settings that apply:
 | Button | Shown when |
 |--------|------------|
 | OK | Always |
-| Check for Updates | `updates.enabled` is `true`, on Windows and Linux |
 | Visit Website | `app.homepage` is set |
 | Email | `app.author` includes an email address |
 
-Check for Updates answers in a dialog: the app is up to date, a newer version is ready to download (or already downloading when `updates.auto_download` is on), or the check failed, with the reason. It is left out on macOS, where a build includes only a disk image and electron-updater needs a zip archive to update the app.
+With `updates.enabled` on, Help also holds **Check for Updates...** on every system. It answers in a dialog: the app is up to date, a newer version is ready to download (or already downloading when `updates.auto_download` is on), or the check failed, with the reason.
 
-On macOS, the App menu's About item opens the system About panel instead, and it shows the same name, version, copyright, description, and author. The [Configuration Guide](configuration.html) describes each `app` key.
+The dialog also says the app is built with shinytauri. On macOS, the App menu's About item opens the system About panel instead, and it shows the same name, version, copyright, and credits. The [Configuration Guide](configuration.html) describes each `app` key.
 
 ### DevTools
 
-Set `menu.show_dev_tools: true` during development to add **View → Toggle Developer Tools**. Users open it with Cmd+Option+I (macOS) or Ctrl+Shift+I (Windows, Linux). Leave it off in production builds: DevTools lets anyone in the page inspect and execute JavaScript, which is exactly what you do not want a released app to allow. See [Security Considerations](security.html) for the longer version.
+Set `menu.show_dev_tools: true` during development to build the app with developer tools and add **View → Toggle Developer Tools**. Users open it with Cmd+Option+I (macOS) or Ctrl+Shift+I (Windows, Linux). With `show_dev_tools` off, the app has no developer tools at all. Leave it off in production builds: DevTools lets anyone in the page inspect and execute JavaScript, which is exactly what you do not want a released app to allow. See [Security Considerations](security.html) for the longer version.
 
-While iterating on the lifecycle window itself, you can also set the environment variable `ELECTRON_DEV_TOOLS=true` at launch. The Electron shell opens DevTools automatically as soon as the window is ready, regardless of `menu.show_dev_tools`. Useful when the lifecycle splash flashes by too quickly to inspect the menu first.
+While iterating on the lifecycle window itself, `run_tauri_app()` builds the exported project with developer tools and opens them as soon as the window is ready (`open_devtools = TRUE`, the default), regardless of `menu.show_dev_tools`. Useful when the lifecycle splash flashes by too quickly to inspect the menu first. An installed app never opens them by itself.
 
 ## Wiring it all together
 
@@ -377,14 +377,14 @@ preloader:
 tray:
   enabled: true
   close_to_tray: true
-  tooltip: "My Dashboard (running)"
+  tooltip: "My Dashboard"
 
 menu:
   template: "minimal"
   help_url: "https://docs.example.com/my-dashboard"
 ```
 
-That gives you a dark branded splash that lingers for two seconds, a spinner during runtime startup, a tray icon that holds onto the app when the user closes the window, and a clean three-menu bar with a Help > Documentation entry pointing at your docs. Every other key uses its default.
+That gives you a dark branded splash that lingers for two seconds, a spinner during runtime startup, a tray icon that holds onto the app when the user closes the window, and a short menu bar (File, Edit and Help, with an app-name menu first on macOS) with a Help > Documentation entry pointing at your docs. Every other key uses its default.
 
 ## Editing config from R
 
