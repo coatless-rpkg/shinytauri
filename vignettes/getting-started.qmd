@@ -20,7 +20,7 @@ library(shinytauri)
 
 shinytauri turns a Shiny app, written in R or Python, into a desktop app. You get a file to give to other people. They open it like any other program, and your app runs in its own window. They need no server and no browser. With the default settings they need no R or Python either.
 
-<figure><img class="only-light" src="../man/figures/pipeline-overview.svg" alt="Your Shiny app, app.R or app.py, goes through export() and becomes an app file for each system: .dmg for macOS, .exe for Windows and .AppImage for Linux." style="width: 100%;" /><img class="only-dark" src="../man/figures/pipeline-overview-dark.svg" alt="Your Shiny app, app.R or app.py, goes through export() and becomes an app file for each system: .dmg for macOS, .exe for Windows and .AppImage for Linux." style="width: 100%;" /><figcaption>One call to <code>export()</code> makes an app file for the system that you are on.</figcaption></figure>
+<figure><img class="only-light" src="../man/figures/pipeline-overview.svg" alt="The way of a Shiny app to the desktop. A file app.R or app.py goes through export(). What comes out is the same app, in a window of its own, on three computers: from a .dmg on macOS, from an .exe on Windows and from an .AppImage on Linux." style="width: 100%;" /><img class="only-dark" src="../man/figures/pipeline-overview-dark.svg" alt="The way of a Shiny app to the desktop. A file app.R or app.py goes through export(). What comes out is the same app, in a window of its own, on three computers: from a .dmg on macOS, from an .exe on Windows and from an .AppImage on Linux." style="width: 100%;" /><figcaption>One call to <code>export()</code> makes an app file for the system that you are on.</figcaption></figure>
 
 The window comes from [Tauri](https://tauri.app/), which is written in Rust. You do not write any Rust. You do need Rust on your computer, because each app is compiled there.
 
@@ -55,6 +55,8 @@ pip install shinylive
 ## Set up the build tools
 
 You need these on the computer where you build. The people who open your app do not.
+
+<figure><img class="only-light" src="../man/figures/two-computers.svg" alt="Two shelves. On yours, where you build: R, and Python for a Python app; the build tools of your system; Rust, from install_rust(); and the Tauri CLI, from install_tauri_cli(). On theirs, where the app runs: only your app. There is so much room left that a cat sleeps beside it." style="width: 100%;" /><img class="only-dark" src="../man/figures/two-computers-dark.svg" alt="Two shelves. On yours, where you build: R, and Python for a Python app; the build tools of your system; Rust, from install_rust(); and the Tauri CLI, from install_tauri_cli(). On theirs, where the app runs: only your app. There is so much room left that a cat sleeps beside it." style="width: 100%;" /><figcaption>What your computer needs to build an app, and what another computer needs to run it with the default settings.</figcaption></figure>
 
 ### 1. The tools of your system
 
@@ -141,6 +143,8 @@ export(
 ℹ Output directory: 'my-first-app'
 ```
 
+<figure><img class="only-light" src="../man/figures/first-export.svg" alt="Two train lines from export() to your app. The first export stops at every station: it fetches shinylive and compiles Tauri before it builds your app, about 2 minutes. The next export is an express that passes both stations, about 40 seconds. Measured on an Apple silicon Mac." style="width: 100%;" /><img class="only-dark" src="../man/figures/first-export-dark.svg" alt="Two train lines from export() to your app. The first export stops at every station: it fetches shinylive and compiles Tauri before it builds your app, about 2 minutes. The next export is an express that passes both stations, about 40 seconds. Measured on an Apple silicon Mac." style="width: 100%;" /><figcaption>The first export stops on the way. Later ones go straight through.</figcaption></figure>
+
 The first export is the slow one. It downloads shinylive's files and compiles Tauri. Later exports reuse both. On an Apple silicon Mac, the first took about two minutes and the next 40 seconds. Other computers can take several minutes.
 
 For the Python demo, change one line:
@@ -170,6 +174,8 @@ my-first-app/
 ```
 
 What `dist` holds depends on your system:
+
+<figure><img class="only-light" src="../man/figures/dist-folder.svg" alt="The folder dist as each system shows it. In the Finder on macOS: My First App, and the disk image My First App_1.0.0_aarch64.dmg, which is the one to send. In the Explorer on Windows: the installer My First App_1.0.0_x64-setup.exe. In Files on Linux: My First App_1.0.0_amd64.AppImage, the app in one file." style="width: 100%;" /><img class="only-dark" src="../man/figures/dist-folder-dark.svg" alt="The folder dist as each system shows it. In the Finder on macOS: My First App, and the disk image My First App_1.0.0_aarch64.dmg, which is the one to send. In the Explorer on Windows: the installer My First App_1.0.0_x64-setup.exe. In Files on Linux: My First App_1.0.0_amd64.AppImage, the app in one file." style="width: 100%;" /><figcaption>The folder <code>dist</code> after an export on each system.</figcaption></figure>
 
 | System | File | What it is |
 |--------|------|------------|

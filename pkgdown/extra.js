@@ -36,3 +36,15 @@
   if (document.readyState !== "loading") init();
   else document.addEventListener("DOMContentLoaded", init);
 })();
+
+// Some pictures move once. Start each of them when it comes into view.
+document.addEventListener("DOMContentLoaded", () => {
+  if (!("IntersectionObserver" in window) || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const seen = new IntersectionObserver((entries) => entries.forEach(({ isIntersecting, target }) => {
+    if (!isIntersecting) return;
+    seen.unobserve(target);
+    target.src = target.src + "?play";
+  }), { threshold: 0.6 });
+  ["pipeline-overview", "two-computers", "first-export"].forEach((name) =>
+    document.querySelectorAll(`figure img[src*="/${name}"]`).forEach((img) => seen.observe(img)));
+});
