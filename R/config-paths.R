@@ -29,7 +29,13 @@ CONFIG_PATH_KEYS <- list(
 #' @keywords internal
 resolve_config_path <- function(path, base_dir) {
   base_dir <- fs::path_abs(path.expand(base_dir))
-  as.character(fs::path_abs(path.expand(as.character(path)), start = base_dir))
+  path <- as.character(path)
+  # Nothing this long is a path, but it can be the text of a certificate,
+  # given by mistake, which a warning from path.expand() would show.
+  if (nchar(path, "bytes") > 1024) {
+    return(path)
+  }
+  as.character(fs::path_abs(path.expand(path), start = base_dir))
 }
 
 #' Resolve the file paths in a configuration
@@ -246,10 +252,18 @@ check_unused_icons <- function(config, platform) {
 #' @param config List. The configuration, with paths already resolved.
 #' @param call Environment. The function the error is reported from.
 #' @return `TRUE`, invisibly, when the certificate is unset or exists.
-#'   Otherwise stops with class `shinytauri_config_file_not_found`.
+#'   Otherwise stops with class `shinytauri_config_file_not_found`, or with
+#'   class `shinytauri_signing_certificate_unreadable` when it is too long to be
+#'   a path, as the text of a certificate is.
 #' @keywords internal
 check_config_certificate <- function(config, call = parent.frame()) {
   cert <- config_value(config, c("signing", "win", "certificate_file"))
+  if (is.character(cert) && any(nchar(cert, "bytes") > 1024)) {
+    cli::cli_abort(c(
+      "{.field signing.win.certificate_file} must be the path of a {.file .pfx} file, not its text.",
+      "i" = "{.envvar WIN_CSC_LINK} takes a path or base64 text."
+    ), class = "shinytauri_signing_certificate_unreadable", call = call)
+  }
   if (!is.null(cert) && !config_file_exists(cert)) {
     signal_missing_config_file("signing.win.certificate_file", cert,
                                error = TRUE, call = call)

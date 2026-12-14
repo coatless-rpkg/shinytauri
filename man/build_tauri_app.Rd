@@ -157,7 +157,9 @@ such as \code{shinytauri_signing_no_identity}.
 \code{CSC_KEY_PASSWORD}, or from the keychain. The bundled R or Python is
 signed as well. The app is notarized when the credentials for it are set:
 \code{APPLE_ID}, \code{APPLE_APP_SPECIFIC_PASSWORD} and \code{APPLE_TEAM_ID}, or
-\code{APPLE_API_KEY_ID}, \code{APPLE_API_KEY_PATH} and \code{APPLE_API_ISSUER}.
+\code{APPLE_API_KEY_ID}, \code{APPLE_API_KEY_PATH} and \code{APPLE_API_ISSUER}. A signed
+app runs under Apple's hardened runtime. It can use the camera and the
+microphone, but not control other apps.
 \item On Windows it comes from \code{signing.win}, or from \code{WIN_CSC_LINK} or
 \code{CSC_LINK}.
 \item On Linux, with \code{signing.linux.gpg_sign}, the AppImage is signed with the

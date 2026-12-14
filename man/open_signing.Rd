@@ -21,6 +21,7 @@ A certificate given as base64 text becomes a file in a private folder of
 the session's temporary folder. On macOS the certificate goes into a
 temporary keychain there (\code{\link[=create_signing_keychain]{create_signing_keychain()}}), so that both R and
 Tauri find its identity. Call \code{\link[=close_signing]{close_signing()}} when the build ends,
-however it ends.
+however it ends. A build that was killed could not, so on macOS this first
+removes what such a build left (\code{\link[=remove_leftover_keychains]{remove_leftover_keychains()}}).
 }
 \keyword{internal}

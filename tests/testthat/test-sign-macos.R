@@ -24,7 +24,8 @@ test_that("the one Developer ID Application identity is found", {
   expect_equal(signing$identity, list(name = FAKE_IDENTITY, hash = FAKE_HASH))
   expect_length(signing$env, 0)
   # Looking changes nothing.
-  expect_equal(unique(tools$log("security")), "security [find-identity] [-p] [codesigning]")
+  expect_setequal(tools$log("security"), c("security [find-identity] [-p] [codesigning]",
+                                           "security [list-keychains]"))
 })
 
 test_that("no identity, or several, stop", {
@@ -194,7 +195,7 @@ test_that("only the temporary keychain leaves the search list, and one that stay
   tools <- local_mac(CSC_LINK = fake_certificate())
   signing <- open_signing(resolve_signing(mac_config(), "mac"), verbose = FALSE)
   # Another program adds one meanwhile, and macOS spells ours differently.
-  writeLines(c("/Users/me/other.keychain-db", file.path("/elsewhere", basename(signing$keychain)),
+  writeLines(c("/Users/me/other.keychain-db", file.path("/elsewhere", basename(signing$dir), basename(signing$keychain)),
                "/Users/me/Library/Keychains/login.keychain-db"), file.path(tools$dir, "search"))
   expect_no_warning(close_signing(signing))
   expect_equal(tools$search(), c("/Users/me/other.keychain-db",
@@ -212,6 +213,81 @@ test_that("the search list is left alone when it cannot be read", {
   expect_error(open_signing(resolve_signing(mac_config(), "mac"), verbose = FALSE),
                class = "shinytauri_signing_keychain_failed")
   expect_equal(tools$search(), before)
+})
+
+# --- The keychain of a build that was killed ---
+
+# A keychain as a build of process `pid` leaves it, made `age` seconds ago.
+leftover_keychain <- function(dir, pid, age = 3600) {
+  name <- sprintf("shinytauri-signing-%d-1f53abc", pid)
+  dir.create(file.path(dir, name))
+  file.create(file.path(dir, name, c(paste0(name, ".keychain-db"), "certificate.p12")))
+  Sys.setFileTime(file.path(dir, name), Sys.time() - age)
+  file.path(dir, name, paste0(name, ".keychain-db"))
+}
+
+test_that("a signed build removes the keychains of builds that were killed, and no other", {
+  tools <- local_mac()
+  dir <- withr::local_tempdir()
+  killed <- leftover_keychain(dir, 101)
+  running <- leftover_keychain(dir, 102)
+  # The number now belongs to a program that started after the keychain was made.
+  reused <- leftover_keychain(dir, 103)
+  vanished <- leftover_keychain(dir, 104)
+  unlink(dirname(vanished), recursive = TRUE)
+  local_mocked_bindings(process_start = function(pid) {
+    ages <- c("102" = 4000, "103" = 60, "104" = 4000)
+    if (pid != 101) Sys.time() - ages[[as.character(pid)]]
+  })
+
+  # The user's own, with names that come close.
+  dir.create(file.path(dir, "shinytauri-signing-101-mine"))
+  users <- file.path(dir, c("shinytauri-signing.keychain-db", "shinytauri-signing-101-1f53abc.keychain-db",
+                            "shinytauri-signing-101-mine/shinytauri-signing-101-mine.keychain-db",
+                            "old-shinytauri-signing-101-1f53abc.keychain-db", "login.keychain-db"))
+  file.create(users)
+  writeLines(c(killed, users[1:2], running, users[3], reused, vanished, users[4:5]),
+             file.path(tools$dir, "search"))
+
+  expect_no_warning(open_signing(resolve_signing(mac_config(), "mac"), verbose = FALSE))
+  expect_equal(tools$search(), c(users[1:2], running, users[3:5]))
+  expect_true(all(file.exists(c(users, running))))
+  expect_false(any(dir.exists(dirname(c(killed, reused)))))
+})
+
+test_that("the identity is never looked up in a temporary keychain", {
+  tools <- local_mac()
+  login <- tools$search()
+  writeLines(c(leftover_keychain(withr::local_tempdir(), 101), login), file.path(tools$dir, "search"))
+  resolve_signing(mac_config(), "mac")
+  expect_equal(tools$log("security \\[find-identity\\]"),
+               paste0("security [find-identity] [-p] [codesigning] [", login, "]"))
+})
+
+test_that("the temporary keychain names the process that made it", {
+  local_mac(CSC_LINK = fake_certificate())
+  signing <- open_signing(resolve_signing(mac_config(), "mac"), verbose = FALSE)
+  withr::defer(close_signing(signing))
+  expect_true(is_signing_keychain(signing$keychain))
+  expect_equal(signing_keychain_pid(signing$keychain), Sys.getpid())
+  # The next build of this process keeps it, since the process still runs.
+  skip_if_not(file.exists("/bin/ps"))
+  remove_leftover_keychains()
+  expect_true(file.exists(signing$keychain))
+})
+
+test_that("process_start tells when a process started, and that one has ended", {
+  skip_on_os("windows")
+  ended <- processx::process$new("true")
+  pid <- ended$get_pid()
+  ended$wait()
+  expect_null(process_start(pid))
+
+  skip_if_not(file.exists("/bin/ps"))
+  running <- processx::process$new("sleep", "30")
+  withr::defer(running$kill())
+  expect_lt(abs(as.numeric(difftime(process_start(running$get_pid()), Sys.time(), units = "secs"))), 5)
+  expect_equal(elapsed_seconds(c("00:07", "03:02:01", "2-00:00:10")), c(7, 10921, 172810))
 })
 
 # --- Mach-O files ---
@@ -252,10 +328,9 @@ test_that("find_macho_files takes libraries and programs, deepest first", {
     file.symlink("libR.dylib", file.path(dir, "runtime/R/lib/libR.4.dylib"))
   }
   found <- find_macho_files(dir)
-  expect_equal(fs::path_rel(found$libraries, dir), fs::path(paths[c(3, 2)]), ignore_attr = TRUE)
-  expect_equal(fs::path_rel(found$programs, dir), fs::path(paths[[1]]), ignore_attr = TRUE)
-  expect_equal(find_macho_files(withr::local_tempdir()),
-               list(libraries = character(0), programs = character(0)))
+  expect_equal(as.character(fs::path_rel(found$path, dir)), paths[c(3, 1, 2)])
+  expect_equal(found$program, c(FALSE, TRUE, FALSE))
+  expect_equal(nrow(find_macho_files(withr::local_tempdir())), 0)
 })
 
 # --- Entitlements ---
@@ -295,7 +370,7 @@ local_runtime <- function(env = parent.frame()) {
   dir
 }
 
-test_that("each file is signed with the hardened runtime and a timestamp, programs last", {
+test_that("each file is signed with the hardened runtime and a timestamp", {
   tools <- local_mac()
   dir <- local_runtime()
   writeLines("<plist><dict><key>com.example.own</key><true/></dict></plist>",
@@ -303,16 +378,40 @@ test_that("each file is signed with the hardened runtime and a timestamp, progra
   signing <- open_signing(resolve_signing(mac_config(), "mac"), verbose = FALSE)
   signed <- sign_macos_files(dir, signing, verbose = FALSE)
 
-  expect_equal(basename(signed), c("libR.dylib", "R"))
+  expect_setequal(basename(signed), c("libR.dylib", "R"))
   calls <- tools$log("codesign \\[--force\\]")
   expect_length(calls, 2)
   expect_match(calls, paste0("[--sign] [", FAKE_HASH, "] [--options] [runtime] [--timestamp]"),
                fixed = TRUE)
-  expect_match(calls[[1]], "libR.dylib]", fixed = TRUE)
-  expect_no_match(calls[[1]], "entitlements", fixed = TRUE)
-  expect_match(calls[[2]], "[--entitlements] [", fixed = TRUE)
+  library <- grepl("libR.dylib]", calls, fixed = TRUE)
+  expect_no_match(calls[library], "entitlements", fixed = TRUE)
+  expect_match(calls[!library], "[--entitlements] [", fixed = TRUE)
   expect_match(tools$entitlements(), "com.example.own", fixed = TRUE)
   expect_match(tools$entitlements(), "disable-library-validation", fixed = TRUE)
+})
+
+test_that("a framework is signed after the program inside it", {
+  tools <- local_mac()
+  dir <- withr::local_tempdir()
+  write_macho(file.path(dir, "R.framework/Versions/A/R"), 6)
+  write_macho(file.path(dir, "R.framework/Versions/A/Helpers/tool"), 2)
+  # At the same depth, a library comes first: an app holds its own.
+  write_macho(file.path(dir, "R.framework/Versions/A/Helpers/tool.dylib"), 6)
+  signing <- open_signing(resolve_signing(mac_config(), "mac"), verbose = FALSE)
+  signed <- sign_macos_files(dir, signing, verbose = FALSE)
+  expect_equal(basename(signed), c("tool.dylib", "tool", "R"))
+  expect_equal(sub(".*/(.*)\\]$", "\\1", tools$log("codesign \\[--force\\]")),
+               c("tool.dylib", "tool", "R"))
+})
+
+test_that("a folder with a wildcard in its name loses only its own debug symbols", {
+  local_mac()
+  root <- withr::local_tempdir()
+  symbols <- file.path(root, c("app*", "app-other"), "x.so.dSYM")
+  for (path in symbols) dir.create(path, recursive = TRUE)
+  signing <- open_signing(resolve_signing(mac_config(), "mac"), verbose = FALSE)
+  sign_macos_files(file.path(root, "app*"), signing, verbose = FALSE)
+  expect_equal(dir.exists(symbols), c(FALSE, TRUE))
 })
 
 test_that("debug symbols are left out of a signed app", {
@@ -373,6 +472,7 @@ test_that("a signed macOS build signs the resources, then passes the identity to
   expect_false(any(c("APPLE_CERTIFICATE", "CSC_LINK", "CSC_KEY_PASSWORD") %in% names(call$env)))
   conf <- jsonlite::read_json(file.path(out, "src-tauri", "tauri.conf.json"))
   expect_equal(conf$bundle$macOS$signingIdentity, FAKE_IDENTITY)
+  expect_true(conf$bundle$macOS$hardenedRuntime)
   expect_equal(conf$bundle$macOS$entitlements, "entitlements.plist")
 
   # The resources are signed in the project, and the app is checked at the end.

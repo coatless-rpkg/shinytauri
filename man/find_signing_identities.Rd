@@ -7,8 +7,8 @@
 find_signing_identities(keychain = NULL)
 }
 \arguments{
-\item{keychain}{Character. One keychain, or \code{NULL} for those on the user's
-search list.}
+\item{keychain}{Character vector of keychains, or \code{NULL} for those on the
+user's search list.}
 }
 \value{
 A data frame with \code{hash}, the SHA-1 hash of the certificate,

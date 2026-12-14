@@ -31,6 +31,7 @@
           "macOS": {
             "minimumSystemVersion": "15.0",
             "signingIdentity": "-",
+            "hardenedRuntime": false,
             "entitlements": "entitlements.plist"
           },
           "windows": {

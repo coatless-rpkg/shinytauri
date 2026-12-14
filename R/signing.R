@@ -12,9 +12,10 @@ SIGNING_ENV_VARS <- c(
   "APPLE_API_KEY", "APPLE_API_KEY_ID", "APPLE_API_KEY_PATH", "APPLE_API_ISSUER",
   "APPLE_KEYCHAIN", "APPLE_KEYCHAIN_PROFILE", "APPLE_PROVIDER_SHORT_NAME",
   "CSC_LINK", "CSC_KEY_PASSWORD",
-  # Windows. The last three are for sign-windows.ps1.
+  # Windows. The last four are for sign-windows.ps1.
   "WIN_CSC_LINK", "WIN_CSC_KEY_PASSWORD", "SHINYTAURI_SIGN_CERTIFICATE",
   "SHINYTAURI_SIGN_PASSWORD", "SHINYTAURI_SIGN_TIMESTAMP_URL",
+  "SHINYTAURI_SIGN_DESCRIPTION",
   # Linux: the AppImage plugin reads each name with and without LDAI_.
   "GPG_KEY", "SIGN", "SIGN_KEY", "SIGN_ARGS", "LDAI_SIGN", "LDAI_SIGN_KEY",
   "LDAI_SIGN_ARGS", "APPIMAGETOOL_SIGN_PASSPHRASE", "APPIMAGETOOL_FORCE_SIGN",
@@ -104,15 +105,18 @@ env_value <- function(vars) {
   if (length(values) > 0) values[[1]]
 }
 
-# Whether a value is the path of a file. The value can be a key, so nothing here
-# may show it: R warns about a path that is too long, so a long value is never
-# tried, and fs stops with the whole value when a name in it is too long.
+# Whether a value is the path of a file. The value can be the text of a key,
+# so no error or warning may show it: fs stops and R warns when a name or a
+# path is too long.
 names_a_file <- function(value) {
-  if (!is_nonempty_string(value) || nchar(value, "bytes") >= 1024) {
-    return(FALSE)
-  }
-  path <- path.expand(value)
-  file.exists(path) && !dir.exists(path)
+  is_nonempty_string(value) && nchar(value, "bytes") < 1024 &&
+    suppressWarnings(isTRUE(utils::file_test("-f", path.expand(value))))
+}
+
+# Whether a value that should be the ID of a key is the key itself, which must
+# not reach a command line or a message. No ID is this long.
+is_key_text <- function(value) {
+  grepl("-----BEGIN", value, fixed = TRUE) || nchar(value, "bytes") > 128
 }
 
 # Warn about a signing setting. The second class lets a build that follows
@@ -261,11 +265,7 @@ resolve_windows_signing <- function(config, call = rlang::caller_env()) {
   }
 
   if (identical(detect_current_platform(), "win") && is.null(signtool)) {
-    abort_signing_tool(
-      "signtool.exe",
-      "Install the Windows SDK, or set {.envvar TAURI_WINDOWS_SIGNTOOL_PATH} to the tool's path.",
-      call = call
-    )
+    abort_no_signtool(call = call)
   }
   timestamp_url <- win$timestamp_url %||% SHINYTAURI_DEFAULTS$signing$win$timestamp_url
 
@@ -313,6 +313,43 @@ resolve_windows_signing <- function(config, call = rlang::caller_env()) {
             SHINYTAURI_SIGN_TIMESTAMP_URL = timestamp_url),
     certificate = certificate
   )
+}
+
+abort_no_signtool <- function(call = rlang::caller_env()) {
+  abort_signing_tool(
+    "signtool.exe",
+    "Install the Windows SDK, or set {.envvar TAURI_WINDOWS_SIGNTOOL_PATH} to the tool's path.",
+    call = call
+  )
+}
+
+#' Complete the signing of a Windows build in its project
+#'
+#' Tauri asks signtool whether each `.exe` and `.dll` file in `resources/` is
+#' signed already, also when `signing.win.sign_command` signs them. It would
+#' stop for a missing signtool only after it has compiled the app.
+#'
+#' @param output_dir Character. The Tauri project directory.
+#' @param signing List from [open_signing()].
+#' @param product_name Character. The app's name, which Windows shows with the
+#'   signature.
+#' @param call Environment. The call to name in the error.
+#' @return `signing`, with what `sign-windows.ps1` needs when that signs the
+#'   app. Stops with class `shinytauri_signing_tool_missing`.
+#' @keywords internal
+prepare_windows_signing <- function(output_dir, signing, product_name,
+                                    call = rlang::caller_env()) {
+  if (!"TAURI_WINDOWS_SIGNTOOL_PATH" %in% names(signing$env) &&
+      length(fs::dir_ls(fs::path(output_dir, "resources"), all = TRUE, recurse = TRUE,
+                        type = "file", regexp = "[.](exe|dll)$")) > 0) {
+    abort_no_signtool(call = call)
+  }
+  if (!is.null(signing$certificate)) {
+    fs::file_copy(system.file("tauri", "sign-windows.ps1", package = "shinytauri", mustWork = TRUE),
+                  fs::path(output_dir, "src-tauri", "sign-windows.ps1"), overwrite = TRUE)
+    signing$env[["SHINYTAURI_SIGN_DESCRIPTION"]] <- product_name
+  }
+  signing
 }
 
 #' Check a Windows signing command
@@ -378,7 +415,7 @@ resolve_linux_signing <- function(config, bundles, call = rlang::caller_env()) {
   if ("appimage" %in% bundles) {
     key <- env_value("GPG_KEY")
     # The key itself must not reach a command line.
-    if (is.null(key) || grepl("-----BEGIN", key, fixed = TRUE)) {
+    if (is.null(key) || is_key_text(key)) {
       cli::cli_abort(c(
         "Signing the AppImage needs the ID of a GnuPG key in {.envvar GPG_KEY}.",
         "i" = "{.code gpg --list-secret-keys} shows the keys that can sign."
@@ -429,7 +466,8 @@ abort_signing_tool <- function(tool, hint, call = rlang::caller_env()) {
 #' the session's temporary folder. On macOS the certificate goes into a
 #' temporary keychain there ([create_signing_keychain()]), so that both R and
 #' Tauri find its identity. Call [close_signing()] when the build ends,
-#' however it ends.
+#' however it ends. A build that was killed could not, so on macOS this first
+#' removes what such a build left ([remove_leftover_keychains()]).
 #'
 #' @param signing List from [resolve_signing()], or `NULL` for an unsigned
 #'   build.
@@ -441,9 +479,12 @@ open_signing <- function(signing, verbose = TRUE) {
   if (is.null(signing)) {
     return(NULL)
   }
+  if (signing$platform == "mac") {
+    remove_leftover_keychains()
+  }
   if (!is.null(signing$certificate)) {
     opened <- FALSE
-    signing$dir <- tempfile("shinytauri-signing-")
+    signing$dir <- tempfile(sprintf("shinytauri-signing-%d-", Sys.getpid()))
     on.exit(if (!opened) close_signing(signing), add = TRUE)
     dir.create(signing$dir, mode = "0700")
     if (!is.null(signing$certificate$bytes)) {
@@ -495,7 +536,7 @@ close_signing <- function(signing) {
     remove_signing_keychain(signing$keychain)
   }
   if (!is.null(signing$dir)) {
-    unlink(signing$dir, recursive = TRUE)
+    unlink(signing$dir, recursive = TRUE, expand = FALSE)
   }
   invisible(NULL)
 }

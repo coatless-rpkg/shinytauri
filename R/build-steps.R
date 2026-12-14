@@ -49,11 +49,8 @@ build_for_platforms <- function(output_dir, platform, arch, signing = NULL,
                                             identity$version, identity$identifier,
                                             config, bundles, signing$conf))
     write_tauri_icons(output_dir, icon, config, cli, platform, verbose = verbose)
-    if (identical(signing$platform, "win") && !is.null(signing$certificate)) {
-      fs::file_copy(system.file("tauri", "sign-windows.ps1", package = "shinytauri",
-                                mustWork = TRUE),
-                    fs::path(output_dir, "src-tauri", "sign-windows.ps1"),
-                    overwrite = TRUE)
+    if (identical(signing$platform, "win")) {
+      signing <- prepare_windows_signing(output_dir, signing, identity$product_name)
     }
     signs_mac <- identical(signing$platform, "mac")
     if (signs_mac) {

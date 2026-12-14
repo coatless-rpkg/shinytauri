@@ -120,6 +120,39 @@ test_that("mask_secrets hides every known secret, and each line of a long one", 
   expect_equal(mask_secrets(paste("read", fake_certificate())), "read ****")
 })
 
+test_that("the text of a key is never shown, however long its lines are", {
+  # No file name has over 255 bytes, and a file function that is given one can
+  # stop and show it. A path with a ~ gets longer than it looks.
+  key <- paste0("-----BEGIN PRIVATE KEY-----", strrep("Ab9", 100), "\n-----END PRIVATE KEY-----")
+  for (value in c(key, strrep("Ab9", 100), strrep("Ab9", 2000), paste0("~/", strrep("Ab9", 340)))) {
+    expect_silent(found <- names_a_file(value))
+    expect_false(found)
+  }
+
+  local_signing_env(TAURI_SIGNING_RPM_KEY = key, CSC_LINK = strrep("Ab9", 100))
+  expect_silent(masked <- mask_secrets(c("rpm failed", key, strrep("Ab9", 100))))
+  expect_equal(masked, c("rpm failed", "****", "****"))
+
+  # A key in a variable that wants an ID is not taken for one.
+  for (value in c(key, strrep("Ab9", 60))) {
+    for (var in c("APPLE_API_KEY", "APPLE_API_KEY_ID", "APPLE_API_KEY_PATH")) {
+      local_signing_env(APPLE_API_ISSUER = "issuer", APPLE_API_KEY_PATH = local_certificate())
+      do.call(withr::local_envvar, stats::setNames(list(value), var))
+      warning <- expect_warning(env <- notary_credentials(list()),
+                                class = "shinytauri_signing_notarize_incomplete")
+      expect_length(env, 0)
+      expect_no_match(conditionMessage(warning), "Ab9Ab9", fixed = TRUE)
+    }
+    local_host("linux", "x64")
+    local_signing_env(GPG_KEY = value)
+    err <- expect_error(
+      resolve_signing(signed_config(linux = list(gpg_sign = TRUE)), "linux"),
+      class = "shinytauri_signing_gpg_key_missing"
+    )
+    expect_no_match(conditionMessage(err), "Ab9Ab9", fixed = TRUE)
+  }
+})
+
 test_that("a failed CLI run shows its output without the secrets", {
   local_signing_env(APPLE_PASSWORD = "hunter2")
   mockery::stub(run_tauri_cli, "processx::run", function(...) {
@@ -221,6 +254,20 @@ test_that("a missing Windows certificate file stops", {
                class = "shinytauri_config_file_not_found")
 })
 
+test_that("the text of a certificate in place of its path stops without showing it", {
+  local_host("mac")
+  local_signing_env(CSC_KEY_PASSWORD = "hunter2")
+  app <- withr::local_tempdir()
+  for (text in c(strrep("MIIKab9/", 400), strrep("MIIKab9+", 160))) {
+    yaml::write_yaml(list(signing = list(win = list(certificate_file = text))),
+                     file.path(app, "_shinytauri.yml"))
+    expect_no_warning(config <- resolve_config_paths(read_config(app), app))
+    err <- expect_error(resolve_signing(config, "win"),
+                        class = "shinytauri_signing_certificate_unreadable")
+    expect_no_match(conditionMessage(err), "ab9", fixed = TRUE)
+  }
+})
+
 test_that("a thumbprint goes to Tauri's own signing, with a timestamp", {
   local_host("mac")
   local_signing_env()
@@ -300,11 +347,104 @@ test_that("find_signtool looks at its variable, then in the newest SDK", {
   expect_null(find_signtool())
 })
 
-test_that("the Windows script takes no secret as an argument", {
-  script <- readLines(system.file("tauri", "sign-windows.ps1", package = "shinytauri"))
-  call <- grep("& \\$env:TAURI_WINDOWS_SIGNTOOL_PATH", script)
-  expect_length(call, 1)
-  expect_no_match(paste(script[call:(call + 1)], collapse = " "), "PASSWORD|/p ")
+test_that("the Windows script signs without showing the password and tidies the store", {
+  skip_on_cran()
+  powershell <- Sys.which(if (.Platform$OS.type == "windows") "powershell" else "pwsh")
+  skip_if(!nzchar(powershell), "PowerShell is not installed")
+  dir <- withr::local_tempdir()
+
+  # The store and the cmdlets that change it are stand-ins. The .pfx file has
+  # a certificate, the one that issued it, and one the user already has.
+  wrapper <- file.path(dir, "run.ps1")
+  writeLines(c(
+    "param($Script, $Log, $Status)",
+    "function Certificate($Thumbprint, $HasPrivateKey) {",
+    "  [pscustomobject]@{ Thumbprint = $Thumbprint; HasPrivateKey = $HasPrivateKey }",
+    "}",
+    "$global:Store = @((Certificate 'OWN' $true), (Certificate 'ROOT' $false))",
+    "$global:File = @((Certificate 'ISSUER' $false), (Certificate 'ROOT' $false), (Certificate 'LEAF' $true))",
+    "function Get-ChildItem($Path) { $global:Store }",
+    "function Get-PfxData($FilePath, $Password) {",
+    "  @{ EndEntityCertificates = @($global:File[2]); OtherCertificates = $global:File[0..1] }",
+    "}",
+    "function Import-PfxCertificate($FilePath, $CertStoreLocation, $Password) {",
+    "  $global:Store += $global:File[0], $global:File[2]",
+    "  # Another program adds one meanwhile.",
+    "  $global:Store += Certificate 'OTHER' $true",
+    "  $global:File[2]",
+    "}",
+    "function Remove-Item($Path, [switch]$DeleteKey) {",
+    "  Add-Content $Log \"remove $($Path -replace '.*\\\\') $DeleteKey\"",
+    "}",
+    "function Signtool {",
+    "  Add-Content $Log ($args -join '|')",
+    "  Add-Content $Log \"modules $env:PSModulePath\"",
+    "  Add-Content $Log \"home $(Join-Path $PSHOME 'Modules')\"",
+    "  $global:LASTEXITCODE = $Status",
+    "}",
+    "function Start-Sleep { }",
+    "# As when PowerShell 7 started R.",
+    "$env:PSModulePath = '/PowerShell 7/Modules' + [IO.Path]::PathSeparator + $env:PSModulePath",
+    "& $Script 'C:/some app/app.exe'",
+    "exit $LASTEXITCODE"
+  ), wrapper)
+
+  script <- system.file("tauri", "sign-windows.ps1", package = "shinytauri")
+  run <- function(status) {
+    log <- withr::local_tempfile()
+    result <- processx::run(
+      powershell,
+      c("-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", wrapper,
+        script, log, status),
+      error_on_status = FALSE,
+      env = c("current", SHINYTAURI_SIGN_CERTIFICATE = "cert.pfx",
+              SHINYTAURI_SIGN_PASSWORD = "hunter2", SHINYTAURI_SIGN_DESCRIPTION = "Demo App",
+              SHINYTAURI_SIGN_TIMESTAMP_URL = "http://time.example",
+              TAURI_WINDOWS_SIGNTOOL_PATH = "Signtool", POWERSHELL_TELEMETRY_OPTOUT = "1",
+              POWERSHELL_UPDATECHECK = "Off")
+    )
+    expect_no_match(paste(result$stdout, result$stderr), "hunter2", fixed = TRUE)
+    list(status = result$status, stderr = result$stderr,
+         log = if (file.exists(log)) readLines(log) else character(0))
+  }
+
+  signed <- run(0)
+  expect_equal(signed$status, 0, info = signed$stderr)
+  expect_equal(signed$log[[1]], paste0(
+    "sign|/fd|sha256|/sha1|LEAF|/d|Demo App|/tr|http://time.example|/td|sha256|C:/some app/app.exe"
+  ))
+  # Only Windows PowerShell's own modules are left.
+  expect_equal(sub("^modules ", "", signed$log[[2]]), sub("^home ", "", signed$log[[3]]))
+  # What came from the file goes, with its key, and nothing else.
+  removed <- c("remove ISSUER False", "remove LEAF True")
+  expect_setequal(signed$log[-(1:3)], removed)
+
+  failed <- run(1)
+  expect_equal(failed$status, 1)
+  expect_setequal(grep("^remove", failed$log, value = TRUE), removed)
+})
+
+test_that("a sign command without signtool stops before the build when Tauri needs it", {
+  local_signing_env()
+  rec <- local_fake_tauri_build("win", "x64")
+  local_mocked_bindings(find_signtool = function() NULL)
+  config <- list(signing = list(win = list(sign_command = "mysigner %1")))
+  appdir <- local_stub_app()
+  build <- function() {
+    build_tauri_app(appdir, file.path(withr::local_tempdir(), "tauri-app"), app_name = "Demo App",
+                    runtime_strategy = "system", sign = TRUE, config = config, verbose = FALSE)
+  }
+  expect_no_error(build())
+
+  # Tauri asks signtool whether these are signed, whatever the command is.
+  before <- length(rec$calls)
+  writeLines("library", file.path(appdir, "helper.dll"))
+  err <- expect_error(build(), class = "shinytauri_build_failed")
+  expect_s3_class(err$parent, "shinytauri_signing_tool_missing")
+  expect_false("build" %in% unlist(lapply(rec$calls[-seq_len(before)], function(call) call$args[[1]])))
+
+  local_mocked_bindings(find_signtool = function() "C:/kits/signtool.exe")
+  expect_no_error(build())
 })
 
 # --- Linux ---
@@ -385,6 +525,9 @@ test_that("an unsigned build asks for an ad-hoc signature and hides the credenti
 
   macos <- jsonlite::read_json(file.path(out, "src-tauri", "tauri.conf.json"))$bundle$macOS
   expect_equal(macos$signingIdentity, "-")
+  # An app that was never signed must not lose what it could do, such as
+  # controlling other apps.
+  expect_false(macos$hardenedRuntime)
   expect_false(any(SIGNING_ENV_VARS %in% names(build_call(rec)$env)))
 })
 
@@ -399,6 +542,7 @@ test_that("a signed Windows build copies the script and keeps the certificate ou
   expect_true(file.exists(file.path(out, "src-tauri", "sign-windows.ps1")))
   call <- build_call(rec)
   expect_equal(call$env[["SHINYTAURI_SIGN_PASSWORD"]], "hunter2-win")
+  expect_equal(call$env[["SHINYTAURI_SIGN_DESCRIPTION"]], "Demo App")
   expect_equal(call$env[["TAURI_CLI_VERBOSITY"]], "0")
   expect_false("WIN_CSC_LINK" %in% names(call$env))
   # The decoded certificate is gone once the build ends.

@@ -26,6 +26,9 @@ on the app does not look at them. So each file is signed here, where it is,
 and then checked by itself.
 }
 \details{
+The signature of a framework or an app covers the files inside it, so those
+are signed first.
+
 A program keeps the entitlements it has and gets those of
 \code{RUNTIME_ENTITLEMENTS}. A library has none: macOS reads only the program's.
 

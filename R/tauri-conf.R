@@ -66,11 +66,12 @@ build_bundles <- function(platform, config = NULL) {
 #' name, so that an app with a new name would install beside the old one.
 #'
 #' A macOS app without a signature does not start on a Mac with Apple silicon,
-#' so an unsigned build gets the ad-hoc identity `-`. Either way Tauri signs it
-#' with the hardened runtime, which keeps an app from the camera and the
-#' microphone unless `entitlements.plist` allows them. Tauri adds the
+#' so an unsigned build gets the ad-hoc identity `-`. Only a signed build gets
+#' the hardened runtime, which Apple's notary service wants. It keeps an app
+#' from what `entitlements.plist` does not allow: that has the camera and the
+#' microphone, but not, for example, the control of other apps. Tauri adds the
 #' `Info.plist` beside it, which has the texts that macOS shows when it asks
-#' the user about them.
+#' the user about the camera and the microphone.
 #'
 #' With updates on, Tauri also makes and signs the update files
 #' (`createUpdaterArtifacts`), and the app reads the updater's settings from
@@ -130,6 +131,7 @@ tauri_conf <- function(product_name, app_slug, version, identifier, config,
     macOS = list(
       minimumSystemVersion = "15.0",
       signingIdentity = signing$macOS$signingIdentity %||% "-",
+      hardenedRuntime = !is.null(signing$macOS$signingIdentity),
       entitlements = "entitlements.plist"
     ),
     windows = c(windows, signing$windows),

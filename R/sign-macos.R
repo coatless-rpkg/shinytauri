@@ -69,7 +69,7 @@ resolve_mac_signing <- function(config, call = rlang::caller_env()) {
   }
 
   identity <- if (on_mac && is.null(certificate)) {
-    choose_signing_identity(find_signing_identities(), wanted, call = call)
+    choose_signing_identity(find_signing_identities(lasting_keychains()), wanted, call = call)
   }
   provider <- env_value("APPLE_PROVIDER_SHORT_NAME")
   list(env = c(notary, APPLE_PROVIDER_SHORT_NAME = provider),
@@ -115,6 +115,7 @@ notary_credentials <- function(mac, call = rlang::caller_env()) {
     key <- env_value("APPLE_API_KEY")
     key_is_path <- !is.null(env_value("APPLE_API_KEY_ID")) || names_a_file(key)
     key_id <- env_value("APPLE_API_KEY_ID") %||% (if (!key_is_path) key)
+    if (!is.null(key_id) && is_key_text(key_id)) key_id <- NULL
     path <- env_value("APPLE_API_KEY_PATH") %||%
       (if (key_is_path) key else find_api_key(key_id))
     issuer <- env_value("APPLE_API_ISSUER")
@@ -167,8 +168,8 @@ find_api_key <- function(key_id) {
 #'
 #' Reads certificates only, which never asks for permission.
 #'
-#' @param keychain Character. One keychain, or `NULL` for those on the user's
-#'   search list.
+#' @param keychain Character vector of keychains, or `NULL` for those on the
+#'   user's search list.
 #' @return A data frame with `hash`, the SHA-1 hash of the certificate,
 #'   `name`, and `valid`, which is `FALSE` for a certificate that this Mac
 #'   does not trust or that has expired.
@@ -325,8 +326,10 @@ create_signing_keychain <- function(path, certificate, wanted = NULL,
 #'   `shinytauri_signing_keychain_left` when it is still there afterwards.
 #' @keywords internal
 remove_signing_keychain <- function(path) {
-  # macOS can spell the path in another way, so compare the unique file name.
-  is_this <- function(listed) basename(listed %||% character()) == basename(path)
+  # macOS can spell the path in another way, as with /private in front, so
+  # compare its end: the folder has a unique name too.
+  end <- function(paths) file.path(basename(dirname(paths)), basename(paths))
+  is_this <- function(listed) end(listed %||% character()) == end(path)
   listed <- keychain_search_list()
   if (any(is_this(listed))) {
     set_keychain_search_list(listed[!is_this(listed)])
@@ -343,9 +346,78 @@ remove_signing_keychain <- function(path) {
   invisible(NULL)
 }
 
+#' Remove the temporary keychains of builds that were killed
+#'
+#' Such a keychain stays unlocked and on the search list, so any program could
+#' sign with its key. Its name has the number of the process that made it
+#' (`is_signing_keychain()`). It is removed when that process has ended, or
+#' when the number now belongs to a process that started later.
+#'
+#' @return `NULL`, invisibly. Warns as [remove_signing_keychain()] does.
+#' @keywords internal
+remove_leftover_keychains <- function() {
+  listed <- keychain_search_list()
+  for (path in listed[is_signing_keychain(listed)]) {
+    # A build lists its keychain only while the file is there.
+    made <- file.mtime(dirname(path))
+    started <- if (!is.na(made)) process_start(signing_keychain_pid(path))
+    # The clock may have been set back a little in between.
+    if (is.null(started) || started > made + 60) {
+      remove_signing_keychain(path)
+      unlink(dirname(path), recursive = TRUE, expand = FALSE)
+    }
+  }
+  invisible(NULL)
+}
+
+# Whether open_signing() made these keychains: `<name>/<name>.keychain-db`,
+# where the name is `shinytauri-signing-<process number>-<random part>`.
+is_signing_keychain <- function(paths) {
+  paths <- paths %||% character()
+  folder <- basename(dirname(paths))
+  grepl("^shinytauri-signing-[0-9]{1,9}-[0-9a-f]+$", folder) &
+    basename(paths) == paste0(folder, ".keychain-db")
+}
+
+signing_keychain_pid <- function(path) {
+  as.integer(sub("^shinytauri-signing-([0-9]+)-.*", "\\1", basename(path)))
+}
+
+# The keychains that find_signing_identities() looks in: NULL, for all on the
+# search list, or those without the temporary ones of other builds.
+lasting_keychains <- function() {
+  listed <- keychain_search_list(domain = NULL)
+  temporary <- is_signing_keychain(listed)
+  if (any(temporary)) listed[!temporary]
+}
+
+#' When a process started
+#'
+#' @param pid Integer. The number of the process.
+#' @return The time, to the second, or `NULL` when this user has no such
+#'   process. A time long ago when `ps` does not tell.
+#' @keywords internal
+process_start <- function(pid) {
+  if (!isTRUE(tools::pskill(pid, 0))) {
+    return(NULL)
+  }
+  shown <- run_command_safe("/bin/ps", c("-o", "etime=", "-p", pid))$stdout
+  elapsed <- elapsed_seconds(shown)
+  if (is.na(elapsed)) .POSIXct(0) else Sys.time() - elapsed
+}
+
+# The seconds in what `ps` shows as `[[days-]hours:]minutes:seconds`.
+elapsed_seconds <- function(shown) {
+  vapply(strsplit(trimws(shown), "[-:]"), function(parts) {
+    parts <- rev(suppressWarnings(as.numeric(parts)))
+    if (length(parts) %in% 2:4) sum(parts * c(1, 60, 3600, 86400)[seq_along(parts)]) else NA_real_
+  }, numeric(1))
+}
+
 # The keychains on the user's search list, or NULL when it cannot be read.
-keychain_search_list <- function() {
-  result <- run_apple_tool("security", c("list-keychains", "-d", "user"))
+# Without a domain, the list has the system's keychain too.
+keychain_search_list <- function(domain = "user") {
+  result <- run_apple_tool("security", c("list-keychains", if (!is.null(domain)) c("-d", domain)))
   if (result$status == 0) {
     lines <- gsub("^\\s*\"|\"\\s*$", "", strsplit(result$stdout, "\n", fixed = TRUE)[[1]])
     lines[nzchar(trimws(lines))]
@@ -431,18 +503,18 @@ macho_type <- function(path) {
 #' So are object files, which macOS never loads.
 #'
 #' @param dir Character. The folder, searched with its subfolders.
-#' @return `list(libraries, programs)`, the paths of each, the deepest first.
+#' @return Data frame with `path`, `depth`, the number of folders above, and
+#'   `program`, which is `FALSE` for a library. The deepest come first, and at
+#'   each depth the libraries.
 #' @keywords internal
 find_macho_files <- function(dir) {
   files <- as.character(fs::dir_ls(dir, all = TRUE, recurse = TRUE, type = "file"))
-  files <- files[order(lengths(strsplit(files, "/", fixed = TRUE)), decreasing = TRUE)]
   types <- vapply(files, macho_type, integer(1), USE.NAMES = FALSE)
+  found <- data.frame(path = files, depth = lengths(strsplit(files, "/", fixed = TRUE)),
+                      program = types %in% 2L)
   object <- 1L
-  program <- 2L
-  list(
-    libraries = files[!is.na(types) & !types %in% c(object, program)],
-    programs = files[types %in% program]
-  )
+  found <- found[!is.na(types) & types != object, ]
+  found[order(-found$depth, found$program), ]
 }
 
 #' Sign the Mach-O files in a folder
@@ -452,6 +524,9 @@ find_macho_files <- function(dir) {
 #' Tauri signs none under `Contents/Resources`, and `codesign --verify --deep`
 #' on the app does not look at them. So each file is signed here, where it is,
 #' and then checked by itself.
+#'
+#' The signature of a framework or an app covers the files inside it, so those
+#' are signed first.
 #'
 #' A program keeps the entitlements it has and gets those of
 #' `RUNTIME_ENTITLEMENTS`. A library has none: macOS reads only the program's.
@@ -470,9 +545,9 @@ find_macho_files <- function(dir) {
 sign_macos_files <- function(dir, signing, verbose = TRUE) {
   symbols <- fs::dir_ls(dir, all = TRUE, recurse = TRUE, type = "directory",
                         regexp = "[.]dSYM$")
-  unlink(symbols, recursive = TRUE)
+  unlink(symbols, recursive = TRUE, expand = FALSE)
   found <- find_macho_files(dir)
-  files <- c(found$libraries, found$programs)
+  files <- found$path
   if (length(files) == 0) {
     return(invisible(files))
   }
@@ -483,16 +558,18 @@ sign_macos_files <- function(dir, signing, verbose = TRUE) {
   args <- c("--force", "--sign", signing$identity$hash,
             if (!is.null(signing$keychain)) c("--keychain", signing$keychain),
             "--options", "runtime", "--timestamp")
-  for (batch in batches(found$libraries)) {
-    run_codesign(c(args, batch))
-  }
   plist <- tempfile("entitlements-", fileext = ".plist")
-  on.exit(unlink(plist), add = TRUE)
-  for (program in found$programs) {
-    # An unsigned program has no entitlements to print, and codesign fails.
-    own <- run_apple_tool("codesign", c("-d", "--entitlements", "-", "--xml", program))
-    writeLines(merge_entitlements(if (own$status == 0) own$stdout), plist)
-    run_codesign(c(args, "--entitlements", plist, program))
+  on.exit(unlink(plist, expand = FALSE), add = TRUE)
+  for (level in split(found, -found$depth)) {
+    for (batch in batches(level$path[!level$program])) {
+      run_codesign(c(args, batch))
+    }
+    for (program in level$path[level$program]) {
+      # An unsigned program has no entitlements to print, and codesign fails.
+      own <- run_apple_tool("codesign", c("-d", "--entitlements", "-", "--xml", program))
+      writeLines(merge_entitlements(if (own$status == 0) own$stdout), plist)
+      run_codesign(c(args, "--entitlements", plist, program))
+    }
   }
 
   for (batch in batches(files)) {
