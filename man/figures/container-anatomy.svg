@@ -79,7 +79,7 @@
       <g transform="translate(14, 124)">
         <rect width="492" height="100" rx="6" fill="#fff7ed" stroke="#fed7aa" stroke-width="1"/>
         <rect width="3" height="100" fill="#f59e0b" clip-path="url(#ca-mount-clip)"/>
-        <text x="14" y="22" font-size="11" font-weight="700" fill="#c2410c" letter-spacing="0.5">/APP — MOUNTED COPY</text>
+        <text x="14" y="22" font-size="11" font-weight="700" fill="#c2410c" letter-spacing="0.5">/APP, MOUNTED COPY</text>
         <text x="14" y="44" font-size="12" font-weight="600" fill="#1e293b">A copy of your app, mounted from disk</text>
         <text x="14" y="62" font-size="11" fill="#475569">Copied at first launch, and again after an update.</text>
         <text x="14" y="80" font-size="11" fill="#475569">Extra volumes (/data, /models) attach the same way.</text>
