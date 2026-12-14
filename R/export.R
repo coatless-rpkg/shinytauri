@@ -329,6 +329,7 @@ export <- function(appdir, destdir, app_name = NULL, app_type = NULL,
       converted_app_dir <- convert_app_to_shinylive(
         appdir, destdir, app_type, verbose = verbose
       )
+      title_shinylive_page(fs::path(converted_app_dir, "index.html"), app_name)
       # shinylive keeps the app's files inside app.json, so copy _brand.yml
       # next to it for the shell's own screens, as a native app's copy has it.
       brand_file <- fs::path(appdir, "_brand.yml")

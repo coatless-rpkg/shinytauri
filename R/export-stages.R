@@ -94,6 +94,28 @@ convert_app_to_shinylive <- function(appdir, destdir, app_type, verbose = TRUE) 
   }
 }
 
+#' Give an exported shinylive page the app's name as its title
+#'
+#' The window shows the page's title. shinylive gives every page the title
+#' "Shiny App", and the app's own title stays inside the page's frame.
+#'
+#' @param page Character. Path to the page, an `index.html`.
+#' @param title Character. The app's name.
+#' @return `page`, invisibly. A page without shinylive's title stays as it is.
+#' @keywords internal
+title_shinylive_page <- function(page, title) {
+  if (!fs::file_exists(page)) return(invisible(page))
+  html <- readLines(page, encoding = "UTF-8", warn = FALSE)
+  from <- "<title>Shiny App</title>"
+  if (any(grepl(from, html, fixed = TRUE))) {
+    to <- paste0("<title>", whisker::whisker.escape(enc2utf8(title)), "</title>")
+    at <- regexpr(from, html, fixed = TRUE)
+    regmatches(html, at) <- to
+    writeLines(enc2utf8(html), page, useBytes = TRUE)
+  }
+  invisible(page)
+}
+
 #' Prepare native Shiny app files for packaging
 #'
 #' Copies the app source into `destdir/shiny-app/`, detects package

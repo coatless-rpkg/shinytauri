@@ -294,6 +294,8 @@ export_multi_app <- function(appdir, destdir, config,
           convert_py_to_shinylive(appdir = app_src, output_dir = shinylive_site_dir,
                                   subdir = app_id, verbose = verbose)
         }
+        title_shinylive_page(fs::path(shinylive_site_dir, app_id, "index.html"),
+                             as.character(app_entry$name))
       } else {
         copy_dir_contents(app_src, app_dest)
 

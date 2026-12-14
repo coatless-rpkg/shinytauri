@@ -173,3 +173,17 @@ test_that("shinylive conversion surfaces uninstalled app packages", {
   # install.packages() does not reach Bioconductor.
   expect_match(msg, "Bioconductor packages install with `BiocManager::install()`", fixed = TRUE)
 })
+
+test_that("title_shinylive_page() puts the app's name in the page's title", {
+  page <- withr::local_tempfile(fileext = ".html")
+  html <- c("<head>", "    <title>Shiny App</title>", "</head>", "<p>Shiny App \u00e9</p>")
+  writeLines(enc2utf8(html), page, useBytes = TRUE)
+  title_shinylive_page(page, "Caf\u00e9 <\\1> & Co")
+  html[[2]] <- "    <title>Caf\u00e9 &lt;\\1&gt; &amp; Co</title>"
+  expect_equal(readLines(page, encoding = "UTF-8"), html)
+
+  # A page with another title keeps it, and a missing page is no error.
+  title_shinylive_page(page, "Other")
+  expect_equal(readLines(page, encoding = "UTF-8"), html)
+  expect_no_error(title_shinylive_page(file.path(tempdir(), "none.html"), "Other"))
+})
