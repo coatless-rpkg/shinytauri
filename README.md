@@ -11,10 +11,10 @@
 <img src="https://img.shields.io/badge/Status-Experimental-blue" alt="Experimental">
 <!-- badges: end -->
 
-Turn any Shiny app (R or Python) into a standalone desktop application
-that runs on macOS, Windows, and Linux. No web server, no browser tab,
-no deployment infrastructure. Just an `.app`, `.exe`, or AppImage your
-users double-click to open.
+**Shiny as a Tauri app.** shinytauri turns any Shiny app, in R or
+Python, into a desktop application for macOS, Windows, and Linux. No web
+server, no browser tab, no deployment infrastructure. Just an `.app`,
+`.exe`, or AppImage your users double-click to open.
 
 > **shinytauri is experimental.** It brings
 > [shinyelectron](https://github.com/coatless-rpkg/shinyelectron) to
