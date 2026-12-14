@@ -353,8 +353,8 @@ test_that("export keeps build output when run_after fails", {
              file.path(appdir, "app.R"))
   destdir <- withr::local_tempdir()
 
-  # Stub the build entrypoints to avoid real shinylive/npm work, and make
-  # run_tauri_app throw to simulate a non-zero Electron exit.
+  # Stub the conversion and the build, and make run_tauri_app throw as it does
+  # when the app exits with an error.
   mockery::stub(export, "convert_app_to_shinylive",
                 function(...) file.path(destdir, "shinylive-app"))
   mockery::stub(export, "build_tauri_app", function(...) {
@@ -363,7 +363,7 @@ test_that("export keeps build output when run_after fails", {
     d
   })
   mockery::stub(export, "run_tauri_app",
-                function(...) stop("electron exited 1"))
+                function(...) stop("app exited 1"))
 
   expect_warning(
     export(appdir, destdir, run_after = TRUE, build = TRUE,

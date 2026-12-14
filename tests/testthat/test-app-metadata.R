@@ -7,7 +7,7 @@ tauri_conf_json <- function(config, product_name = "Demo App", env = parent.fram
 
 # --- app.author ---
 
-test_that("normalize_app_author splits an npm person string", {
+test_that("normalize_app_author splits a person string", {
   expect_equal(
     normalize_app_author("Jane Doe <jane@example.org> (https://jane.example.org)"),
     list(name = "Jane Doe", email = "jane@example.org", url = "https://jane.example.org")

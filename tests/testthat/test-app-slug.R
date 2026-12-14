@@ -13,7 +13,7 @@ local_app <- function(dir = "dash-app", config = NULL, env = parent.frame()) {
   appdir
 }
 
-# Run export() with conversion and the Electron build replaced, returning the
+# Run export() with conversion and the Tauri build replaced, returning the
 # arguments build_tauri_app() received.
 export_args <- function(appdir, ...) {
   rec <- mockery::mock()

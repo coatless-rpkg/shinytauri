@@ -1,5 +1,3 @@
-# Moved from shinyelectron afb9f1e tests/testthat/test-node-env.R:39-79.
-
 test_that("run_command_safe preserves the inherited env and handles values with spaces", {
   skip_on_os("windows")
   res <- run_command_safe(

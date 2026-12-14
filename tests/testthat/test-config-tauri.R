@@ -111,7 +111,7 @@ test_that("init_config writes rust and documents dependencies.tauri", {
 })
 
 test_that("the Bioconductor hint shows the release as it is typed in the YAML", {
-  # A local difference: upstream's {.val \"3.24\"} prints "\"3.24\"".
+  # {.val \"3.24\"} would print "\"3.24\"".
   config <- list(dependencies = list(r = list(bioconductor = "latest")))
   e <- expect_error(validate_config(config), class = "shinytauri_invalid_config")
   expect_match(conditionMessage(e), '"3.24"', fixed = TRUE)

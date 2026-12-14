@@ -269,7 +269,7 @@ test_that("export() stops on a macOS target before converting anything, except o
   expect_no_match(conditionMessage(err), "build.platforms", fixed = TRUE)
   mockery::expect_called(convert_rec, 0)
 
-  # Without a build, electron-builder never runs.
+  # Without a build, the target does not matter.
   export(appdir, withr::local_tempdir(), build = FALSE,
          overwrite = TRUE, verbose = FALSE)
   mockery::expect_called(convert_rec, 1)

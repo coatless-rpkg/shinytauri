@@ -1,8 +1,4 @@
-# Moved from shinyelectron afb9f1e tests/testthat/test-build-package-json.R:103-107, 112-175, 389-400.
-
 test_that("icon_asset_path lowercases the extension", {
-  # electron-builder up to 26.14 reads the icon format from a lower-case
-  # extension only.
   expect_equal(icon_asset_path("branding/logo.png"), "assets/icon.png")
   expect_equal(icon_asset_path("C:/Art/LOGO.ICNS"), "assets/icon.icns")
 })
