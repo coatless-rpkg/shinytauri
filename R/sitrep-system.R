@@ -213,28 +213,18 @@ sitrep_tauri_system <- function(verbose = TRUE) {
   if (verbose) cli::cli_h2("Cached Runtimes")
 
   has_cached <- FALSE
-  r_cache_base <- fs::path(cache_dir(create = FALSE), "r")
-  if (fs::dir_exists(r_cache_base)) {
-    r_dirs <- fs::dir_ls(r_cache_base, recurse = TRUE, type = "directory")
-    r_version_dirs <- r_dirs[grepl("\\d+\\.\\d+\\.\\d+$", r_dirs)]
-    if (length(r_version_dirs) > 0) {
-      r_versions <- basename(r_version_dirs)
-      if (verbose) cli::cli_alert_success("Cached R runtimes: {paste(r_versions, collapse = ', ')}")
-      results$cached_r_versions <- r_versions
-      has_cached <- TRUE
-    }
+  cached <- cache_entries(cache_dir(create = FALSE))
+  r_versions <- unique(cached$version[cached$runtime == "r"])
+  if (length(r_versions) > 0) {
+    if (verbose) cli::cli_alert_success("Cached R runtimes: {paste(r_versions, collapse = ', ')}")
+    results$cached_r_versions <- r_versions
+    has_cached <- TRUE
   }
-
-  py_cache_base <- fs::path(cache_dir(create = FALSE), "python")
-  if (fs::dir_exists(py_cache_base)) {
-    py_dirs <- fs::dir_ls(py_cache_base, recurse = TRUE, type = "directory")
-    py_version_dirs <- py_dirs[grepl("\\d+\\.\\d+\\.\\d+$", py_dirs)]
-    if (length(py_version_dirs) > 0) {
-      py_versions <- basename(py_version_dirs)
-      if (verbose) cli::cli_alert_success("Cached Python runtimes: {paste(py_versions, collapse = ', ')}")
-      results$cached_python_versions <- py_versions
-      has_cached <- TRUE
-    }
+  py_versions <- unique(cached$version[cached$runtime == "python"])
+  if (length(py_versions) > 0) {
+    if (verbose) cli::cli_alert_success("Cached Python runtimes: {paste(py_versions, collapse = ', ')}")
+    results$cached_python_versions <- py_versions
+    has_cached <- TRUE
   }
 
   rust_toolchains <- rust_managed_toolchains()

@@ -4,10 +4,12 @@
 \alias{sitrep_shinytauri}
 \title{Complete Situation Report}
 \usage{
-sitrep_shinytauri(project_dir = ".", verbose = TRUE)
+sitrep_shinytauri(project_dir = NULL, verbose = TRUE)
 }
 \arguments{
-\item{project_dir}{Character. Path to the project directory to check. Default is current directory.}
+\item{project_dir}{Character or \code{NULL}. The exported project to check too.
+The default, \code{NULL}, checks the current directory when it holds one and
+otherwise leaves this part out.}
 
 \item{verbose}{Logical. Whether to print detailed output. Default is TRUE.}
 }
@@ -26,7 +28,7 @@ sitrep_shinytauri()
 # Get results as a list, without printing
 results <- sitrep_shinytauri(verbose = FALSE)
 
-# Check a specific project directory
+# Check an exported project too
 sitrep_shinytauri(tempdir())
 \dontshow{\}) # examplesIf}
 }

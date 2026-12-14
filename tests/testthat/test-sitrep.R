@@ -1051,3 +1051,33 @@ test_that("sitrep_shinytauri passes project_dir to sitrep_tauri_project", {
   sitrep_shinytauri(project_dir = "/my/test/dir", verbose = FALSE)
   expect_equal(mockery::mock_args(project_rec)[[1]]$project_dir, "/my/test/dir")
 })
+
+test_that("sitrep_shinytauri leaves the project out where there is none", {
+  minimal <- list(issues = character(0), recommendations = character(0))
+  for (part in c("sitrep_tauri_system", "sitrep_tauri_dependencies", "sitrep_tauri_build_tools")) {
+    mockery::stub(sitrep_shinytauri, part, function(...) minimal)
+  }
+  withr::local_dir(withr::local_tempdir())
+  msgs <- testthat::capture_messages(res <- sitrep_shinytauri())
+  expect_length(res$project$issues, 0)
+  expect_false(res$project$is_tauri_project)
+  expect_true(any(grepl("No exported project here", msgs, fixed = TRUE)))
+  expect_true(any(grepl("All systems ready", msgs, fixed = TRUE)))
+
+  # A folder that was named must hold a project.
+  expect_length(sitrep_shinytauri(".", verbose = FALSE)$project$issues, 1)
+  # The current directory is checked when it holds one, even a broken one.
+  dir.create("src-tauri")
+  writeLines("{}", "src-tauri/tauri.conf.json")
+  expect_gt(length(sitrep_shinytauri(verbose = FALSE)$project$issues), 0)
+})
+
+test_that("sitrep_tauri_system lists the runtimes in the cache, not folders inside them", {
+  local_sitrep_system()
+  root <- local_cache_root()
+  dir.create(file.path(root, "python/mac/arm64/3.14.10/python/lib/itcl4.3.8"), recursive = TRUE)
+  dir.create(file.path(root, "r/win/x64/4.6.2/lib/4.6.2"), recursive = TRUE)
+  res <- sitrep_tauri_system(verbose = FALSE)
+  expect_equal(res$cached_python_versions, "3.14.10")
+  expect_equal(res$cached_r_versions, "4.6.2")
+})

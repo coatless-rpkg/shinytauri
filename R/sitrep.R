@@ -18,7 +18,9 @@ new_sitrep_results <- function(extra = list()) {
 #' Runs all diagnostic checks and provides a comprehensive report of your
 #' shinytauri setup.
 #'
-#' @param project_dir Character. Path to the project directory to check. Default is current directory.
+#' @param project_dir Character or `NULL`. The exported project to check too.
+#'   The default, `NULL`, checks the current directory when it holds one and
+#'   otherwise leaves this part out.
 #' @param verbose Logical. Whether to print detailed output. Default is TRUE.
 #'
 #' @return Invisibly returns a list with all diagnostic information.
@@ -30,11 +32,11 @@ new_sitrep_results <- function(extra = list()) {
 #' # Get results as a list, without printing
 #' results <- sitrep_shinytauri(verbose = FALSE)
 #'
-#' # Check a specific project directory
+#' # Check an exported project too
 #' sitrep_shinytauri(tempdir())
 #'
 #' @export
-sitrep_shinytauri <- function(project_dir = ".", verbose = TRUE) {
+sitrep_shinytauri <- function(project_dir = NULL, verbose = TRUE) {
   if (verbose) {
     cli::cli_h1("Complete shinytauri Diagnostic Report")
     cli::cli_rule()
@@ -52,7 +54,17 @@ sitrep_shinytauri <- function(project_dir = ".", verbose = TRUE) {
   results$build_tools <- sitrep_tauri_build_tools(verbose = verbose)
 
   if (verbose) cli::cli_rule()
-  results$project <- sitrep_tauri_project(project_dir = project_dir, verbose = verbose)
+  # Without an exported project there is nothing wrong: a new user has none.
+  if (is.null(project_dir) &&
+      !any(file.exists("src-tauri/tauri.conf.json", "resources/shinytauri.json"))) {
+    results$project <- new_sitrep_results(list(project_dir = NULL, is_tauri_project = FALSE))
+    if (verbose) {
+      cli::cli_h1("Project Report")
+      cli::cli_alert_info("No exported project here. To check one, name its {.file tauri-app} folder in {.arg project_dir}.")
+    }
+  } else {
+    results$project <- sitrep_tauri_project(project_dir = project_dir %||% ".", verbose = verbose)
+  }
 
   # Overall summary
   if (verbose) {
