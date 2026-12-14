@@ -4,10 +4,10 @@
 #' assembling the Tauri project. Kept separate from `process_templates()`
 #' so the variable construction is testable independently.
 #'
-#' Most variables here correspond to a `{{...}}` placeholder in
-#' `inst/tauri/ui/lifecycle.html`, and [write_shinytauri_json()] writes some
-#' of them, such as `backend_config`, to `shinytauri.json` for the wrapper.
-#' Adding a new placeholder requires adding it here.
+#' [write_shinytauri_json()] writes most of these, such as `backend_config`,
+#' to `shinytauri.json` for the wrapper. The others fill the `{{...}}`
+#' placeholders in the pages, such as `inst/tauri/ui/lifecycle.html`. Adding a
+#' new placeholder requires adding it here.
 #'
 #' A double mustache HTML-escapes an entry, so it belongs in HTML markup. Text
 #' in a page's script comes as JSON from [json_for_script()].

@@ -3,7 +3,7 @@ library(bslib)
 
 # A small app whose only job is to make branding visible. shinytauri themes
 # the startup page from _brand.yml; bslib themes the app itself from the same
-# file via brand = TRUE. If the brand is applied, the accent colour,
+# file. If the brand is applied, the accent colour,
 # background, and font all come from _brand.yml.
 ui <- page_fluid(
   theme = bs_theme(),

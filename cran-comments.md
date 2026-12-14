@@ -26,6 +26,10 @@ https: `install_rust()`, `install_tauri_cli()`, `install_r_portable()` and
 to the user's cache folder, which `cache_info()` lists and `cache_clear()`
 empties.
 
+Three other tools keep their downloads in their own cache folders when a user
+exports an app: the shinylive package its assets, with the default strategy;
+Cargo the crates; and Tauri the tools that make the installers.
+
 ## Examples and tests
 
 They need no network, Rust, Python, Docker or Podman. Examples that would start
