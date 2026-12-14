@@ -4,7 +4,7 @@
 
 mod common;
 
-use std::net::TcpListener;
+use std::net::TcpStream;
 use std::path::Path;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{Duration, Instant};
@@ -45,14 +45,16 @@ struct Started {
 /// A port nothing listens on, another one at each call. It is below the ports
 /// that a system picks from (32768 on Linux, 49152 elsewhere), so no test that
 /// runs at the same time gets it before the fake does. Two runs of these tests
-/// start at different ports.
+/// start at different ports. The check does not bind the port: a program that
+/// another test starts at that moment would hold it until it runs, and the
+/// fake could not bind it.
 fn free_port() -> u16 {
     static NEXT: AtomicU32 = AtomicU32::new(0);
     let first = std::process::id() % 100 * 100;
     (0..1000)
         .map(|_| 20_000 + (first + NEXT.fetch_add(1, Ordering::Relaxed)) % 10_000)
         .filter_map(|port| u16::try_from(port).ok())
-        .find(|port| TcpListener::bind(("127.0.0.1", *port)).is_ok())
+        .find(|port| TcpStream::connect(("127.0.0.1", *port)).is_err())
         .expect("a free port")
 }
 
