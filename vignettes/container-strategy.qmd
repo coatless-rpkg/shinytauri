@@ -13,18 +13,14 @@ knitr:
     comment: "#>"
 ---
 
-::: {.callout-warning title="Not yet updated for Tauri"}
-shinytauri is forked from shinyelectron, and this article still describes shinyelectron's Electron wrapper. The function names and settings are shinytauri's, but details such as Node.js, npm and electron-builder do not apply. The article will be rewritten for Tauri.
-:::
-
 ```{r}
 #| include: false
 library(shinytauri)
 ```
 
-A container holds your app, its runtime, and every system library it needs. Electron is the window onto that container. The user installs Docker or Podman; you provide an image.
+A container holds your app, its runtime, and every system library it needs. The app's window shows the Shiny server that runs inside that container. The user installs Docker or Podman; you provide an image.
 
-<figure><img class="only-light" src="../man/figures/container-anatomy.svg" alt="Diagram showing the runtime layout of a shinytauri container app on the user's machine. A dashed outer frame labeled USER'S MACHINE encloses three components. On the left, an Electron app card with traffic-light window controls and a viewport that says WebView pointing to http://localhost:3838. Below it, an App files on disk card showing a folder icon, the path path/to/my-app/, and a list of files (app.R, server.R, ui.R, dependencies.json). On the right, a sky-blue Container Engine card labeled Docker or Podman wraps a Container Instance card containing two layers: an Image layer with a purple stripe describing OS base plus R or Python plus Shiny sourced from rocker/r-ver, python:3.14-slim, your Dockerfile, or a registry; and a /app bind mount layer with an amber stripe describing your app code mounted from disk, with edits visible inside the container live, and noting that extra volumes such as /data and /models attach the same way. Two arrows connect the host components to the container: an HTTP arrow labeled localhost:3838 from the Electron card to the Image layer, and a bind mount arrow from the App files card to the /app layer." style="width: 100%;" /><img class="only-dark" src="../man/figures/container-anatomy-dark.svg" alt="Diagram showing the runtime layout of a shinytauri container app on the user's machine. A dashed outer frame labeled USER'S MACHINE encloses three components. On the left, an Electron app card with traffic-light window controls and a viewport that says WebView pointing to http://localhost:3838. Below it, an App files on disk card showing a folder icon, the path path/to/my-app/, and a list of files (app.R, server.R, ui.R, dependencies.json). On the right, a sky-blue Container Engine card labeled Docker or Podman wraps a Container Instance card containing two layers: an Image layer with a purple stripe describing OS base plus R or Python plus Shiny sourced from rocker/r-ver, python:3.14-slim, your Dockerfile, or a registry; and a /app bind mount layer with an amber stripe describing your app code mounted from disk, with edits visible inside the container live, and noting that extra volumes such as /data and /models attach the same way. Two arrows connect the host components to the container: an HTTP arrow labeled localhost:3838 from the Electron card to the Image layer, and a bind mount arrow from the App files card to the /app layer." style="width: 100%;" /><figcaption>Anatomy of a containerized shinytauri app on the user's machine. Electron talks to a Shiny server inside a container over `http://localhost:3838`, and your app code on disk is bind-mounted into the container at `/app` so the running container reads your files live.</figcaption></figure>
+<figure><img class="only-light" src="../man/figures/container-anatomy.svg" alt="Diagram showing the runtime layout of a shinytauri container app on the user's machine. A dashed outer frame labeled USER'S MACHINE encloses three components. On the left, a desktop app card with traffic-light window controls and a viewport that says WebView pointing to http://127.0.0.1:port. Below it, an App copy on disk card showing a folder icon, the path ~/.shinytauri/containers/slug/app-hash/, and a list of files (app.R, server.R, ui.R, app.py, dependencies.json). On the right, a sky-blue Container Engine card labeled Docker or Podman wraps a Container Instance card containing two layers: an Image layer with a purple stripe describing OS base plus R or Python plus Shiny sourced from rocker/r-ver, python:3.14-slim, or a registry image you publish; and a /app mounted copy layer with an amber stripe describing a copy of your app, mounted from disk, copied at first launch and again after an update, and noting that extra volumes such as /data and /models attach the same way. Two arrows connect the host components to the container: an HTTP arrow labeled 127.0.0.1:port from the desktop app card to the Image layer, and a bind mount arrow from the App copy card to the /app layer." style="width: 100%;" /><img class="only-dark" src="../man/figures/container-anatomy-dark.svg" alt="Diagram showing the runtime layout of a shinytauri container app on the user's machine. A dashed outer frame labeled USER'S MACHINE encloses three components. On the left, a desktop app card with traffic-light window controls and a viewport that says WebView pointing to http://127.0.0.1:port. Below it, an App copy on disk card showing a folder icon, the path ~/.shinytauri/containers/slug/app-hash/, and a list of files (app.R, server.R, ui.R, app.py, dependencies.json). On the right, a sky-blue Container Engine card labeled Docker or Podman wraps a Container Instance card containing two layers: an Image layer with a purple stripe describing OS base plus R or Python plus Shiny sourced from rocker/r-ver, python:3.14-slim, or a registry image you publish; and a /app mounted copy layer with an amber stripe describing a copy of your app, mounted from disk, copied at first launch and again after an update, and noting that extra volumes such as /data and /models attach the same way. Two arrows connect the host components to the container: an HTTP arrow labeled 127.0.0.1:port from the desktop app card to the Image layer, and a bind mount arrow from the App copy card to the /app layer." style="width: 100%;" /><figcaption>Anatomy of a containerized shinytauri app on the user's machine. The window talks to a Shiny server inside a container over `http://127.0.0.1:<port>`, where the engine picks the port. A copy of your app, which the app makes on the user's disk, is mounted into the container at `/app`.</figcaption></figure>
 
 ## When to reach for a container
 
@@ -45,7 +41,7 @@ The end user needs one of:
 - **[Colima](https://github.com/abiosoft/colima)** (macOS, free Docker drop-in without the Desktop subscription)
 - **Podman**: <https://podman.io/getting-started/installation>
 
-The engine has to be running when Electron launches. The engine is set from your `_shinytauri.yml` config (default: `docker`). Podman users must set `engine: "podman"` explicitly.
+The engine has to be running when the app starts. The engine is set from your `_shinytauri.yml` config (default: `docker`). Podman users must set `engine: "podman"` explicitly.
 
 On the build machine a container engine is optional. If present, shinytauri confirms the daemon is reachable. If absent, it warns and keeps going: the image is built or pulled on the user's machine at first launch.
 
@@ -53,17 +49,17 @@ On the build machine a container engine is optional. If present, shinytauri conf
 
 When a user opens the packaged app, shinytauri walks four phases:
 
-<figure><img class="only-light" src="../man/figures/container-launch-flow.svg" alt="Horizontal flow diagram with four phase cards connected by arrows under the title What happens when the user opens the app. Phase 1, Engine, blue, covers steps 1 to 3 to find and pick: Electron splash starts, locate the engine socket, pick Docker or Podman. Phase 2, Image, purple, covers step 4 to make available: pull from registry, or build the embedded Dockerfile locally; cached after first launch. Phase 3, Run, green, covers steps 5 to 7 to start and connect: docker run -d, poll Shiny for up to 180 seconds, WebView loads the URL. Phase 4, Quit, amber, covers step 8 cleanup: stop the container, remove it; the image stays cached for the next launch." style="width: 100%;" /><img class="only-dark" src="../man/figures/container-launch-flow-dark.svg" alt="Horizontal flow diagram with four phase cards connected by arrows under the title What happens when the user opens the app. Phase 1, Engine, blue, covers steps 1 to 3 to find and pick: Electron splash starts, locate the engine socket, pick Docker or Podman. Phase 2, Image, purple, covers step 4 to make available: pull from registry, or build the embedded Dockerfile locally; cached after first launch. Phase 3, Run, green, covers steps 5 to 7 to start and connect: docker run -d, poll Shiny for up to 180 seconds, WebView loads the URL. Phase 4, Quit, amber, covers step 8 cleanup: stop the container, remove it; the image stays cached for the next launch." style="width: 100%;" /><figcaption>Four phases of launching a containerized shinytauri app. Each phase groups one or more of the eight low-level steps and is colored consistently with later sections of this guide.</figcaption></figure>
+<figure><img class="only-light" src="../man/figures/container-launch-flow.svg" alt="Horizontal flow diagram with four phase cards connected by arrows under the title What happens when the user opens the app. Phase 1, Engine, blue, covers steps 1 to 3 to find and check: the window opens, find the engine and its socket, check that it answers. Phase 2, Image, purple, covers step 4 to make available: pull from registry, or build the embedded Dockerfile locally; cached after first launch. Phase 3, Run, green, covers steps 5 to 7 to start and connect: docker run -d, poll Shiny for up to 180 seconds, WebView loads the URL. Phase 4, Quit, amber, covers step 8 cleanup: stop the container, remove it; the image stays cached for the next launch." style="width: 100%;" /><img class="only-dark" src="../man/figures/container-launch-flow-dark.svg" alt="Horizontal flow diagram with four phase cards connected by arrows under the title What happens when the user opens the app. Phase 1, Engine, blue, covers steps 1 to 3 to find and check: the window opens, find the engine and its socket, check that it answers. Phase 2, Image, purple, covers step 4 to make available: pull from registry, or build the embedded Dockerfile locally; cached after first launch. Phase 3, Run, green, covers steps 5 to 7 to start and connect: docker run -d, poll Shiny for up to 180 seconds, WebView loads the URL. Phase 4, Quit, amber, covers step 8 cleanup: stop the container, remove it; the image stays cached for the next launch." style="width: 100%;" /><figcaption>Four phases of launching a containerized shinytauri app. Each phase groups one or more of the eight low-level steps and is colored consistently with later sections of this guide.</figcaption></figure>
 
 The eight underlying steps:
 
-1. **Electron starts** and shows the lifecycle splash.
-2. The `container.js` backend **locates the socket**: `docker context inspect` first, then well-known Unix sockets (`/var/run/docker.sock`, `~/.docker/run/docker.sock`, `~/.colima/docker.sock`) or Windows named pipes.
-3. It **reads the engine** from the configuration written into the app (set via `engine:` in `_shinytauri.yml`; default is `docker`).
+1. **The window opens** and shows the startup screen.
+2. The app **finds the engine** that `container.engine` names (default `docker`), by its program, which it looks for on the `PATH` and, on macOS, in the usual places for Docker Desktop, Rancher Desktop, Homebrew and Podman. Then it **finds the engine's socket**. For Docker that is the host `docker context inspect` names; failing that, named pipes on Windows, or on macOS and Linux the first of `DOCKER_HOST`, `/var/run/docker.sock`, `~/.docker/run/docker.sock` and `~/.colima/docker.sock` that exists. For Podman it is the socket of the Podman machine, or Podman's default connection.
+3. It **checks that the engine answers**, and removes containers that an earlier run of the app left behind. Docker must run Linux containers: Docker Desktop in Windows containers mode ends the start with a message that says so.
 4. It **makes the image available**. An app with `container.image` set **pulls it from a registry**, at each launch while `pull_on_start` is true. Otherwise the app **builds its own image** from the Dockerfile inside it, the first time it opens and again after an update that changes that Dockerfile or the entrypoint beside it.
-5. `docker run -d --rm` starts the container. The host port is mapped through; the app directory is bind-mounted to `/app` so the container reads your files live.
-6. The backend **polls** the Shiny server until it answers, for up to `lifecycle.startup_timeout` milliseconds (3 minutes by default). A container that stops before then, as when the app fails to load, is reported at once, with the last lines of its log.
-7. Electron loads `http://localhost:<port>`.
+5. It **copies the app** to `~/.shinytauri/containers/<slug>/` on the user's computer, unless the copy for this version is already there. `docker run -d --rm` then starts the container with that copy mounted at `/app`, and with the server's port published on `127.0.0.1` at a port that the engine picks.
+6. The app **reads that port** and **polls** the Shiny server until it answers, for up to `lifecycle.startup_timeout` milliseconds (3 minutes by default). A container that stops before then, as when the app fails to load, is reported at once, with the last lines of its log.
+7. The window loads `http://127.0.0.1:<port>`.
 8. On quit, the container is stopped and removed. It runs with `--rm`, so the engine also removes it when it stops on its own.
 
 ## Configuration
@@ -89,7 +85,7 @@ container:
   env: {}                  # extra environment variables
 
 server:
-  port: 3838
+  port: 3838           # the port inside the container
 ```
 
 `image: null` (the default) puts the built-in Dockerfile in the app. At first launch the app builds an image of its own from it on the user's computer, named after the app's slug and tagged with `container.tag`, which defaults to the R or Python version: `shinytauri/my-containerized-app:4.6.2`, for example. Two apps share an image only when they have the same slug, so give each app a slug of its own. The image is labelled with the hash of its Dockerfile, whose last line names the hash of the entrypoint beside it, and the Dockerfile lists the app's packages, so when an update of the app changes them, the next launch builds the image again under the same name. If that build fails, for example offline, the app starts from the image it built before and writes the error to its log. If the app then fails to start, the error screen shows the build error as well. Set `image` to a registry reference like `ghcr.io/myorg/myapp` to pull instead.
@@ -243,9 +239,9 @@ Any OCI registry works: GHCR, Docker Hub, ECR, or an internal registry the user'
 
 Your published image has four obligations:
 
-1. **Mount point at `/app`.** shinytauri bind-mounts the app directory to `/app`. Set `WORKDIR /app` in your Dockerfile and read app files from there.
-2. **Serve on `$HOST:$PORT`.** shinytauri sets `PORT` (default `3838`) and `HOST` (default `0.0.0.0`). Your server command must honor both env vars.
-3. **Expose the port.** Add `EXPOSE 3838` to the Dockerfile so the container engine maps the port correctly.
+1. **Mount point at `/app`.** shinytauri mounts its copy of your app at `/app`, over anything your image holds there. Set `WORKDIR /app` in your Dockerfile, read app files from there, and keep nothing of your own in that folder.
+2. **Serve on `$HOST:$PORT`.** shinytauri sets `PORT` to `server.port` (default `3838`) and `HOST` to `0.0.0.0`. Your server command must honor both env vars.
+3. **The port.** The app publishes the port in `PORT` by itself, so `EXPOSE` is optional.
 4. **Pass-through config.** Any `container.env` entries in `_shinytauri.yml` are forwarded as `-e` flags to `docker run`; any `container.volumes` entries are forwarded as `-v` flags. Your image receives them automatically and does not need to include them.
 
 A reference R image with spatial libraries:
@@ -268,11 +264,10 @@ FROM python:3.12-slim
 RUN pip install --no-cache-dir shiny pandas scikit-learn
 WORKDIR /app
 EXPOSE 3838
-CMD ["python3", "-m", "shiny", "run", "--port", "3838", \
-     "--host", "0.0.0.0", "--app-dir", "/app", "--no-dev-mode"]
+CMD ["sh", "-c", "python3 -m shiny run --port ${PORT:-3838} --host ${HOST:-0.0.0.0} --app-dir /app --no-dev-mode"]
 ```
 
-Build, push to your registry, and reference it from `_shinytauri.yml`. The user's machine pulls on first launch and caches afterward.
+Build, push to your registry, and reference it from `_shinytauri.yml`. The user's machine pulls it at every launch while `pull_on_start` is true, which is quick when the image has not changed, and uses the copy it already has when the pull fails.
 
 ## Passing volumes and env vars
 
@@ -289,6 +284,8 @@ container:
     DATABASE_URL: "postgresql://localhost:5432/mydb"
 ```
 
+The host side of a volume is a full path (`~` stands for the user's home folder) or the name of a volume. The app refuses to start when it climbs out of its folder with `..`, holds a `:` or `,`, or is a disk's root, the user's home folder or a folder above it, a system folder such as `/etc` or `/usr`, shinytauri's own folder, or the engine's socket. The container side is a full path that is not `/` or `/app`, with an optional `:ro` or `:rw`.
+
 These values are written into the built app and are the same for every user, so keep passwords and tokens out of them; see [Secrets and per-user credentials](security.html#secrets-and-per-user-credentials).
 
 ## Verifying the engine
@@ -299,7 +296,7 @@ Check what shinytauri sees on this machine:
 sitrep_tauri_system()
 ```
 
-The report names the container engine installed on this machine (Docker or Podman) and where the binary was found. It checks only whether the engine binary is on PATH; it does not probe the daemon socket, so a stopped daemon is not detected. Use `validate_container_available()` or attempt a build to confirm the daemon is running.
+The report lists each of Docker and Podman that it finds on the `PATH`, and whether its engine runs: it asks Docker for its server version and runs `podman info`, and waits at most 10 seconds for each. A missing or stopped engine is not counted as an issue, since only the container strategy needs one. On Linux it warns about a Docker older than version 28, which lets other machines on the local network reach ports that the app publishes.
 
 ## Limitations
 
@@ -313,10 +310,14 @@ For the security side (volumes, root, escapes), see [Security Considerations](se
 
 **The daemon must be running first.** If Docker Desktop is off, the app surfaces a lifecycle error asking the user to start it. shinytauri cannot start the daemon on their behalf.
 
+**Docker must run Linux containers.** On Windows, Docker Desktop in Windows containers mode makes the app stop at start with a message that asks the user to switch.
+
+**Old Docker on Linux.** A Docker older than version 28 lets other machines on the local network reach the port that the app publishes on `127.0.0.1`. The app writes a warning line to its log and goes on.
+
 ## Platform notes
 
 **Docker Desktop is paid at scale.** Larger organizations need a subscription. [Podman](https://podman.io/) is a free, daemonless drop-in, but Podman users must set `engine: "podman"` explicitly in `_shinytauri.yml`. The default engine is `docker`; leaving it unchanged will fail on a Podman-only machine.
 
-**Architecture matching.** shinytauri pulls or builds for the host's CPU: `linux/arm64` on Apple Silicon, `linux/amd64` elsewhere. That keeps Apple Silicon off the Rosetta emulation path and the performance tax it carries.
+**Architecture matching.** shinytauri pulls or builds for the host's CPU: `linux/arm64` on an ARM computer such as an Apple Silicon Mac, `linux/amd64` elsewhere. That keeps Apple Silicon off the Rosetta emulation path and the performance tax it carries.
 
 **Colima on macOS.** [Colima](https://github.com/abiosoft/colima) is a Docker drop-in, not a third engine: same `docker` CLI, daemon hosted in a Lima VM rather than Docker Desktop. Keep `engine: "docker"` in your config; shinytauri finds the socket at `~/.colima/docker.sock` automatically.
