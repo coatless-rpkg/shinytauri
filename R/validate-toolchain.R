@@ -239,7 +239,7 @@ validate_platform_build_tools <- function(platform = detect_current_platform(),
       if (is.null(msvc)) {
         cli::cli_abort(c(
           "The Microsoft C++ Build Tools are required but not found",
-          "i" = "Install the {.emph Desktop development with C++} workload from {.url https://visualstudio.microsoft.com/visual-cpp-build-tools/}"
+          "i" = "Install the {.emph Desktop development with C++} workload from {.url https://visualstudio.microsoft.com/downloads/}"
         ), class = "shinytauri_msvc_missing")
       }
       paste0("Microsoft C++ Build Tools at ", msvc)

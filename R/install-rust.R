@@ -207,7 +207,7 @@ install_rust <- function(version = NULL, arch = NULL, force = FALSE,
   if (identical(platform, "win") && is.null(find_msvc())) {
     cli::cli_abort(c(
       "The Microsoft C++ Build Tools are required but not found",
-      "i" = "Install the {.emph Desktop development with C++} workload from {.url https://visualstudio.microsoft.com/visual-cpp-build-tools/}, then run {.code shinytauri::install_rust()} again"
+      "i" = "Install the {.emph Desktop development with C++} workload from {.url https://visualstudio.microsoft.com/downloads/}, then run {.code shinytauri::install_rust()} again"
     ), class = "shinytauri_msvc_missing")
   }
 

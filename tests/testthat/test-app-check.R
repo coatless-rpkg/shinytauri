@@ -973,3 +973,16 @@ test_that("app_check gives a single app the same result fields as before", {
 
   expect_named(res, c("pass", "errors", "warnings", "info"))
 })
+
+test_that("a system app passes without R or Python on the build computer, with a warning", {
+  local_mocked_bindings(
+    validate_r_available = function() cli::cli_abort("no Rscript"),
+    validate_python_available = function() invisible("python3"),
+    validate_python_shiny_installed = function(...) cli::cli_abort("no shiny")
+  )
+  for (case in list(c("r-shiny", "no Rscript"), c("py-shiny", "no shiny"))) {
+    found <- check_app_runtime(case[1], "system", list(), verbose = FALSE)
+    expect_equal(found$errors, character(0))
+    expect_equal(found$warnings, case[2], ignore_attr = TRUE)
+  }
+})

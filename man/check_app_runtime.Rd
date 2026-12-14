@@ -22,9 +22,10 @@ for this machine's.}
 A list of the \code{errors}, \code{warnings} and \code{info} found.
 }
 \description{
-A \code{system} app needs R, or Python with Shiny for Python, on this
-computer; a \code{container} app needs a container engine, whose absence is a
-warning; a \code{shinylive} app needs the shinylive package of its language. A
+A \code{system} app needs R, or Python with Shiny for Python, and a \code{container}
+app a container engine, on the user's computer. \code{\link[=export]{export()}} does without
+them, so their absence here is a warning: the app cannot be tried on this
+computer. A \code{shinylive} app needs the shinylive package of its language. A
 \code{bundled} or \code{auto-download} R app needs a target that has a portable R.
 }
 \keyword{internal}

@@ -393,7 +393,7 @@ check_r_runtime_platform <- function(app_type, runtime_strategy, platform,
       "linux" %in% platform) {
     cli::cli_abort(c(
       "R apps cannot use the {runtime_strategy} strategy on Linux: portable R has no Linux build.",
-      "i" = "Use \"system\" or \"container\" on Linux."
+      "i" = "Use \"shinylive\", \"system\" or \"container\" on Linux."
     ), class = "shinytauri_r_runtime_unsupported", call = call)
   }
   invisible(TRUE)

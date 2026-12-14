@@ -567,9 +567,10 @@ check_app_structure <- function(appdir, app_type, verbose) {
 
 #' Check the runtime and tooling an app needs for [app_check()]
 #'
-#' A `system` app needs R, or Python with Shiny for Python, on this
-#' computer; a `container` app needs a container engine, whose absence is a
-#' warning; a `shinylive` app needs the shinylive package of its language. A
+#' A `system` app needs R, or Python with Shiny for Python, and a `container`
+#' app a container engine, on the user's computer. [export()] does without
+#' them, so their absence here is a warning: the app cannot be tried on this
+#' computer. A `shinylive` app needs the shinylive package of its language. A
 #' `bundled` or `auto-download` R app needs a target that has a portable R.
 #'
 #' @inheritParams check_app_structure
@@ -601,8 +602,8 @@ check_app_runtime <- function(app_type, runtime_strategy, config, verbose,
         if (verbose) cli::cli_alert_success("R: available at {.path {rscript_path}}")
       })
       if (!is.null(err)) {
-        errors <- c(errors, err$message)
-        if (verbose) cli::cli_alert_danger("R: {err$message}")
+        warnings <- c(warnings, err$message)
+        if (verbose) cli::cli_alert_warning("R: {err$message}")
       }
     }
     if (app_type == "py-shiny") {
@@ -611,8 +612,8 @@ check_app_runtime <- function(app_type, runtime_strategy, config, verbose,
         if (verbose) cli::cli_alert_success("Python: available")
       })
       if (!is.null(err)) {
-        errors <- c(errors, err$message)
-        if (verbose) cli::cli_alert_danger("Python: {err$message}")
+        warnings <- c(warnings, err$message)
+        if (verbose) cli::cli_alert_warning("Python: {err$message}")
       } else {
         # Check that Shiny for Python is installed
         err <- catch_error({
@@ -620,8 +621,8 @@ check_app_runtime <- function(app_type, runtime_strategy, config, verbose,
           if (verbose) cli::cli_alert_success("Python shiny: {ver}")
         })
         if (!is.null(err)) {
-          errors <- c(errors, err$message)
-          if (verbose) cli::cli_alert_danger("Python shiny: {err$message}")
+          warnings <- c(warnings, err$message)
+          if (verbose) cli::cli_alert_warning("Python shiny: {err$message}")
         }
       }
     }
