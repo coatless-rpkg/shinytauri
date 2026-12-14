@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15, macos-15-intel, macos-26, ubuntu-22.04, windows-latest]
+        os: [macos-15, macos-15-intel, macos-26, ubuntu-22.04, ubuntu-24.04]
     defaults:
       run:
         shell: bash
@@ -44,6 +44,9 @@ jobs:
           run=()
           if [ "$RUNNER_OS" = "Linux" ]; then run=(xvfb-run -a -s "-screen 0 1280x1024x24"); fi
           try() { "${run[@]}" Rscript e2e-tests/smoke.R --strategy shinylive --launch run --out "$SMOKE_OUT" "$@" || true; }
-          try --app e2e-tests/depth-app --timeout 60 --wait-line '\[renderer\] R depth 400$'
-          try --app e2e-tests/gg-app --timeout 90 --launches 3 --wait-line '\[renderer\] plot shown$'
-          try --app inst/demos/demo-single --timeout 60 --launches 2 --wait-line 'call stack'
+          if [ "$RUNNER_OS" = "macOS" ]; then
+            try --app e2e-tests/depth-app --timeout 100 --launches 2 --wait-line '\[renderer\] STEP all done$'
+          else
+            dpkg -s libwebkit2gtk-4.1-0 | grep Version
+            try --app e2e-tests/gg-app --timeout 60 --launches 10 --wait-line '\[renderer\] plot shown$'
+          fi

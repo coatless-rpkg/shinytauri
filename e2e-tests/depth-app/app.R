@@ -1,26 +1,33 @@
-# Temporary: how deep R's calls can nest in this webview.
+# Temporary: how many calls may surround a ggplot2 plot in this webview.
 library(shiny)
+library(ggplot2)
 nested <- function(depth, code) {
   if (depth == 0) code() else do.call(nested, list(depth - 1, code))
 }
-depths <- seq(0, 400, by = 10)
-ui <- fluidPage(
-  tags$script(HTML("
-    const b = new Uint8Array([0,97,115,109,1,0,0,0,1,6,1,96,1,127,1,127,3,2,1,0,7,5,1,1,102,0,0,10,22,1,20,0,32,0,4,127,32,0,65,1,107,16,0,65,1,106,5,65,0,11,11]);
-    const src = 'const b = new Uint8Array([' + b.join(',') + ']); WebAssembly.instantiate(b).then(r => { const m = r.instance.exports.f; let lo = 10, hi = 1e6; while (hi - lo > 5) { const x = (lo + hi) >> 1; try { m(x); lo = x; } catch (e) { hi = x; } } postMessage(lo); });';
-    const w = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
-    w.onmessage = e => window.top.console.warn('worker wasm depth ' + e.data);
-    $(document).on('shiny:value', e => { if (e.name === 'd') window.top.console.warn('R depth ' + e.value); });
-  ")),
-  textOutput("d")
-)
+draw <- function() {
+  file <- tempfile(fileext = ".png")
+  png(file)
+  print(ggplot(mtcars, aes(wt, mpg, colour = factor(cyl))) + geom_point() + geom_smooth(method = "lm") + facet_wrap(~gear))
+  dev.off()
+  stopifnot(file.size(file) > 1000)
+}
+steps <- rbind(data.frame(what = "calls", depth = seq(0, 200, by = 10)),
+               data.frame(what = "ggplot2", depth = c(0, 5, 10, 20, 30, 40, 60, 80, 100)))
+ui <- fluidPage(tags$script(HTML(
+  "Shiny.addCustomMessageHandler('step', s => window.top.console.warn('STEP ' + s));"
+)))
 server <- function(input, output, session) {
-  i <- reactiveVal(1)
-  output$d <- renderText({
-    n <- depths[i()]
-    nested(n, function() 1)
-    if (i() < length(depths)) { invalidateLater(100); isolate(i(i() + 1)) }
-    n
+  i <- 0
+  observe({
+    i <<- i + 1
+    if (i > nrow(steps)) return(session$sendCustomMessage("step", "all done"))
+    invalidateLater(50)
+    step <- steps[i, ]
+    said <- tryCatch({
+      suppressWarnings(nested(step$depth, if (step$what == "calls") function() 1 else draw))
+      "ok"
+    }, error = function(e) substr(conditionMessage(e), 1, 60))
+    session$sendCustomMessage("step", paste(step$what, step$depth, said))
   })
 }
 shinyApp(ui, server)
