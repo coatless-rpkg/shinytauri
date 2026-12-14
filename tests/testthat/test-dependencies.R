@@ -659,6 +659,7 @@ test_that("resolve_app_dependencies returns NULL for the shinylive strategy", {
 })
 
 test_that("app_dependencies detects R packages for single apps and suites", {
+  skip_if_not_installed("renv")
   appdir <- withr::local_tempdir()
   writeLines("library(shiny)\nlibrary(bslib)\nshinyApp(bslib::page_fluid(), function(i, o) {})",
              file.path(appdir, "app.R"))

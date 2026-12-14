@@ -240,6 +240,7 @@ test_that("export detects multi-app and copies all apps", {
 # --- run_after failure must not delete a successful build (multi-app) ---
 
 test_that("export_multi_app keeps build output when run_after fails", {
+  skip_if_not_installed("renv")
   local_no_tauri_lookup()
   skip_if_not_installed("mockery")
   local_no_repo_check()

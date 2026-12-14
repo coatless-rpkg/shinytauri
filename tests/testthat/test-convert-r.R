@@ -34,6 +34,7 @@ test_that("convert_shiny_to_shinylive validates the app structure", {
 })
 
 test_that("convert_shiny_to_shinylive cleans up temp dir on export failure", {
+  skip_if_not_installed("renv")
   # Strategy: stub copy_dir_contents to record the temp_app_dir path (and
   # create it so it physically exists), stub shinylive::export to throw, then
   # assert the recorded temp dir was removed by the on.exit handler.
@@ -79,6 +80,7 @@ test_that("convert_shiny_to_shinylive cleans up temp dir on export failure", {
 })
 
 test_that("convert_shiny_to_shinylive threads subdir to export, is additive, validates subdir", {
+  skip_if_not_installed("renv")
   appdir <- tempfile("app-")
   dir.create(appdir)
   on.exit(unlink(appdir, recursive = TRUE), add = TRUE)
@@ -118,6 +120,7 @@ test_that("convert_shiny_to_shinylive threads subdir to export, is additive, val
 })
 
 test_that("convert_shiny_to_shinylive single-app (subdir=NULL) wipes and validates at root", {
+  skip_if_not_installed("renv")
   appdir <- tempfile("app-")
   dir.create(appdir)
   on.exit(unlink(appdir, recursive = TRUE), add = TRUE)

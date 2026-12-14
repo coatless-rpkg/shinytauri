@@ -126,6 +126,7 @@ test_that("update_version must be major.minor.patch", {
 })
 
 test_that("update_version must be newer than the app", {
+  skip_if_not_installed("httpuv")
   out <- local_update_project(c(update_settings(), list(app = list(version = "1.10.2"))))
   local_mocked_bindings(tauri_app_command = function(...) stop("too late"))
   for (old in c("1.10.2", "1.10.1", "1.9.9", "0.99.99")) {
