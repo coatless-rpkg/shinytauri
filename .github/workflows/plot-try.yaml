@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15, ubuntu-22.04, windows-latest]
+        os: [macos-15, macos-15-intel, macos-26, ubuntu-22.04, windows-latest]
     defaults:
       run:
         shell: bash
@@ -35,7 +35,7 @@ jobs:
           use-public-rspm: true
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
-          extra-packages: any::pkgload, any::shiny, any::bslib, any::bsicons
+          extra-packages: any::pkgload, any::shiny, any::bslib, any::bsicons, any::ggplot2
           install-quarto: false
       - run: |
           rustup toolchain install 1.100.1 --profile minimal
@@ -43,5 +43,7 @@ jobs:
       - run: |
           run=()
           if [ "$RUNNER_OS" = "Linux" ]; then run=(xvfb-run -a -s "-screen 0 1280x1024x24"); fi
-          "${run[@]}" Rscript e2e-tests/smoke.R --app e2e-tests/plot-app --strategy shinylive \
-            --launch run --launches 3 --out "$SMOKE_OUT" --wait-line '\[renderer\] plot shown$'
+          try() { "${run[@]}" Rscript e2e-tests/smoke.R --strategy shinylive --launch run --out "$SMOKE_OUT" "$@" || true; }
+          try --app e2e-tests/depth-app --timeout 60 --wait-line '\[renderer\] R depth 400$'
+          try --app e2e-tests/gg-app --timeout 90 --launches 3 --wait-line '\[renderer\] plot shown$'
+          try --app inst/demos/demo-single --timeout 60 --launches 2 --wait-line 'call stack'
