@@ -15,9 +15,7 @@ run_command_safe(command, args = character(), timeout = 30, env = NULL)
 
 \item{env}{Environment for the child process. \code{NULL} (the default) inherits
 the current environment; otherwise the supplied value is used, where the
-special \code{"current"} entry extends rather than replaces it. In every case
-\code{NODE_COMPILE_CACHE} names a temporary directory, removed when the call
-returns, for the compile cache of a Node program.}
+special \code{"current"} entry extends rather than replaces it.}
 }
 \value{
 List with status, stdout, stderr.

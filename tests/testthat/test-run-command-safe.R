@@ -10,19 +10,6 @@ test_that("run_command_safe preserves the inherited env and handles values with 
   expect_match(res$stdout, "HASPATH=yes", fixed = TRUE)  # inherited PATH survived
 })
 
-test_that("run_command_safe gives the child a compile cache and removes it afterwards", {
-  rscript <- file.path(R.home("bin"), "Rscript")
-  res <- run_command_safe(
-    rscript,
-    c("-e", "d <- Sys.getenv('NODE_COMPILE_CACHE'); cat(d, dir.exists(d), sep = '|')")
-  )
-  expect_equal(res$status, 0L)
-  parts <- strsplit(res$stdout, "|", fixed = TRUE)[[1]]
-  expect_match(parts[[1]], "node-compile-cache-", fixed = TRUE)
-  expect_equal(parts[[2]], "TRUE")
-  expect_false(dir.exists(parts[[1]]))
-})
-
 test_that("package code does not call withr, which is only suggested", {
   ns <- asNamespace("shinytauri")
   fns <- Filter(is.function, mget(ls(ns, all.names = TRUE), envir = ns))

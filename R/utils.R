@@ -250,26 +250,15 @@ validate_slug <- function(slug) {
 #' @param timeout Numeric timeout in seconds. Default 30.
 #' @param env Environment for the child process. `NULL` (the default) inherits
 #'   the current environment; otherwise the supplied value is used, where the
-#'   special `"current"` entry extends rather than replaces it. In every case
-#'   `NODE_COMPILE_CACHE` names a temporary directory, removed when the call
-#'   returns, for the compile cache of a Node program.
+#'   special `"current"` entry extends rather than replaces it.
 #' @return List with status, stdout, stderr.
 #' @keywords internal
 run_command_safe <- function(command, args = character(), timeout = 30,
                              env = NULL) {
-  # A Node program would leave its compile cache in the session's temporary
-  # directory, so give it one that is removed when this call returns. Base R
-  # only: withr is a suggested package and may not be installed.
-  compile_cache <- tempfile("node-compile-cache-")
-  dir.create(compile_cache, showWarnings = FALSE)
-  on.exit(unlink(compile_cache, recursive = TRUE), add = TRUE)
-  tryCatch({
-    env <- c(if (is.null(env)) "current" else env,
-             NODE_COMPILE_CACHE = compile_cache)
-
-    processx::run(command, args, env = env,
-                  error_on_status = FALSE, timeout = timeout)
-  }, error = function(e) list(status = 1L, stdout = "", stderr = conditionMessage(e)))
+  tryCatch(
+    processx::run(command, args, env = env, error_on_status = FALSE, timeout = timeout),
+    error = function(e) list(status = 1L, stdout = "", stderr = conditionMessage(e))
+  )
 }
 #' Locate Rscript inside a bundled portable-R runtime directory
 #'
