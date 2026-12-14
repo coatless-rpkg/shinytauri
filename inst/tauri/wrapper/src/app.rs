@@ -47,7 +47,7 @@ use crate::session::Session;
 use crate::shell::{self, LAUNCHER_PAGE, LIFECYCLE_PAGE, MAIN_LABEL, WindowShell};
 use crate::status::{Phase, Status, StatusLog};
 use crate::suite::{Sender, Suite, SuiteParts};
-use crate::tray;
+use crate::tray::{self, Heard, TrayFeed};
 use crate::updater::{self, ThisApp};
 use crate::updates::{INSTALL_WAIT, InstallGate, Running, Updates};
 use crate::urls::{NavPolicy, shell_page_url};
@@ -113,6 +113,8 @@ pub struct AppState {
     /// What the tray makes of a close of the main window; `None`
     /// until the tray is built, and for the whole run when it is not.
     pub(crate) tray_close: Mutex<TrayClose>,
+    /// Where the tray hears of the run; nothing reads it without one.
+    pub(crate) tray_feed: Arc<TrayFeed>,
     /// The readings the Resource Usage page pulls.
     pub(crate) usage: Arc<Feed>,
     /// The task that takes them, while the Resource Usage window is open;
@@ -458,6 +460,7 @@ pub fn run() {
         zoom: Mutex::new(0.0),
         log_dir,
         tray_close: Mutex::new(TrayClose::None),
+        tray_feed,
         usage: Arc::new(Feed::default()),
         usage_sampler: Mutex::new(None),
         quit_answer,
@@ -915,7 +918,7 @@ pub(crate) fn flush_window_state(app: &AppHandle) {
 /// it makes of a close and of a minimize. When it cannot be shown the
 /// window behaves as with no tray, so it never hides where nothing can bring
 /// it back.
-fn show_tray(window: &WebviewWindow, resources: &Path, phases: watch::Receiver<Option<Phase>>) {
+fn show_tray(window: &WebviewWindow, resources: &Path, phases: watch::Receiver<Heard>) {
     let app = window.app_handle();
     let state = app.state::<AppState>();
     let settings = &state.settings.tray;

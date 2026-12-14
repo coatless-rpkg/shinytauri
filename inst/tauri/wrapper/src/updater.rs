@@ -295,6 +295,7 @@ impl Outside for ThisApp {
         if state.shut_down.load(SeqCst) || state.session.quitting() {
             return;
         }
+        state.tray_feed.reopened();
         let open_app = lock(&self.stopped).take();
         match &state.suite {
             Some(suite) => suite.act(start_again(open_app), Sender::Launcher),
