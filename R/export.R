@@ -180,7 +180,7 @@ export <- function(appdir, destdir, app_name = NULL, app_type = NULL,
   # releases, so editing app.name never changes an installed app's identity.
   slug_pinned <- !is.null(config$app$slug)
   config$app$slug <- resolve_app_slug(config, app_name_arg, appdir)
-  if (build) check_app_slug(config$app$slug)
+  if (build) check_app_slug(config$app$slug, config)
 
   # The Windows installer cannot hold a $ in the app's name or metadata; stop
   # a Windows build here, before any conversion or runtime download.

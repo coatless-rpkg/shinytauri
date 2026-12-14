@@ -189,9 +189,11 @@ alert_missing_slug <- function() {
 #' directory that give no slug, before that work.
 #'
 #' @param slug The resolved slug, or `NULL` when none could be derived.
+#' @param config List. The effective configuration, for `app.version`, which
+#'   limits the slug's length ([file_name_room()]).
 #' @return Invisible `TRUE`; aborts otherwise.
 #' @keywords internal
-check_app_slug <- function(slug) {
+check_app_slug <- function(slug, config = NULL) {
   rule <- c(
     "i" = "Set {.field app.slug} in {.file _shinytauri.yml} to lowercase letters, digits, and hyphens that start and end with a letter or digit, such as {.val my-app}."
   )
@@ -206,6 +208,17 @@ check_app_slug <- function(slug) {
   if (!valid) {
     cli::cli_abort(
       c(if (is_nonempty_string(slug)) "Invalid {.field app.slug}: {.val {slug}}" else "Invalid {.field app.slug}", rule),
+      class = "shinytauri_invalid_slug"
+    )
+  }
+  room <- file_name_room(config)
+  if (nchar(slug) > room$bytes) {
+    cli::cli_abort(
+      c(
+        "The app slug is too long ({nchar(slug)} characters)",
+        "i" = "Maximum {room$bytes} with version {room$version}: the update files are named after the slug, and a file name holds at most 255 bytes on Linux.",
+        "i" = "Set a shorter {.field app.slug} in {.file _shinytauri.yml}."
+      ),
       class = "shinytauri_invalid_slug"
     )
   }

@@ -4,10 +4,13 @@
 \alias{check_app_slug}
 \title{Check the app slug before a build starts}
 \usage{
-check_app_slug(slug)
+check_app_slug(slug, config = NULL)
 }
 \arguments{
 \item{slug}{The resolved slug, or \code{NULL} when none could be derived.}
+
+\item{config}{List. The effective configuration, for \code{app.version}, which
+limits the slug's length (\code{\link[=file_name_room]{file_name_room()}}).}
 }
 \value{
 Invisible \code{TRUE}; aborts otherwise.

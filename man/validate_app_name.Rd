@@ -15,9 +15,7 @@ validate_app_name(app_name, field = "app_name", config = NULL)
 \item{config}{List. The effective configuration, for \code{app.version}.}
 }
 \description{
-The build's files are named after the app, and a file name holds at most
-255 bytes. The longest is an update file's signature
-(\code{\link[=update_file_names]{update_file_names()}}), so the limit leaves room for the version and that
-ending. Tauri's own names for the installers are shorter.
+The installers are named after the app, so its name has the limit of
+\code{\link[=file_name_room]{file_name_room()}}.
 }
 \keyword{internal}

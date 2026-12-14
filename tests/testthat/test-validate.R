@@ -615,6 +615,14 @@ test_that("the longest app name keeps every file name within 255 bytes", {
                "app.name", fixed = TRUE)
 })
 
+test_that("a version that leaves no room for a name is the one blamed", {
+  config <- list(app = list(version = paste0("1.0.0+", strrep("a", 230))))
+  expect_error(validate_app_name("My App", config = config), "app.version",
+               class = "shinytauri_version_too_long")
+  expect_error(check_app_slug("my-app", config), "app.version",
+               class = "shinytauri_version_too_long")
+})
+
 test_that("the app name's limit counts bytes, not characters", {
   # Each of these Japanese characters takes three bytes.
   name <- strrep("\u30a2", 73)

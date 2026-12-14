@@ -105,7 +105,7 @@ export_multi_app <- function(appdir, destdir, config,
   validate_app_name(app_name, field = if (name_from_config) "app.name" else "app_name",
                     config = config)
   config$app$slug <- resolve_app_slug(config, app_name, appdir)
-  if (build) check_app_slug(config$app$slug)
+  if (build) check_app_slug(config$app$slug, config)
 
   # Paths in the suite config are relative to the suite root. export() has
   # already resolved them; resolving again is a no-op for absolute paths and
