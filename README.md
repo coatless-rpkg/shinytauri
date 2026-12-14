@@ -16,15 +16,12 @@ that runs on macOS, Windows, and Linux. No web server, no browser tab,
 no deployment infrastructure. Just an `.app`, `.exe`, or AppImage your
 users double-click to open.
 
-> [!WARNING]
->
-> shinytauri is experimental. It brings
+> **shinytauri is experimental.** It brings
 > [shinyelectron](https://github.com/coatless-rpkg/shinyelectron) to
 > [Tauri](https://tauri.app/): single apps and multi-app suites, in R
 > and Python, build and run under all five runtime strategies, for the
 > system they are built on, and installed apps can update themselves.
-> Every change is tested on macOS, Windows and Linux. The articles still
-> describe shinyelectron’s Electron wrapper.
+> Every change is tested on macOS, Windows and Linux.
 
 ## Install
 
@@ -34,6 +31,10 @@ Install the development version from GitHub:
 # install.packages("pak")
 pak::pak("coatless-rpkg/shinytauri")
 ```
+
+By default shinytauri converts your app with shinylive, so install that
+too: `install.packages("shinylive")` for R apps, `pip install shinylive`
+for Python apps.
 
 ## Quick start
 
@@ -69,26 +70,32 @@ to the end user:
 
 | Strategy | Includes | First Launch | User Needs | Best For |
 |----|----|----|----|----|
-| `shinylive` | Tauri + WASM bundle | Instant, offline | Nothing | Simple apps; deps that run in WebR or Pyodide (default) |
-| `bundled` | Tauri + R/Python runtime | Instant, offline | Nothing | Offline distribution; predictable runtime |
+| `shinylive` | Tauri + WASM bundle | Works offline | Nothing | Simple apps; deps that run in WebR or Pyodide (default) |
+| `bundled` | Tauri + R/Python runtime | Works offline | Nothing | Offline distribution; predictable runtime |
 | `auto-download` | Tauri + downloader | Needs internet | Nothing | Public distribution; smaller download |
-| `system` | Tauri only | Finds R/Python on PATH | R or Python pre-installed | Internal tools for users who already have R or Python |
-| `container` | Tauri + container config | Needs Docker | Docker or Podman | Complex system deps; reproducibility |
+| `system` | Tauri only | Finds R or Python | R or Python pre-installed | Internal tools for users who already have R or Python |
+| `container` | Tauri + container config | Needs Docker or Podman | Docker or Podman | Complex system deps; reproducibility |
 
 `shinylive` is the default when `runtime_strategy` is not set. See the
 [Runtime Strategies
 guide](https://r-pkg.thecoatlessprofessor.com/shinytauri/articles/runtime-strategies.html)
 for the full decision matrix.
 
-> [!NOTE]
->
-> **Linux note for `r-shiny`:** the `bundled` and `auto-download`
-> strategies rely on the [portable-r](https://github.com/portable-r)
-> project, which currently publishes builds for macOS and Windows only.
-> On Linux, use `shinylive`, `system` (the user has R installed), or
-> `container` (Docker or Podman). Python apps work with all strategies
-> on Linux via
+> **R apps on Linux:** the `bundled` and `auto-download` strategies rely
+> on the [portable-r](https://github.com/portable-r) project, which
+> currently publishes builds for macOS and Windows only. On Linux, use
+> `shinylive`, `system` (the user has R installed), or `container`
+> (Docker or Podman). Python apps work with all strategies on Linux via
 > [python-build-standalone](https://github.com/astral-sh/python-build-standalone).
+
+> **No developer certificate?** macOS blocks an unsigned app until the
+> user allows it, and Windows warns about it.
+> [Apptrope](https://apptrope.caffeinatedmath.com) is another way to
+> share a Shiny app, in R or Python, and needs no certificate from you.
+> You send one file, and people open it in Apptrope, a free desktop app
+> for macOS, Windows and Linux. Its
+> [documentation](https://apptrope.caffeinatedmath.com/docs/index.html)
+> shows how.
 
 ## Prerequisites
 
@@ -100,21 +107,17 @@ for `system`; Docker or Podman for `container`.
 - **R** (\>= 4.5.0)
 - **Rust** (\>= 1.94.0) and **Cargo**: `install_rust()` installs them
   without admin rights, or install them with [rustup](https://rustup.rs)
-- **Linux**: the WebKitGTK 4.1 development packages
-  (`libwebkit2gtk-4.1-dev` on Debian and Ubuntu)
 
 Platform build tools:
 
-| Platform | Requirement                      |
-|----------|----------------------------------|
-| macOS    | Xcode Command Line Tools         |
-| Windows  | Visual Studio Build Tools        |
-| Linux    | `build-essential` (a C compiler) |
+| Platform | Requirement |
+|----|----|
+| macOS | Xcode Command Line Tools |
+| Windows | Visual Studio Build Tools |
+| Linux | A C compiler, WebKitGTK 4.1 and a few libraries. [Getting Started](https://r-pkg.thecoatlessprofessor.com/shinytauri/articles/getting-started.html) has the `apt` and `dnf` commands |
 
-> [!TIP]
->
-> Run `sitrep_shinytauri()` to verify your system is ready before your
-> first export. It checks everything above and tells you what’s missing.
+Run `sitrep_shinytauri()` before your first export. It checks everything
+above and tells you what’s missing.
 
 ## Learn more
 
@@ -133,8 +136,20 @@ Platform build tools:
 - [Code
   Signing](https://r-pkg.thecoatlessprofessor.com/shinytauri/articles/code-signing.html):
   macOS GateKeeper and Windows SmartScreen
+- [Automatic
+  Updates](https://r-pkg.thecoatlessprofessor.com/shinytauri/articles/auto-updates.html):
+  new versions for installed apps
+- [Building with GitHub
+  Actions](https://r-pkg.thecoatlessprofessor.com/shinytauri/articles/github-actions.html):
+  installers for every system
+- [Security
+  Considerations](https://r-pkg.thecoatlessprofessor.com/shinytauri/articles/security.html):
+  what an app may do, and where secrets belong
 - [Troubleshooting](https://r-pkg.thecoatlessprofessor.com/shinytauri/articles/troubleshooting.html):
   common issues and fixes
+- [Troubleshooting for App
+  Users](https://r-pkg.thecoatlessprofessor.com/shinytauri/articles/troubleshooting-app-users.html):
+  for the people who use your app
 
 ## Acknowledgements
 

@@ -13,408 +13,298 @@ knitr:
     comment: "#>"
 ---
 
-::: {.callout-warning title="Not yet updated for Tauri"}
-shinytauri is forked from shinyelectron, and this article still describes shinyelectron's Electron wrapper. The function names and settings are shinytauri's, but details such as Node.js, npm and electron-builder do not apply. Automatic updates are not supported in shinytauri yet. The article will be rewritten for Tauri.
-:::
-
 ```{r}
 #| include: false
 library(shinytauri)
 ```
 
-You deliver an update by publishing a signed artifact and a matching `latest.yml` to a place the app knows to check. shinytauri sets your project up to use [electron-updater](https://www.electron.build/docs/features/auto-update/), which does the checking, downloading, and swap-on-quit.
+An app can look for a newer version of itself, download it, and install it. You sign each version with a private key and publish it on GitHub or on a web server. The app accepts only files that were signed with that key.
 
-<figure><img class="only-light" src="../man/figures/update-flow.svg" alt="Three panels. A version 1.0.0 app on the left requests latest.yml from a publish host in the middle, which lists a manifest and signed installers. An arrow on the right shows the app updated to version 1.1.0." /><img class="only-dark" src="../man/figures/update-flow-dark.svg" alt="Three panels. A version 1.0.0 app on the left requests latest.yml from a publish host in the middle, which lists a manifest and signed installers. An arrow on the right shows the app updated to version 1.1.0." /><figcaption>Update flow: the installed app reads a manifest, fetches a signed artifact, then swaps in on the next quit.</figcaption></figure>
+This works for R and Python apps, with every [strategy](runtime-strategies.html), on macOS, Windows and Linux.
 
-## Pick a publish host
-
-GitHub Releases and Generic HTTP are supported. S3 is planned and not yet wired into the build.
-
-| Provider | Status | Best for | Requirements |
-|----------|--------|----------|--------------|
-| GitHub Releases | Supported | Open source projects | Public or private GitHub repo |
-| S3 | Planned | Enterprise deployments | AWS S3 bucket |
-| Generic HTTP | Supported | Custom infrastructure | Any HTTP server |
+<figure><img class="only-light" src="../man/figures/update-flow.svg" alt="Two lines that meet. You build version 1.1.0, signed with your private key, and publish it on GitHub or a web server as latest.json and the update files. Your user's app, version 1.0.0, finds them, asks, downloads the update, checks it with the public key in the app, and restarts as 1.1.0." style="width: 100%;" /><img class="only-dark" src="../man/figures/update-flow-dark.svg" alt="Two lines that meet. You build version 1.1.0, signed with your private key, and publish it on GitHub or a web server as latest.json and the update files. Your user's app, version 1.0.0, finds them, asks, downloads the update, checks it with the public key in the app, and restarts as 1.1.0." style="width: 100%;" /><figcaption>How a new version reaches the people who have the old one.</figcaption></figure>
 
 ## Quick start
 
-Point the app at a GitHub repo and re-export. Everything else follows from configuration.
+1. **Make a key pair**, once for each app. Choose a password first, and set it as the environment variable `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` outside your script, for example in `~/.Renviron`. This call and the build both read it there. Without it, the key has no password.
+
+   ```{r}
+   #| eval: false
+   key <- generate_update_keys("~/.tauri/my-app.key")
+   ```
+
+2. **Turn updates on.** This writes the settings and the public key into `_shinytauri.yml`:
+
+   ```{r}
+   #| eval: false
+   enable_auto_updates("my-app", owner = "me", repo = "my-app", pubkey = key)
+   ```
+
+3. **Build** with the private key in the environment:
+
+   ```{r}
+   #| eval: false
+   Sys.setenv(TAURI_SIGNING_PRIVATE_KEY = "~/.tauri/my-app.key")
+   export("my-app", "build")
+   ```
+
+4. **Publish** the files in `build/tauri-app/dist` as the GitHub release `v1.0.0`.
+
+For the next version, raise `app.version` in `_shinytauri.yml`, build, and publish again. People who have 1.0.0 are then offered the new one.
+
+Only a copy that was built with updates on can update itself. Someone who has an older one installs the first such version by hand.
+
+## The signing key
+
+`generate_update_keys()` writes two files: the private key, and the public key with `.pub` added to the name. It never replaces a key that exists, and it refuses a folder that would put the private key into your app or your git repository.
+
+- **The public key goes into the app.** It is no secret. Set it with `pubkey`, or as `updates.pubkey` in `_shinytauri.yml`, as text or as the path of the `.pub` file.
+- **The private key signs each update.** It comes from the environment variable `TAURI_SIGNING_PRIVATE_KEY`, as its text or its path, and its password from `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
+
+Before it compiles anything, a build checks that the key and its password work and that they fit the public key.
+
+::: {.callout-important}
+## Keep the private key safe
+
+If you lose it, the copies that people have installed can never be updated again: they accept no other key. Whoever else has it can sign an update that your users' copies accept. Keep a copy and its password in a password manager, and make one key pair for each app.
+:::
+
+This key is not a code signing certificate. It tells an installed app that an update is yours. A certificate tells macOS or Windows who made the app, and you need it for the first install: see [Code Signing](code-signing.html).
+
+## Pick a publish host
+
+| Provider | Where the files are | What it needs |
+|----------|---------------------|---------------|
+| `"github"` | The releases of a GitHub repository | The repository must be public |
+| `"generic"` | A folder on any web server | An `https://` address |
+
+An S3 bucket and a private GitHub repository are not supported, and stop the build. An app would need a token to read a private repository, and everyone who has the app could take that token out. If your code is private, publish the releases in a second, public repository, or use `"generic"`.
+
+## What a build makes
+
+With updates on, `dist` holds three more kinds of files beside the installers:
+
+| File | What it is |
+|------|------------|
+| `my-app_1.1.0_darwin-aarch64.app.tar.gz`<br>`my-app_1.1.0_windows-x86_64-setup.exe`<br>`my-app_1.1.0_linux-x86_64.AppImage` | The update file of the system that you built on |
+| The same names with `.sig` | Its signature |
+| `latest.json` | The version, with the address and the signature of each update file |
+
+An `msi`, `deb` or `rpm` gets an update file as well when you build one. An installed app takes the file of the kind that it was installed from.
+
+Keep the names: `latest.json` holds the full address of each file.
+
+### Several systems
+
+Each system builds its own `latest.json`, and the app reads only one. Build the same version everywhere, join the files, and publish the result:
 
 ```{r}
 #| eval: false
-enable_auto_updates(
-  "path/to/app",
-  provider = "github",
-  owner = "your-username",
-  repo = "your-app-repo"
+merge_latest_json(
+  c("mac/latest.json", "windows/latest.json", "linux/latest.json"),
+  "latest.json"
 )
 ```
 
-`enable_auto_updates()` writes the settings to `_shinytauri.yml`. Verify them at any time with:
-
-```{r}
-#| eval: false
-check_auto_update_status("path/to/app")
-```
+The workflow in [Building with GitHub Actions](github-actions.html) builds, joins and publishes for you.
 
 ## GitHub Releases
 
-GitHub Releases is the default, and the right choice for most open-source projects.
+```{r}
+#| eval: false
+enable_auto_updates(
+  "my-app",
+  provider = "github",
+  owner = "me",
+  repo = "my-app",
+  pubkey = "~/.tauri/my-app.key.pub"
+)
+export("my-app", "build")
+```
 
-### Configure the app
+Create a release with these three things right:
 
-Tell the app where to look, and choose whether it prompts the user before downloading.
+1. **The tag is `v` and the version**, such as `v1.1.0` for `app.version: "1.1.0"`. The addresses in `latest.json` contain it.
+2. **All files of `dist` are in it**, with one `latest.json` for all systems. On macOS leave out the `.app`, since the disk image holds it.
+3. **It is published, and is the latest release.** The app reads `releases/latest/download/latest.json`, and GitHub leaves drafts and prereleases out of that. So a prerelease reaches nobody by itself.
+
+## Generic HTTP
+
+Any server that offers files from a folder works:
 
 ```{r}
 #| eval: false
 enable_auto_updates(
-  "path/to/app",
-  provider = "github",
-  owner = "myorg",
-  repo = "my-shiny-dashboard",
-  check_on_startup = TRUE,
-  auto_download = FALSE   # Prompt user before downloading
+  "my-app",
+  provider = "generic",
+  url = "https://updates.example.com/my-app/",
+  pubkey = "~/.tauri/my-app.key.pub"
 )
+export("my-app", "build")
 ```
 
-### Build the app
+Upload the update files to that folder, and `latest.json` last, so that no app reads about a file that is not there yet.
 
-Build as usual.
+The address is that of a folder, without `?` or `#`, and without a backslash or a space. An `http://` address gives a warning, unless the host is `localhost` or `127.0.0.1`. The address goes into the app, so people who have the app go on asking there: do not give it up.
 
-```{r}
-#| eval: false
-export("path/to/app", destdir = "build")
-```
+## What the user sees
 
-### Publish a release
+1. Three seconds after the window opens, the app looks for an update. It says nothing unless it finds one.
+2. **Version 1.1.0 is available**, with **Download** and **Later**.
+3. The app downloads the file and checks its signature, while the user goes on working.
+4. **A new version has been downloaded. Restart now to apply the update?**, with **Restart** and **Later**.
+5. **Restart** stops the app and its server, installs the update, and starts the new version.
 
-1. Go to your repo on GitHub.
-2. Click Releases, then Create a new release.
-3. Create a tag such as `v1.0.0`.
-4. Upload the built installers and update manifests. For an app whose slug is `my-app`:
-   - `my-app-1.0.0-arm64.dmg` and `my-app-1.0.0-x64.dmg` (macOS)
-   - `my-app-Setup-1.0.0-x64.exe` (Windows)
-   - `my-app-1.0.0-x86_64.AppImage` (Linux)
-   - `latest-mac.yml` (macOS update manifest)
-   - `latest.yml` (Windows update manifest)
-   - `latest-linux.yml` (Linux update manifest)
-5. Publish the release.
+Help > Check for Updates looks at any time, and always answers, also when the app is up to date or the check failed.
 
-::: {.callout-note}
-Upload the files under the names electron-builder gave them. electron-updater downloads the file that `latest.yml`, `latest-mac.yml`, or `latest-linux.yml` names. Those names are built from the app's slug, version, and architecture (`<slug>-<version>-<arch>.<ext>`, with `Setup` in the Windows installer's name), so they are safe to upload to GitHub Releases as they are.
-:::
+If an update cannot be installed, the app says so and goes on with the version that it has.
 
-### What the user sees
+### When the system asks for a password
 
-On the next launch, a version higher than the installed one triggers the update cycle:
+Most installs update without one. These ask for an administrator:
 
-1. The app checks on startup when `check_on_startup = TRUE`.
-2. A notification tells the user an update is available.
-3. The installer downloads, silently if `auto_download = TRUE`, otherwise on consent.
-4. The app prompts to restart and install.
+| Installed from | Asks for an administrator |
+|----------------|---------------------------|
+| macOS disk image | Only when the user may not change the app where it lies, such as a standard user with the app in `/Applications` |
+| Windows `.exe` | Only when you built it with `installer.per_machine: true` |
+| Windows `msi` | Always |
+| Linux AppImage | Never: the app replaces its own file and keeps the file's name, so the user must be able to write to that folder |
+| Linux `deb` or `rpm` | Always |
 
-Users can also check at any time from Help > About > Check for Updates on Windows and Linux, which reports the result in a dialog. The button is left out on macOS, where a build includes only a disk image and electron-updater needs a zip archive to update the app.
+### Which copies update
 
-## Try the update check locally
-
-See what the app says when an update exists, without publishing a release. Export with updates on, then run the app against a local feed that offers a higher version.
-
-```{r}
-#| eval: false
-export("path/to/app", destdir = "build")
-run_tauri_app("build/tauri-app", update_version = "2.0.0")
-```
-
-Any provider works. For this run the app checks a feed served on `127.0.0.1` instead of the host in its configuration.
-
-With a version above the app's, the startup notice appears (with `check_on_startup = TRUE`, the default), and on Windows and Linux Help > About > Check for Updates answers "Version 2.0.0 is available" (with `auto_download = TRUE`, both say the version "is downloading" instead). With a version at or below the app's, Check for Updates answers "You are up to date". macOS shows only the startup notice, since the button is left out there.
-
-Download in the Check for Updates dialog fails with "Could not download the update", and a download started from the startup notice fails without a message and is only written to the log. That is expected: the feed offers a version but holds no installer. To try the download and the install as well, [rehearse an update locally](#rehearse-an-update-locally).
-
-The run writes `dev-app-update.yml` into the app folder and removes it when the run ends, even after an error or Ctrl+C. If the folder already holds a `dev-app-update.yml` of your own, the run stops and leaves that file as it is.
+On macOS the app must be a copy that the user moved out of the disk image, into Applications or another folder. On Linux it must be an AppImage or an installed `deb` or `rpm`. In any other copy, and in one that runs from a build folder, Help > Check for Updates says **Updates work only in the installed app**.
 
 ## Configuration
-
-The full `updates` block in `_shinytauri.yml`:
 
 ```yaml
 updates:
   enabled: true
   provider: "github"        # or "generic"
-  check_on_startup: true    # Check when app starts
-  auto_download: false      # Download without prompting
-  auto_install: false       # Install on app quit
+  pubkey: "dW50cnVzdGVkIGNvbW1lbnQ6..."   # or the path of the .pub file
+  check_on_startup: true
+  auto_download: false
+  auto_install: false
 
-  github:                   # Read with provider: "github"
-    owner: "your-username"
-    repo: "your-repo"
-    private: false          # Set true for private repos
+  github:
+    owner: "me"
+    repo: "my-app"
 
-  generic:                  # Read with provider: "generic"
+  generic:
     url: "https://updates.example.com/my-app/"
 ```
 
-### Three knobs, one pipeline
+| Setting | Default | What it does |
+|---------|---------|--------------|
+| `check_on_startup` | `true` | Looks for an update when the app starts. With `false`, only Help > Check for Updates does, so keep the menu on |
+| `auto_download` | `false` | Downloads an update without asking, then offers the restart |
+| `auto_install` | `false` | After **Later**, installs the downloaded update when the user quits the app. The password question of the table above then comes at that moment |
 
-Three flags drive three stages. `check_on_startup` asks whether an update exists. `auto_download` fetches it. `auto_install` applies it on quit.
+Without `auto_install`, a user who chose **Later** is asked again at the next start, and the file is downloaded again.
 
-| Setting | Behavior |
-|---------|----------|
-| `check_on_startup: true` | Checks for updates when app launches |
-| `auto_download: true` | Downloads updates silently in the background |
-| `auto_install: true` | Installs the update when the user quits the app |
-
-Sensible default: check automatically, but let the user choose when to download and restart.
+To bring a fix to everyone soon, turn both on:
 
 ```yaml
 updates:
-  check_on_startup: true
-  auto_download: false    # Let user decide
-  auto_install: false     # Let user decide when to restart
+  auto_download: true
+  auto_install: true
 ```
 
-Security patches and regressions benefit from the aggressive posture:
-
-```yaml
-updates:
-  check_on_startup: true
-  auto_download: true     # Download immediately
-  auto_install: true      # Install on next quit
-```
-
-## Private repositories
-
-Private repos require a token in the user's environment.
-
-```yaml
-updates:
-  github:
-    owner: "my-org"
-    repo: "private-app"
-    private: true
-```
-
-Export `GH_TOKEN` before launch.
-
-```bash
-# macOS/Linux
-export GH_TOKEN=ghp_xxxxxxxxxxxx
-
-# Windows
-set GH_TOKEN=ghp_xxxxxxxxxxxx
-```
-
-Apps opened from Finder, the Dock, or the Start menu do not see a variable set this way in a terminal; see [Secrets and per-user credentials](security.html#secrets-and-per-user-credentials) for how environment variables reach a launched app.
-
-## S3
-
-::: {.callout-important}
-S3 is planned but not yet supported. `enable_auto_updates()` accepts `"github"` and `"generic"` as the provider, and with updates on, `provider: "s3"` in `_shinytauri.yml` stops the build with a message. This section documents the intended design for when S3 support is added.
-:::
-
-Point at a bucket for enterprise distribution.
-
-```yaml
-updates:
-  enabled: true
-  provider: "s3"
-  s3:
-    bucket: "my-app-updates"
-    region: "us-east-1"
-    path: "/releases"
-```
-
-The bucket should mirror the pattern GitHub Releases produces: per-platform manifests beside the installers.
-
-```
-my-app-updates/
-└── releases/
-    ├── latest.yml           # Update manifest
-    ├── latest-mac.yml       # macOS manifest
-    ├── latest-linux.yml     # Linux manifest
-    ├── my-app-1.0.0-arm64.dmg
-    ├── my-app-Setup-1.0.0-x64.exe
-    └── my-app-1.0.0-x86_64.AppImage
-```
-
-AWS credentials come from the environment.
-
-```bash
-export AWS_ACCESS_KEY_ID=xxx
-export AWS_SECRET_ACCESS_KEY=xxx
-```
-
-## Generic HTTP
-
-Anything that can serve static files works. Point the app at the folder that will hold the update files.
+`enable_auto_updates()` writes `_shinytauri.yml` anew, which drops the comments in it. It sets these three to its own arguments, and keeps a public key that is there. To see the current settings:
 
 ```{r}
 #| eval: false
-enable_auto_updates(
-  "path/to/app",
-  provider = "generic",
-  url = "https://updates.example.com/my-app/"
-)
+check_auto_update_status("my-app")
 ```
 
-Export as usual, then upload to that folder, side by side, the `latest*.yml` files from `tauri-app/dist/`, the installers they name, and the `.blockmap` files when the build produced them. On each check the app reads one manifest from the address: `latest.yml` on Windows, `latest-mac.yml` on macOS, `latest-linux.yml` on Linux, or `latest-linux-arm64.yml` on 64-bit ARM Linux. On Windows and Linux it then downloads the installer that manifest names from the same folder; a Mac shows the notice but cannot install from a disk image (see [What the user sees](#what-the-user-sees)).
+## Try the update check locally
 
-Use an `https://` address. An `http://` address warns unless the host is `localhost` or `127.0.0.1`, because anyone on the network could change what the app downloads; see [Security](security.html#distribution). The address must also hold no backslash or space, as [Configuration](configuration.html#what-happens-when-a-value-is-invalid) explains.
-
-The address is written into the app when you export, so export again after changing it.
-
-### Rehearse an update locally
-
-On Windows and Linux you can try a whole update, download and install included, against a newer build served from your own machine. macOS is left out because a build includes only a disk image, as [What the user sees](#what-the-user-sees) explains. The rehearsal does not use the feed from [Try the update check locally](#try-the-update-check-locally), which holds no installer.
-
-Point the app at your machine and export it with `app.version` at `"1.0.0"`, the default.
+This shows what your users will see, without a release. It needs the httpuv package:
 
 ```{r}
 #| eval: false
-enable_auto_updates("path/to/app", provider = "generic", url = "http://127.0.0.1:8080/")
-export("path/to/app", destdir = "build-1.0.0")
+run_tauri_app("build/tauri-app", update_version = "2.0.0")
 ```
 
-Install it from `build-1.0.0/tauri-app/dist/`. On Linux, start the AppImage file itself, since the updater works only in an app started from its AppImage. An AppImage needs FUSE 2 to start, which recent Ubuntu releases do not install by default: if it stops with "AppImages require FUSE to run", install the `libfuse2t64` package (`libfuse2` on Ubuntu 22.04) and start it again. Then set `app.version` to `"1.1.0"` in `_shinytauri.yml` and export into another folder. Build both versions the same way, signed or not, since on Windows a signed 1.0.0 accepts only an update signed by the same publisher.
+The app finds version 2.0.0 in a feed on your own computer. The feed offers no file, so the download fails with **Could not download the update**. That is expected here.
 
-```{r}
-#| eval: false
-export("path/to/app", destdir = "build-1.1.0")
-```
+## Rehearse a whole update {#rehearse-an-update-locally}
 
-Serve that build's `tauri-app/dist/` folder on `127.0.0.1` at port 8080 with a static file server. On a machine with Node.js, one way is `npx`, run from the folder that holds `build-1.1.0`; the command is the same in PowerShell and in a Unix shell. `-a` keeps the server to your own machine, `-p` sets the port, and `-c-1` turns off caching.
+You can also try the download and the install, with two real builds and a server on your own computer. If you sign your releases, sign both builds here too.
 
-```bash
-npx --yes http-server build-1.1.0/tauri-app/dist -a 127.0.0.1 -p 8080 -c-1
-```
+1. Copy your app's folder, so that the test address does not end up in a release. Give the copy its own `app.name` in `_shinytauri.yml`, and its own `app.slug` and `installer.app_id` if you set those, so that it does not replace the real app. Set its `app.version` to `"1.0.0"`, set the two variables of the [quick start](#quick-start), and build:
 
-If PowerShell refuses to run `npx` because running scripts is disabled, type `npx.cmd` in its place.
+   ```{r}
+   #| eval: false
+   enable_auto_updates("my-app-test", provider = "generic",
+                       url = "http://127.0.0.1:8080/",
+                       pubkey = "~/.tauri/my-app.key.pub")
+   export("my-app-test", "build-1.0.0")
+   ```
 
-In the installed 1.0.0 app, choose Help > About > Check for Updates. It answers "Version 1.1.0 is available"; choose Download. When the download finishes, the app asks to restart; choose Restart to install 1.1.0. Then stop the server with Ctrl+C.
+2. Install it from `build-1.0.0/tauri-app/dist`, as your users would.
+3. Set `app.version` to `"1.1.0"` in the copy's `_shinytauri.yml`, and build again:
 
-Uninstall the rehearsal build afterwards (on Linux, delete its AppImage). It keeps asking `http://127.0.0.1:8080/` for updates at every launch, and any program on that machine that listens on port 8080 could offer it one. Before you release, set the real `https://` address with `enable_auto_updates()` and export again.
+   ```{r}
+   #| eval: false
+   export("my-app-test", "build-1.1.0")
+   ```
 
-## Code signing
+4. Serve the new files, from R or from Python:
 
-::: {.callout-warning}
-Unsigned apps trigger Gatekeeper and SmartScreen warnings. Sign production builds.
-:::
+   ```{r}
+   #| eval: false
+   httpuv::runStaticServer("build-1.1.0/tauri-app/dist", port = 8080)
+   ```
 
-### macOS
+   ```bash
+   python3 -m http.server 8080 --bind 127.0.0.1 --directory build-1.1.0/tauri-app/dist
+   ```
 
-Supply a certificate, its password, and an Apple ID for notarization.
+5. Start the installed app, and choose **Download** and then **Restart**. Help > About then shows 1.1.0.
 
-```bash
-export CSC_LINK=/path/to/certificate.p12
-export CSC_KEY_PASSWORD=your-password
-export APPLE_ID=your@email.com
-export APPLE_APP_SPECIFIC_PASSWORD=xxxx-xxxx-xxxx-xxxx
-```
+Remove the test app afterwards. It goes on asking `127.0.0.1` for updates.
 
-### Windows
+## Publishing from CI
 
-A PFX certificate and password are enough.
-
-```bash
-export CSC_LINK=/path/to/certificate.pfx
-export CSC_KEY_PASSWORD=your-password
-```
+The [GitHub Actions workflow](github-actions.html) builds all systems for a tag such as `v1.1.0`, joins the `latest.json` files, and creates the release. Add the private key's text as the secret `TAURI_SIGNING_PRIVATE_KEY` and its password as `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
 
 ## Turning updates off
 
 ```{r}
 #| eval: false
-disable_auto_updates("path/to/app")
+disable_auto_updates("my-app")
 ```
 
-Or edit the config directly.
+This is for the next build. Copies that people have go on looking for updates.
 
-```yaml
-updates:
-  enabled: false
-```
+## When something fails
 
-## Troubleshooting
+### The build stops
 
-### The check fails
+| You see | What to do |
+|---------|------------|
+| `Automatic updates need a key pair that signs them, and updates.pubkey is not set.` | Make the keys, and set the public one |
+| `Automatic updates need the private key that signs them.` | Set `TAURI_SIGNING_PRIVATE_KEY` |
+| `The private key in TAURI_SIGNING_PRIVATE_KEY cannot sign the updates.` | Check the password in `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` |
+| `TAURI_SIGNING_PRIVATE_KEY and updates.pubkey are not a key pair.` | Use the private key that was made with the public key in `_shinytauri.yml`. Do not change the public key of an app that people have |
+| `<file> holds a private update key, and the build would copy it into the app.` | Move the key out of the app's folder |
 
-Symptom: "Error checking for updates."
+### The app finds no update
 
-1. Confirm the machine is online.
-2. GitHub Releases: confirm the repo exists and is reachable.
-3. Generic HTTP: open the manifest at the `url` address in a browser, such as `https://updates.example.com/my-app/latest.yml`.
-4. GitHub Releases: for private repos, confirm `GH_TOKEN` is set.
-5. Check firewall rules.
+The app's log, under Help > View Logs, holds a line for each step: `Checking for updates...`, then `No updates available`, `Update available: <version>`, or `AutoUpdater error: <reason>`.
 
-### Downloads, never installs
+1. Open the address of `latest.json` in a browser: `https://github.com/<owner>/<repo>/releases/latest/download/latest.json`, or your own folder with `latest.json` at the end.
+2. Its `version` must be higher than that of the installed app. The app never goes back to a lower one.
+3. Its `platforms` must name the user's system, such as `windows-x86_64`. If one is missing, the files were not joined.
+4. On GitHub the release must not be a draft or a prerelease.
 
-Symptom: the update arrives but the app does not swap in on restart.
+### The app finds an update but does not download it
 
-1. The app needs write permission to its own install directory.
-2. On macOS, the app must live in Applications.
-3. Antivirus software can quarantine the new artifact.
-
-### Always "No updates available"
-
-Symptom: the app never sees a newer version.
-
-1. GitHub Releases: `package.json` version must match the release tag.
-2. The uploaded files must keep the names electron-builder gave them, which the `latest*.yml` manifests list.
-3. GitHub Releases: the release must be published, not saved as a draft.
-4. Generic HTTP: the `latest*.yml` files at the `url` address must be the new build's.
-
-### Debug logging
-
-Turn on verbose logs.
-
-```bash
-export ELECTRON_ENABLE_LOGGING=1
-```
-
-Logs land per platform, in a folder named after the app's slug:
-
-- macOS: `~/Library/Logs/{slug}/`
-- Windows: `%USERPROFILE%\AppData\Roaming\{slug}\logs\`
-- Linux: `~/.config/{slug}/logs/`
-
-## Publishing from CI
-
-The same tag that cuts a release can build every installer. A minimal workflow:
-
-```yaml
-name: Release
-
-on:
-  push:
-    tags: ['v*']
-
-jobs:
-  build:
-    runs-on: ${{ matrix.os }}
-    strategy:
-      matrix:
-        os: [macos-latest, windows-latest, ubuntu-latest]
-
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Setup R
-        uses: r-lib/actions/setup-r@v2
-
-      - name: Build app
-        run: |
-          Rscript -e "shinytauri::export('app', destdir = 'build')"
-
-      - name: Upload to Release
-        uses: softprops/action-gh-release@v3
-        with:
-          files: build/tauri-app/dist/*
-```
-
-See the [GitHub Actions vignette](github-actions.html) for the full template.
+Open the `url` of the user's system from `latest.json` in a browser. If nothing is there, the tag does not fit the version, or a file was renamed or left out.
 
 ## Next steps
 
-- [Configuration](configuration.html): full reference for `_shinytauri.yml`.
-- [GitHub Actions](github-actions.html): the CI template that builds and publishes releases.
-- [Customizations](customizations.html): splash screen, system tray, application menu.
+- **[Building with GitHub Actions](github-actions.html)**: build, sign and publish every version.
+- **[Code Signing](code-signing.html)**: let people install the first version without a warning.
+- **[Configuration](configuration.html#updates)**: every key under `updates`.

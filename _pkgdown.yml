@@ -6,8 +6,8 @@ template:
   light-switch: true
   bslib:
     primary: "#2563eb"
-    base_font: {google: "Inter"}
-    code_font: {google: "JetBrains Mono"}
+    base_font: {google: {family: "Inter", wght: [400, 500, 700]}}
+    code_font: {google: {family: "JetBrains Mono", wght: [400, 700]}}
 
 navbar:
   structure:
@@ -35,6 +35,8 @@ navbar:
           href: articles/auto-updates.html
         - text: Building with GitHub Actions
           href: articles/github-actions.html
+        - text: Security Considerations
+          href: articles/security.html
         - text: "---"
         - text: "Advanced Topics"
         - text: Multi-App Suites
@@ -47,6 +49,8 @@ navbar:
         - text: "Reference"
         - text: Troubleshooting
           href: articles/troubleshooting.html
+        - text: Troubleshooting for App Users
+          href: articles/troubleshooting-app-users.html
 
 articles:
   - title: "Basics"
@@ -61,6 +65,7 @@ articles:
       - code-signing
       - auto-updates
       - github-actions
+      - security
 
   - title: "Advanced Topics"
     contents:
@@ -71,6 +76,7 @@ articles:
   - title: "Reference"
     contents:
       - troubleshooting
+      - troubleshooting-app-users
 
 reference:
   - title: "Export & Build"

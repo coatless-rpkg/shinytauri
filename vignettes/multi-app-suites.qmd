@@ -13,10 +13,6 @@ knitr:
     comment: "#>"
 ---
 
-::: {.callout-warning title="Not yet updated for Tauri"}
-shinytauri is forked from shinyelectron, and this article still describes shinyelectron's Electron wrapper. The function names and settings are shinytauri's, but details such as Node.js, npm and electron-builder do not apply. In shinytauri a suite opens on a launcher, shinylive apps share one server, and Back to Launcher is `CmdOrCtrl+L`. The article will be rewritten for Tauri.
-:::
-
 ```{r}
 #| include: false
 library(shinytauri)
@@ -41,9 +37,9 @@ print_demo_file <- function(rel_path, lang = "") {
 }
 ```
 
-One repo, many apps, one launcher. A suite bundles several Shiny apps, R or Python, into a single Electron binary. Users open the launcher, pick an app, and switch whenever they like through the **Apps** menu.
+One repo, many apps, one launcher. A suite bundles several Shiny apps, R or Python, into one desktop app. Users open the launcher, pick an app, and switch whenever they like through the **Apps** menu.
 
-<figure><img class="only-light" src="../man/figures/multi-app-routing.svg" alt="A launcher panel on the left with three app cards. An arrow labelled 'pick an app' leads to an active backend window on the right. A return arrow labelled 'Apps menu: Back' leads from the backend back to the launcher. On the far right, the apps manifest lists dashboard, data-explorer, and about." /><img class="only-dark" src="../man/figures/multi-app-routing-dark.svg" alt="A launcher panel on the left with three app cards. An arrow labelled 'pick an app' leads to an active backend window on the right. A return arrow labelled 'Apps menu: Back' leads from the backend back to the launcher. On the far right, the apps manifest lists dashboard, data-explorer, and about." /><figcaption>The launcher hands off to one backend at a time; picking a different app returns through the launcher.</figcaption></figure>
+<figure><img class="only-light" src="../man/figures/multi-app-routing.svg" alt="Three lines leave the launcher, one for each app of a suite, and Apps > Back to Launcher returns there. Sales, bundled, has its own R or Python, stopped when you go back. Forecasts, container, has its own container, stopped when you go back. Glossary, shinylive, runs in the window." /><img class="only-dark" src="../man/figures/multi-app-routing-dark.svg" alt="Three lines leave the launcher, one for each app of a suite, and Apps > Back to Launcher returns there. Sales, bundled, has its own R or Python, stopped when you go back. Forecasts, container, has its own container, stopped when you go back. Glossary, shinylive, runs in the window." /><figcaption>One app of a suite is open at a time, and each can have its own strategy.</figcaption></figure>
 
 ## Layout
 
@@ -204,6 +200,8 @@ export(appdir = r_suite, destdir = "output-r-suite")
 export(appdir = "path/to/my-py-suite", destdir = "output-py-suite")
 ```
 
+A suite's name, and from it its slug, come from `app_name` if you pass it, else `app.name`, else the folder's name. Set `app.slug` in the suite's `_shinytauri.yml` so that renaming the folder does not make installed copies treat a new build as another app. See [Configuration](configuration.html).
+
 You do not pass `app_type` or `runtime_strategy`. The YAML owns those choices, through `build.type` and `build.runtime_strategy`.
 
 All five [runtime strategies](runtime-strategies.html) (shinylive, system, bundled, auto-download, container) work with suites, exactly as they do with single apps. Per-app overrides let one suite mix them, subject to the one-native-strategy-per-language rule described above.
@@ -218,20 +216,19 @@ result$apps$dashboard$pass
 
 ## Launcher and app switching
 
-The Electron window opens to a launcher page. Each app gets a card with its name, description, type badge, and icon (your image, or a generated initial).
+The app's window opens to a launcher page. Each app gets a card with its name, description, type badge, and icon (your image, or a generated initial).
 
-Click a card: the backend for that app starts, and the window navigates to it. The **Apps** menu offers "Back to Launcher," which stops the backend and returns to the card grid.
+Click a card: the app starts, and the window navigates to it. The **Apps** menu offers "Back to Launcher" (`CmdOrCtrl+L`), which returns to the card grid.
 
-### One runtime, one active app
+### One active app
 
-A suite runs a single R or Python process. Switching apps follows four steps:
+What Back to Launcher does depends on the app's runtime strategy.
 
-1. Stop the current backend.
-2. Show the launcher.
-3. User picks the next app.
-4. Start a fresh backend for that app.
+- **Native apps** (`system`, `bundled`, `auto-download`) each start their own R or Python process when picked. Back stops it, so one process runs at a time.
+- **Container apps** run in a container that the app starts when picked. Back stops and removes it, so one container runs at a time.
+- **Shinylive apps** share one server for the suite, which starts at the first shinylive pick. Back leaves it running, and picking another shinylive app uses it again.
 
-Only one app runs at a time. No parallel runtimes, no duplicated processes, no extra installs.
+Only one app is on screen at a time, and the apps of a suite do not install anything twice.
 
 ## Theming a suite
 
@@ -253,7 +250,7 @@ my-suite/
 
 Without a `_brand.yml` at the root, the first app's styles the launcher, and the apps without one of their own use it too. See [Brand](customizations.html#brand) for the keys that are read, Bootswatch themes, and the settings that win over a brand.
 
-<figure><img class="only-light" src="../man/figures/brand-sources.svg" alt="A suite folder with a dark _brand.yml at its root and three apps. Alpha has a navy _brand.yml of its own; Beta and Gamma have none. Arrows show the root brand styling the launcher and the startup screens of Beta and Gamma, and Alpha's brand styling Alpha's startup screen. In the dark grey launcher, Alpha's card has a pink icon and Beta's and Gamma's have blue ones. Notes say that without a root _brand.yml, the first app's styles the launcher." style="width: 100%;" /><img class="only-dark" src="../man/figures/brand-sources-dark.svg" alt="A suite folder with a dark _brand.yml at its root and three apps. Alpha has a navy _brand.yml of its own; Beta and Gamma have none. Arrows show the root brand styling the launcher and the startup screens of Beta and Gamma, and Alpha's brand styling Alpha's startup screen. In the dark grey launcher, Alpha's card has a pink icon and Beta's and Gamma's have blue ones. Notes say that without a root _brand.yml, the first app's styles the launcher." style="width: 100%;" /><figcaption>An app's own _brand.yml styles its card and startup screens; the suite's styles everything else.</figcaption></figure>
+<figure><img class="only-light" src="../man/figures/brand-sources.svg" alt="The _brand.yml of the suite leads to the launcher and to the cards and startup screens of Beta and Gamma. Alpha's own file, apps/alpha/_brand.yml, leads to Alpha's card and startup screen." style="width: 100%;" /><img class="only-dark" src="../man/figures/brand-sources-dark.svg" alt="The _brand.yml of the suite leads to the launcher and to the cards and startup screens of Beta and Gamma. Alpha's own file, apps/alpha/_brand.yml, leads to Alpha's card and startup screen." style="width: 100%;" /><figcaption>An app's own <code>_brand.yml</code> styles its card and startup screen. The suite's styles everything else.</figcaption></figure>
 
 ## Building your own suite
 
