@@ -36,6 +36,21 @@ You need no signature to try an app on your own computer, or to give it to a few
 
 A signature says who made the app. It is not what lets an installed app trust an update: [automatic updates](auto-updates.html) have a key of their own.
 
+## Without a certificate {#without-a-certificate}
+
+You can give people the unsigned app. They get past the warning once, as [Troubleshooting for App Users](troubleshooting-app-users.html) shows.
+
+[Apptrope](https://apptrope.caffeinatedmath.com) is another way to give someone a Shiny app, and needs no developer certificate from you. It is a free desktop app for macOS, Windows and Linux that runs R and Python apps. You export your app from it as one `.apptrope` file. The other person opens that file in their copy of Apptrope, which checks that the file was not changed and installs what the app needs.
+
+| | shinytauri | Apptrope |
+|---|---|---|
+| **People install** | Your app | Apptrope, once. Then they open your file in it |
+| **They see** | An app with your name and icon, in a window of its own | Your app in a tab of Apptrope |
+| **Your certificate** | Needed to avoid the warning | Not needed |
+| **Internet at the first start** | Depends on the [strategy](runtime-strategies.html) | Needed, for R or Python and the packages |
+
+[Create and share a bundle](https://apptrope.caffeinatedmath.com/docs/sharing-bundles.html) has the steps, and the [Apptrope documentation](https://apptrope.caffeinatedmath.com/docs/index.html) the rest. Apptrope is still a preview. Its own installer is not signed for Windows yet, so Windows warns people once, when they install it.
+
 ## Turning signing on
 
 Add `sign = TRUE` to `export()`, or turn it on in `_shinytauri.yml`:

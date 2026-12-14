@@ -91,6 +91,13 @@ matrix.
 > Python apps work with all strategies on Linux via
 > [python-build-standalone][python-build-standalone].
 
+> **No developer certificate?** macOS blocks an unsigned app until the
+> user allows it, and Windows warns about it. [Apptrope][apptrope] is
+> another way to share a Shiny app, in R or Python, and needs no
+> certificate from you. You send one file, and people open it in Apptrope,
+> a free desktop app for macOS, Windows and Linux. Its
+> [documentation][apptrope-docs] shows how.
+
 ## Prerequisites
 
 These are required on the **build machine** (where you run `export()`).
@@ -189,6 +196,8 @@ AGPL (>= 3)
 [configuration]: https://r-pkg.thecoatlessprofessor.com/shinytauri/articles/configuration.html
 [runtime-strategies]: https://r-pkg.thecoatlessprofessor.com/shinytauri/articles/runtime-strategies.html
 [multi-app-suites]: https://r-pkg.thecoatlessprofessor.com/shinytauri/articles/multi-app-suites.html
+[apptrope]: https://apptrope.caffeinatedmath.com
+[apptrope-docs]: https://apptrope.caffeinatedmath.com/docs/index.html
 [code-signing]: https://r-pkg.thecoatlessprofessor.com/shinytauri/articles/code-signing.html
 [auto-updates]: https://r-pkg.thecoatlessprofessor.com/shinytauri/articles/auto-updates.html
 [github-actions]: https://r-pkg.thecoatlessprofessor.com/shinytauri/articles/github-actions.html

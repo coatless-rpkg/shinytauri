@@ -212,6 +212,8 @@ Without a signature, the system warns them the first time. Your own copy opens w
 
 These steps turn off a safety check for that app. People should only follow them for an app from someone they trust. [Troubleshooting for App Users](troubleshooting-app-users.html) is a page that you can send them.
 
+With a certificate you can [sign the app](code-signing.html). If you have none, there is [another way to share a Shiny app](code-signing.html#without-a-certificate), with Apptrope.
+
 ### Sign the app
 
 For an app that you give to the public, get a certificate and sign it:

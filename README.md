@@ -88,6 +88,15 @@ for the full decision matrix.
 > (Docker or Podman). Python apps work with all strategies on Linux via
 > [python-build-standalone](https://github.com/astral-sh/python-build-standalone).
 
+> **No developer certificate?** macOS blocks an unsigned app until the
+> user allows it, and Windows warns about it.
+> [Apptrope](https://apptrope.caffeinatedmath.com) is another way to
+> share a Shiny app, in R or Python, and needs no certificate from you.
+> You send one file, and people open it in Apptrope, a free desktop app
+> for macOS, Windows and Linux. Its
+> [documentation](https://apptrope.caffeinatedmath.com/docs/index.html)
+> shows how.
+
 ## Prerequisites
 
 These are required on the **build machine** (where you run `export()`).
