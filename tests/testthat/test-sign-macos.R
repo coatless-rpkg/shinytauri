@@ -408,3 +408,4 @@ test_that("a build that fails removes the keychain, and an unsigned one signs no
   expect_error(build(FALSE), class = "shinytauri_build_failed")
   expect_length(tools$log(), calls)
 })
+  expect_true(conf$bundle$macOS$hardenedRuntime)

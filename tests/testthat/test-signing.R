@@ -513,6 +513,9 @@ test_that("an unsigned build asks for an ad-hoc signature and hides the credenti
 
   macos <- jsonlite::read_json(file.path(out, "src-tauri", "tauri.conf.json"))$bundle$macOS
   expect_equal(macos$signingIdentity, "-")
+  # An app that was never signed must not lose what it could do, such as
+  # controlling other apps.
+  expect_false(macos$hardenedRuntime)
   expect_false(any(SIGNING_ENV_VARS %in% names(build_call(rec)$env)))
 })
 

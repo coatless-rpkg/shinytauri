@@ -49,7 +49,9 @@
 #'   `CSC_KEY_PASSWORD`, or from the keychain. The bundled R or Python is
 #'   signed as well. The app is notarized when the credentials for it are set:
 #'   `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD` and `APPLE_TEAM_ID`, or
-#'   `APPLE_API_KEY_ID`, `APPLE_API_KEY_PATH` and `APPLE_API_ISSUER`.
+#'   `APPLE_API_KEY_ID`, `APPLE_API_KEY_PATH` and `APPLE_API_ISSUER`. A signed
+#'   app runs under Apple's hardened runtime. It can use the camera and the
+#'   microphone, but not control other apps.
 #' * On Windows it comes from `signing.win`, or from `WIN_CSC_LINK` or
 #'   `CSC_LINK`.
 #' * On Linux, with `signing.linux.gpg_sign`, the AppImage is signed with the
