@@ -20,9 +20,9 @@
 #'   or `"container"`. Default `"shinylive"` when neither argument nor config
 #'   sets one.
 #' @param sign Logical. Whether to enable code signing for the built application.
-#'   Default is FALSE. Signing is not supported yet: `TRUE`, like `signing.sign` in
-#'   `_shinytauri.yml`, warns with class `shinytauri_sign_not_implemented`
-#'   and builds the app unsigned.
+#'   Default is FALSE, which leaves the choice to `signing.sign` in
+#'   `_shinytauri.yml`. [build_tauri_app()] says where the certificates and
+#'   passwords come from.
 #' @param platform Character vector. Target platforms: "win", "mac", "linux".
 #'   If NULL, uses `build.platforms` from `_shinytauri.yml`, then the
 #'   current platform. Tauri builds apps only for the system it runs on, so
@@ -161,9 +161,6 @@ export <- function(appdir, destdir, app_name = NULL, app_type = NULL,
   if (sign && build) {
     for (p in targets$platform) {
       validate_signing_config(config, platform = p, sign = sign)
-    }
-    if ("win" %in% targets$platform) {
-      check_config_certificate(config, base_dir = appdir)
     }
   }
 
@@ -352,7 +349,7 @@ export <- function(appdir, destdir, app_name = NULL, app_type = NULL,
 
       tauri_dir <- fs::path(destdir, "tauri-app")
 
-      built_app_dir <- without_repeated_update_url_warning(build_tauri_app(
+      built_app_dir <- without_repeated_warnings(build_tauri_app(
         app_dir = converted_app_dir,
         output_dir = tauri_dir,
         app_name = app_name,

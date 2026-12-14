@@ -2,24 +2,21 @@
 % Please edit documentation in R/config-paths.R
 \name{check_config_certificate}
 \alias{check_config_certificate}
-\title{Warn when the configured Windows signing certificate does not exist}
+\title{Stop when the configured Windows signing certificate does not exist}
 \usage{
-check_config_certificate(config, base_dir = NULL)
+check_config_certificate(config, call = parent.frame())
 }
 \arguments{
 \item{config}{List. The configuration, with paths already resolved.}
 
-\item{base_dir}{Character or \code{NULL}. The directory relative paths in
-\verb{_shinytauri.yml} were resolved against, named in the warning.}
+\item{call}{Environment. The function the error is reported from.}
 }
 \value{
-\code{TRUE} when the certificate is unset or exists, otherwise \code{FALSE}
-(invisibly).
+\code{TRUE}, invisibly, when the certificate is unset or exists.
+Otherwise stops with class \code{shinytauri_config_file_not_found}.
 }
 \description{
-\code{\link[=export]{export()}} calls this when it signs a Windows build, whether signing was
-turned on by the \code{sign} argument or by \code{signing.sign}. The key is kept, so
-electron-builder still fails on it rather than quietly building an
-unsigned installer.
+Tauri would find this only after it has compiled the app, so
+\code{\link[=resolve_windows_signing]{resolve_windows_signing()}} checks it first.
 }
 \keyword{internal}

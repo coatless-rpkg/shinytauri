@@ -44,9 +44,9 @@ or \code{"container"}. Default \code{"shinylive"} when neither argument nor conf
 sets one.}
 
 \item{sign}{Logical. Whether to enable code signing for the built application.
-Default is FALSE. Signing is not supported yet: \code{TRUE}, like \code{signing.sign} in
-\verb{_shinytauri.yml}, warns with class \code{shinytauri_sign_not_implemented}
-and builds the app unsigned.}
+Default is FALSE, which leaves the choice to \code{signing.sign} in
+\verb{_shinytauri.yml}. \code{\link[=build_tauri_app]{build_tauri_app()}} says where the certificates and
+passwords come from.}
 
 \item{platform}{Character vector. Target platforms: "win", "mac", "linux".
 If NULL, uses \code{build.platforms} from \verb{_shinytauri.yml}, then the

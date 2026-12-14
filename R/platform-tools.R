@@ -72,6 +72,31 @@ windows_installer_tools <- function() {
   )
 }
 
+#' Find signtool, which signs Windows programs
+#'
+#' Looks where Tauri looks: at `TAURI_WINDOWS_SIGNTOOL_PATH`, then in the
+#' newest Windows 10 or 11 SDK that the registry names.
+#'
+#' @return Character string. The path of `signtool.exe`, or `NULL`.
+#' @keywords internal
+find_signtool <- function() {
+  own <- env_value("TAURI_WINDOWS_SIGNTOOL_PATH")
+  if (!is.null(own)) {
+    return(if (names_a_file(own)) own)
+  }
+  key <- "HKLM\\SOFTWARE\\Microsoft\\Windows Kits\\Installed Roots"
+  result <- run_command_safe("reg", c("query", key, "/v", "KitsRoot10", "/reg:32"))
+  found <- regexec("KitsRoot10\\s+REG_SZ\\s+([^\r\n]+)", result$stdout, perl = TRUE)
+  root <- regmatches(result$stdout, found)[[1]]
+  if (result$status != 0 || length(root) < 2) {
+    return(NULL)
+  }
+  bin <- file.path(sub("[\\\\/]+$", "", trimws(root[[2]])), "bin")
+  versions <- list.files(bin, pattern = "^10(\\.[0-9]+)+$")
+  versions <- versions[order(numeric_version(versions), decreasing = TRUE)]
+  Find(file.exists, file.path(bin, c(versions, ""), detect_current_arch(), "signtool.exe"))
+}
+
 #' The installed WebView2 runtime version
 #'
 #' Reads `pv` from the WebView2 client key under EdgeUpdate: the 32-bit view

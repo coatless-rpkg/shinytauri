@@ -12,12 +12,15 @@
 #' that tauri-build leaves in the shared target folder is deleted before and
 #' after each build ([clear_resource_copy()]).
 #'
+#' A signed macOS build signs the programs and libraries in `resources/` first
+#' ([sign_macos_files()]), and has each built app checked
+#' ([check_macos_app()]).
+#'
 #' @param output_dir Character. The Tauri project directory.
 #' @param platform Character. The target platform. The callers have checked
 #'   with [check_tauri_build_host()] that it is this system.
 #' @param arch Character vector of target architectures.
-#' @param sign Logical whether to code-sign the build. Not supported
-#'   yet: the build is unsigned, as [warn_sign_and_updates()] has said.
+#' @param signing List from [open_signing()], or `NULL` for an unsigned build.
 #' @param config List. The effective configuration, or `NULL`.
 #' @param verbose Logical whether to show progress.
 #' @param identity List. The app's identity, from [tauri_identity()].
@@ -28,7 +31,7 @@
 #'   failed.
 #'
 #' @keywords internal
-build_for_platforms <- function(output_dir, platform, arch, sign = FALSE,
+build_for_platforms <- function(output_dir, platform, arch, signing = NULL,
                                 config = NULL, verbose = TRUE, identity, cli,
                                 icon = NULL) {
   tryCatch({
@@ -39,8 +42,18 @@ build_for_platforms <- function(output_dir, platform, arch, sign = FALSE,
     bundles <- build_bundles(platform, config)
     write_tauri_conf(output_dir, tauri_conf(identity$product_name, identity$app_slug,
                                             identity$version, identity$identifier,
-                                            config, bundles))
+                                            config, bundles, signing$conf))
     write_tauri_icons(output_dir, icon, config, cli, platform, verbose = verbose)
+    if (identical(signing$platform, "win") && !is.null(signing$certificate)) {
+      fs::file_copy(system.file("tauri", "sign-windows.ps1", package = "shinytauri",
+                                mustWork = TRUE),
+                    fs::path(output_dir, "src-tauri", "sign-windows.ps1"),
+                    overwrite = TRUE)
+    }
+    signs_mac <- identical(signing$platform, "mac")
+    if (signs_mac) {
+      sign_macos_files(fs::path(output_dir, "resources"), signing, verbose = verbose)
+    }
 
     triples <- unique(vapply(arch, function(a) rust_target_triple(platform, a), ""))
     rust <- rust_toolchain(config$rust$version)
@@ -57,11 +70,16 @@ build_for_platforms <- function(output_dir, platform, arch, sign = FALSE,
       # delete only warns, so it never replaces the build's own result.
       target_dir <- cargo_target_dir(identity$tauri_version, triple)
       clear_resource_copy(target_dir, triple)
-      tryCatch(
+      built <- tryCatch(
         tauri_build_bundles(output_dir, cli, triple, identity$tauri_version, bundles,
-                            locked, rust, dest, verbose = verbose),
+                            locked, rust, dest, env = signing$env, verbose = verbose),
         finally = clear_resource_copy(target_dir, triple)
       )
+      if (signs_mac) {
+        for (app in grep("\\.app$", built, value = TRUE)) {
+          check_macos_app(app, signing$identity)
+        }
+      }
     }
   }, error = function(e) {
     cli::cli_abort("Failed to build Tauri application", parent = e,
@@ -135,11 +153,13 @@ bundle_pattern <- function(kind) {
 #' @param rust List. The toolchain from [rust_toolchain()].
 #' @param dest Character. The folder to copy the bundles into. It is created
 #'   when missing.
+#' @param env Named character vector of values for the CLI's environment,
+#'   such as the signing credentials from [open_signing()], or `NULL`.
 #' @param verbose Logical. Whether to show the CLI's output.
 #' @return Character vector. The paths of the copies in `dest`.
 #' @keywords internal
 tauri_build_bundles <- function(output_dir, cli, triple, tauri_version, bundles,
-                                locked, rust, dest, verbose = TRUE) {
+                                locked, rust, dest, env = NULL, verbose = TRUE) {
   target_dir <- cargo_target_dir(tauri_version, triple)
   bundle_dir <- fs::path(target_dir, triple, "release", "bundle")
   if (fs::dir_exists(bundle_dir)) {
@@ -152,8 +172,8 @@ tauri_build_bundles <- function(output_dir, cli, triple, tauri_version, bundles,
   # `--ci` does not set CI, and the macOS disk image script reads only CI:
   # without CI=true it asks Finder to lay out the window, which waits on a
   # macOS permission prompt or fails. The cost is a plain window layout.
-  env <- c(rust_subprocess_env(rust, target_dir = target_dir) %||% "current",
-           CI = "true")
+  env <- tauri_cli_env(rust_subprocess_env(rust, target_dir = target_dir),
+                       c(CI = "true", env))
   run_tauri_cli(cli, args, output_dir, env = env, verbose = verbose)
 
   fs::dir_create(dest)

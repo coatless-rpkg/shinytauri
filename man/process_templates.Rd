@@ -11,7 +11,6 @@ process_templates(
   runtime_strategy = "shinylive",
   icon = NULL,
   config = NULL,
-  sign = FALSE,
   is_multi_app = FALSE,
   apps_manifest = NULL,
   platform = NULL,
@@ -32,9 +31,6 @@ process_templates(
 \item{icon}{Character path to icon file or NULL}
 
 \item{config}{List of configuration values from config file (optional)}
-
-\item{sign}{Logical whether the build is signed. Not used yet, since
-signing is not supported.}
 
 \item{is_multi_app}{Logical whether the project is a multi-app suite}
 

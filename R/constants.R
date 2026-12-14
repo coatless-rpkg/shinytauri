@@ -302,7 +302,10 @@ SHINYTAURI_DEFAULTS <- list(
       notarize = FALSE
     ),
     win = list(
-      certificate_file = NULL
+      certificate_file = NULL,
+      certificate_thumbprint = NULL,
+      timestamp_url = "http://timestamp.digicert.com",
+      sign_command = NULL
     ),
     linux = list(
       gpg_sign = FALSE

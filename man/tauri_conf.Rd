@@ -4,7 +4,15 @@
 \alias{tauri_conf}
 \title{The app's Tauri configuration}
 \usage{
-tauri_conf(product_name, app_slug, version, identifier, config, bundles)
+tauri_conf(
+  product_name,
+  app_slug,
+  version,
+  identifier,
+  config,
+  bundles,
+  signing = NULL
+)
 }
 \arguments{
 \item{product_name}{Character. The product name from
@@ -20,6 +28,9 @@ tauri_conf(product_name, app_slug, version, identifier, config, bundles)
 
 \item{bundles}{Character vector. The bundles to build, from
 \code{\link[=build_bundles]{build_bundles()}}.}
+
+\item{signing}{List. The \code{conf} of \code{\link[=open_signing]{open_signing()}}, with what a signed
+build adds under \code{macOS} and \code{windows}, or \code{NULL}.}
 }
 \value{
 A list for \code{\link[=write_tauri_conf]{write_tauri_conf()}}. Values that are JSON arrays are

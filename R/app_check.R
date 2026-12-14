@@ -334,9 +334,18 @@ app_check <- function(appdir = ".", app_type = NULL, runtime_strategy = NULL,
   # --- Check: Signing ---
   if (sign) {
     if (verbose) cli::cli_alert_info("Code signing: {.val enabled}")
-    # validate_signing_config emits warnings, doesn't error
-    for (p in platform) {
-      validate_signing_config(config, platform = p, sign = sign)
+    # export() stops on what makes signing fail, and warns about the rest.
+    for (p in intersect(platform, SHINYTAURI_DEFAULTS$valid_platforms)) {
+      signing <- catch_conditions(validate_signing_config(config, platform = p, sign = sign))
+      for (msg in signing$warnings) {
+        warnings <- c(warnings, msg)
+        if (verbose) cli::cli_alert_warning("Code signing: {msg}")
+      }
+      if (!is.null(signing$error)) {
+        msg <- conditionMessage(signing$error)
+        errors <- c(errors, msg)
+        if (verbose) cli::cli_alert_danger("Code signing: {msg}")
+      }
     }
   } else {
     info <- c(info, "Code signing: disabled")
@@ -381,8 +390,7 @@ app_check <- function(appdir = ".", app_type = NULL, runtime_strategy = NULL,
   }
 
   # --- Check: Other files named in the config ---
-  # export() warns about these and builds without them. It also warns about a
-  # missing Windows certificate when it signs a Windows build.
+  # export() warns about these and builds without them.
   for (entry in missing_config_files(config)) {
     shown <- paste(format(entry$path), collapse = " ")
     if (is.null(entry$id)) {
@@ -393,13 +401,6 @@ app_check <- function(appdir = ".", app_type = NULL, runtime_strategy = NULL,
                                      " not found: ", shown))
       if (verbose) cli::cli_alert_warning("{.field {entry$field}} file of app {.val {entry$id}} not found: {.path {shown}}")
     }
-  }
-  cert <- config_value(config, c("signing", "win", "certificate_file"))
-  if (sign && "win" %in% platform && !is.null(cert) &&
-      !config_file_exists(cert)) {
-    shown <- paste(format(cert), collapse = " ")
-    warnings <- c(warnings, paste0("signing.win.certificate_file file not found: ", shown))
-    if (verbose) cli::cli_alert_warning("{.field signing.win.certificate_file} file not found: {.path {shown}}")
   }
 
   # --- Check: Installer license ---

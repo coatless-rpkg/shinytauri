@@ -1180,20 +1180,29 @@ rust:
 ## Set sign to true for distribution builds.
 ## macOS requires an Apple Developer account ($99/year) for code signing
 ## and notarization. Without it, Gatekeeper will block the app.
-## Secrets are provided via environment variables:
-##   APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD, APPLE_TEAM_ID (macOS)
-##   CSC_LINK, CSC_KEY_PASSWORD (macOS/Windows certificate)
-##   GPG_KEY (Linux)
+## Secrets never go in this file. Set environment variables instead:
+##   CSC_LINK, CSC_KEY_PASSWORD (the certificate, for macOS or Windows: a path
+##     or base64 text; macOS can also use one in the keychain)
+##   APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD, APPLE_TEAM_ID (macOS notarization)
+##   or APPLE_API_KEY_ID, APPLE_API_KEY_PATH, APPLE_API_ISSUER
+##   GPG_KEY, APPIMAGETOOL_SIGN_PASSPHRASE (the AppImage: a key ID)
+##   TAURI_SIGNING_RPM_KEY, TAURI_SIGNING_RPM_KEY_PASSPHRASE (the rpm: a key)
 # signing:
 #   sign: false
 #   mac:
-#     identity: null            # "Developer ID Application: Your Name (TEAMID)"
+#     identity: null            # "Developer ID Application: Your Name (TEAMID)"; null finds it
 #     team_id: null             # Apple Team ID
-#     notarize: false           # Notarize for Gatekeeper
+#     # The app is notarized whenever the variables above are set. true warns
+#     # when they are not.
+#     notarize: false
 #   win:
-#     certificate_file: null    # Path to .pfx certificate, relative to this file
+#     # The first of these three that is set signs the app.
+#     sign_command: null          # e.g. "mysigner sign %1"; %1 is the file to sign
+#     certificate_thumbprint: null  # SHA-1 hash of a certificate in the Windows store
+#     certificate_file: null      # Path to .pfx certificate, relative to this file
+#     timestamp_url: "http://timestamp.digicert.com"
 #   linux:
-#     gpg_sign: false           # GPG-sign AppImage
+#     gpg_sign: false           # Sign the AppImage and the rpm; a deb cannot be signed
 
 ## Installers
 ## The Windows installers are a wizard that asks where to install the app.

@@ -37,7 +37,8 @@ the formats in \code{build.formats} that this system does not build.}
 \value{
 A list: \code{platform}, the targets without repeats; \code{identity}, from
 \code{\link[=tauri_identity]{tauri_identity()}}; \code{config}, with \code{app.author} and \code{build.formats}
-normalized; and \code{cli}, the path of the Tauri CLI.
+normalized; \code{cli}, the path of the Tauri CLI; and \code{signing}, from
+\code{\link[=open_signing]{open_signing()}}, or \code{NULL} for an unsigned build.
 }
 \description{
 \code{\link[=build_tauri_app]{build_tauri_app()}} and \code{\link[=build_multi_app]{build_multi_app()}} both run these steps, in this
@@ -48,7 +49,7 @@ with its own error rather than in \code{\link[=rust_target_triple]{rust_target_t
 target left is then this system, so repeats are dropped.
 \item \code{\link[=tauri_identity]{tauri_identity()}}, then \code{\link[=check_container_settings]{check_container_settings()}} when \code{container}
 is \code{TRUE}.
-\item \code{\link[=warn_sign_and_updates]{warn_sign_and_updates()}}.
+\item \code{\link[=warn_updates]{warn_updates()}}.
 \item \code{app.author}, normalized once, since \code{\link[=process_templates]{process_templates()}} and
 \code{\link[=tauri_conf]{tauri_conf()}} both read it and a malformed value should warn once.
 \item \code{build.formats}, checked again with \code{\link[=check_build_formats]{check_build_formats()}} for a config
@@ -57,6 +58,9 @@ that did not come from a file, then \code{\link[=check_msi_limits]{check_msi_lim
 \item \code{\link[=validate_rust_toolchain]{validate_rust_toolchain()}} for each target's Rust triple,
 \code{\link[=ensure_tauri_cli]{ensure_tauri_cli()}} and \code{\link[=validate_platform_build_tools]{validate_platform_build_tools()}}, which on
 Linux also checks the app indicator library when \code{tray.enabled} is true.
+\item For a signed build, \code{\link[=resolve_signing]{resolve_signing()}} before those three, and
+\code{\link[=open_signing]{open_signing()}} last. The caller passes the result to \code{\link[=close_signing]{close_signing()}}
+when it ends.
 }
 }
 \keyword{internal}

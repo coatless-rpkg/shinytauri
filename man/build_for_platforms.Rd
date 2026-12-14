@@ -8,7 +8,7 @@ build_for_platforms(
   output_dir,
   platform,
   arch,
-  sign = FALSE,
+  signing = NULL,
   config = NULL,
   verbose = TRUE,
   identity,
@@ -24,8 +24,7 @@ with \code{\link[=check_tauri_build_host]{check_tauri_build_host()}} that it is 
 
 \item{arch}{Character vector of target architectures.}
 
-\item{sign}{Logical whether to code-sign the build. Not supported
-yet: the build is unsigned, as \code{\link[=warn_sign_and_updates]{warn_sign_and_updates()}} has said.}
+\item{signing}{List from \code{\link[=open_signing]{open_signing()}}, or \code{NULL} for an unsigned build.}
 
 \item{config}{List. The effective configuration, or \code{NULL}.}
 
@@ -54,5 +53,10 @@ several architectures, into \verb{<output_dir>/dist/<Rust target>}, since the
 two Mac builds both make \verb{<productName>.app}. The copy of the resources
 that tauri-build leaves in the shared target folder is deleted before and
 after each build (\code{\link[=clear_resource_copy]{clear_resource_copy()}}).
+}
+\details{
+A signed macOS build signs the programs and libraries in \verb{resources/} first
+(\code{\link[=sign_macos_files]{sign_macos_files()}}), and has each built app checked
+(\code{\link[=check_macos_app]{check_macos_app()}}).
 }
 \keyword{internal}

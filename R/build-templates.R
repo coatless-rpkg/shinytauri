@@ -20,8 +20,6 @@
 #' @param runtime_strategy Character resolved runtime strategy
 #' @param icon Character path to icon file or NULL
 #' @param config List of configuration values from config file (optional)
-#' @param sign Logical whether the build is signed. Not used yet, since
-#'   signing is not supported.
 #' @param is_multi_app Logical whether the project is a multi-app suite
 #' @param apps_manifest List of the suite's app manifest entries, or NULL
 #' @param platform Character vector of target platforms, used to check that
@@ -37,7 +35,7 @@
 #' @keywords internal
 process_templates <- function(output_dir, app_name, app_type,
                               runtime_strategy = "shinylive",
-                              icon = NULL, config = NULL, sign = FALSE,
+                              icon = NULL, config = NULL,
                               is_multi_app = FALSE, apps_manifest = NULL,
                               platform = NULL, verbose = TRUE,
                               suite_root = NULL, brand = NULL) {

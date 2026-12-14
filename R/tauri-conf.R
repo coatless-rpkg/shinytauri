@@ -84,11 +84,13 @@ build_bundles <- function(platform, config = NULL) {
 #' @param config List. The effective configuration.
 #' @param bundles Character vector. The bundles to build, from
 #'   [build_bundles()].
+#' @param signing List. The `conf` of [open_signing()], with what a signed
+#'   build adds under `macOS` and `windows`, or `NULL`.
 #' @return A list for [write_tauri_conf()]. Values that are JSON arrays are
 #'   wrapped in [I()], so an array of one item stays an array.
 #' @keywords internal
 tauri_conf <- function(product_name, app_slug, version, identifier, config,
-                       bundles) {
+                       bundles, signing = NULL) {
   metadata <- app_metadata(config)
   license_file <- installer_license_path(config$installer$license_file, bundles)
   per_machine <- config$installer$per_machine
@@ -120,10 +122,10 @@ tauri_conf <- function(product_name, app_slug, version, identifier, config,
     licenseFile = if (!is.null(license_file)) paste0("../", license_file),
     macOS = list(
       minimumSystemVersion = "15.0",
-      signingIdentity = "-",
+      signingIdentity = signing$macOS$signingIdentity %||% "-",
       entitlements = "entitlements.plist"
     ),
-    windows = windows,
+    windows = c(windows, signing$windows),
     linux = list(appimage = list(bundleMediaFramework = FALSE))
   )
 
@@ -229,8 +231,8 @@ write_cargo_toml <- function(output_dir, tauri_version) {
 #' @return The [processx::run()] result, invisibly. Stops with class
 #'   `shinytauri_tauri_cli_failed` when the CLI exits with another status
 #'   than 0, naming the command and, when its output was not shown, giving
-#'   the last 20 lines of it. A failed msi gets the hint of
-#'   [msi_failure_hint()].
+#'   the last 20 lines of it, without secrets ([mask_secrets()]). A failed
+#'   msi gets the hint of [msi_failure_hint()].
 #' @keywords internal
 run_tauri_cli <- function(cli, args, project_dir, env = "current",
                           verbose = TRUE) {
@@ -241,7 +243,8 @@ run_tauri_cli <- function(cli, args, project_dir, env = "current",
     cli::cli_abort(c(
       "{.code {command}} failed with exit status {result$status}.",
       if (!verbose) {
-        local_r_output_bullets(result$stderr, "Last lines of its output:", n = 20)
+        local_r_output_bullets(mask_secrets(result$stderr),
+                               "Last lines of its output:", n = 20)
       },
       "i" = msi_failure_hint(args, result$stderr),
       "i" = "Fix what it reports, then try again.",

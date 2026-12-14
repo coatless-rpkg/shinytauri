@@ -238,28 +238,23 @@ check_unused_icons <- function(config, platform) {
   invisible(unused)
 }
 
-#' Warn when the configured Windows signing certificate does not exist
+#' Stop when the configured Windows signing certificate does not exist
 #'
-#' [export()] calls this when it signs a Windows build, whether signing was
-#' turned on by the `sign` argument or by `signing.sign`. The key is kept, so
-#' electron-builder still fails on it rather than quietly building an
-#' unsigned installer.
+#' Tauri would find this only after it has compiled the app, so
+#' [resolve_windows_signing()] checks it first.
 #'
 #' @param config List. The configuration, with paths already resolved.
-#' @param base_dir Character or `NULL`. The directory relative paths in
-#'   `_shinytauri.yml` were resolved against, named in the warning.
-#' @return `TRUE` when the certificate is unset or exists, otherwise `FALSE`
-#'   (invisibly).
+#' @param call Environment. The function the error is reported from.
+#' @return `TRUE`, invisibly, when the certificate is unset or exists.
+#'   Otherwise stops with class `shinytauri_config_file_not_found`.
 #' @keywords internal
-check_config_certificate <- function(config, base_dir = NULL) {
+check_config_certificate <- function(config, call = parent.frame()) {
   cert <- config_value(config, c("signing", "win", "certificate_file"))
-  if (is.null(cert) || config_file_exists(cert)) {
-    return(invisible(TRUE))
+  if (!is.null(cert) && !config_file_exists(cert)) {
+    signal_missing_config_file("signing.win.certificate_file", cert,
+                               error = TRUE, call = call)
   }
-  signal_missing_config_file("signing.win.certificate_file", cert,
-                             consequence = "Signing the Windows build will fail.",
-                             base_dir = base_dir)
-  invisible(FALSE)
+  invisible(TRUE)
 }
 
 #' Find the optional configured files that do not exist

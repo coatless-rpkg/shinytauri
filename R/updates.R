@@ -405,18 +405,21 @@ check_update_settings <- function(config) {
   invisible(config)
 }
 
-#' Run a build call without repeating the `http://` address warning
+#' Run a build call without repeating warnings
 #'
 #' [export()] wraps its call to [build_tauri_app()] or `build_multi_app()`
-#' in this, since its [read_config()] has already given the warning. Only
-#' that warning class is muffled.
+#' in this, since its [read_config()] has already warned about an `http://`
+#' address for updates, and its [validate_signing_config()] about the signing
+#' credentials. Only those two warning classes are muffled.
 #'
 #' @param expr The build call.
 #' @return The value of `expr`.
 #' @keywords internal
-without_repeated_update_url_warning <- function(expr) {
+without_repeated_warnings <- function(expr) {
+  muffle <- function(w) invokeRestart("muffleWarning")
   withCallingHandlers(
     expr,
-    shinytauri_insecure_update_url = function(w) invokeRestart("muffleWarning")
+    shinytauri_insecure_update_url = muffle,
+    shinytauri_signing_warning = muffle
   )
 }

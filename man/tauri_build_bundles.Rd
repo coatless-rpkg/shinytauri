@@ -13,6 +13,7 @@ tauri_build_bundles(
   locked,
   rust,
   dest,
+  env = NULL,
   verbose = TRUE
 )
 }
@@ -37,6 +38,9 @@ tauri_build_bundles(
 
 \item{dest}{Character. The folder to copy the bundles into. It is created
 when missing.}
+
+\item{env}{Named character vector of values for the CLI's environment,
+such as the signing credentials from \code{\link[=open_signing]{open_signing()}}, or \code{NULL}.}
 
 \item{verbose}{Logical. Whether to show the CLI's output.}
 }

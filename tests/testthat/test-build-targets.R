@@ -202,20 +202,18 @@ test_that("export() checks signing for each platform in build.platforms", {
   appdir <- local_targets_app(list(
     build = list(platforms = "win"), signing = list(sign = TRUE)
   ))
-  withr::local_envvar(WIN_CSC_LINK = NA, CSC_LINK = NA)
-  expect_warning(
+  local_signing_env(CSC_KEY_PASSWORD = "secret")
+  expect_error(
     export(appdir, withr::local_tempdir(), overwrite = TRUE, verbose = FALSE),
-    "Windows: no signing certificate"
+    class = "shinytauri_signing_certificate_missing"
   )
 
   appdir <- local_targets_app(list(
     build = list(platforms = "win"),
     signing = list(sign = TRUE, win = list(certificate_file = "certs/missing.pfx"))
   ))
-  withr::local_envvar(WIN_CSC_KEY_PASSWORD = NA, CSC_KEY_PASSWORD = "secret")
-  expect_warning(
+  expect_error(
     export(appdir, withr::local_tempdir(), overwrite = TRUE, verbose = FALSE),
-    "signing.win.certificate_file",
     class = "shinytauri_config_file_not_found"
   )
 })

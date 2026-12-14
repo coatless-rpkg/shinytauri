@@ -36,8 +36,28 @@
 #'   system are skipped. They are copied into
 #'   `<output_dir>/dist`, or, for several architectures, into
 #'   `<output_dir>/dist/<Rust target>`, such as `dist/x86_64-apple-darwin`.
-#' * Neither code signing nor automatic updates: `sign = TRUE` and
-#'   `updates.enabled` warn, and the app is built without them.
+#' * Without automatic updates: `updates.enabled` warns, and the app is built
+#'   without them.
+#'
+#' @section Code signing:
+#' With `sign = TRUE` the build uses the settings in `signing` and reads
+#' certificates and passwords from environment variables, by Tauri's names or
+#' by those of electron-builder. No password is written into the project.
+#' What is missing stops the build before it writes anything, with a class
+#' such as `shinytauri_signing_no_identity`.
+#' * On macOS the certificate comes from `CSC_LINK` (a path or base64 text) and
+#'   `CSC_KEY_PASSWORD`, or from the keychain. The bundled R or Python is
+#'   signed as well. The app is notarized when the credentials for it are set:
+#'   `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD` and `APPLE_TEAM_ID`, or
+#'   `APPLE_API_KEY_ID`, `APPLE_API_KEY_PATH` and `APPLE_API_ISSUER`.
+#' * On Windows it comes from `signing.win`, or from `WIN_CSC_LINK` or
+#'   `CSC_LINK`.
+#' * On Linux, with `signing.linux.gpg_sign`, the AppImage is signed with the
+#'   key that `GPG_KEY` names, and an rpm with the one in
+#'   `TAURI_SIGNING_RPM_KEY`. A deb stays unsigned.
+#'
+#' Without `sign` those variables are ignored. A macOS app then gets an ad-hoc
+#' signature, which names nobody but which macOS needs to run it.
 #'
 #' @param app_dir Character string. Path to the converted Shiny/shinylive application.
 #' @param output_dir Character string. Path where the built Tauri app will be saved.
@@ -67,8 +87,8 @@
 #'   `icons.mac` (an `.icns` file) or `icons.win` (an `.ico` file) for that
 #'   system's icon; one that does not exist is left out with a warning.
 #' @param sign Logical. Whether to enable code signing for the built application.
-#'   Default is FALSE. Signing is not supported yet: `TRUE` warns with class
-#'   `shinytauri_sign_not_implemented` and builds the app unsigned.
+#'   Default is FALSE. See the section on code signing. The `signing.sign` key
+#'   of `config` is not read here; [export()] reads it.
 #' @param config List. Configuration from _shinytauri.yml file (optional). Used for
 #'   template variables like window dimensions, port, and app version. File
 #'   paths in it, such as `splash.image`, `tray.icon`,
@@ -148,6 +168,7 @@ build_tauri_app <- function(app_dir, output_dir, app_name = NULL, app_type = "r-
   identity <- front$identity
   config <- front$config
   cli <- front$cli
+  on.exit(close_signing(front$signing), add = TRUE)
 
   check_output_dir(output_dir, overwrite, verbose)
   fs::dir_create(output_dir, recurse = TRUE)
@@ -164,12 +185,12 @@ build_tauri_app <- function(app_dir, output_dir, app_name = NULL, app_type = "r-
 
     process_templates(output_dir, app_name, app_type,
                       runtime_strategy = runtime_strategy,
-                      icon = icon, config = config, sign = sign,
+                      icon = icon, config = config,
                       platform = platform, verbose = verbose)
 
-    build_for_platforms(output_dir, platform, arch, sign = sign, config = config,
-                        verbose = verbose, identity = identity, cli = cli,
-                        icon = icon)
+    build_for_platforms(output_dir, platform, arch, signing = front$signing,
+                        config = config, verbose = verbose, identity = identity,
+                        cli = cli, icon = icon)
     validate_build_output(output_dir, build_bundles(platform, config))
   }, error = function(e) {
     # build_for_platforms() has wrapped its own failures already.
@@ -186,23 +207,14 @@ build_tauri_app <- function(app_dir, output_dir, app_name = NULL, app_type = "r-
 
 #' Warn about the settings a build leaves out
 #'
-#' Code signing and automatic updates are not supported yet:
-#' [build_tauri_app()] and [build_multi_app()] build the app without them,
-#' and say so here.
+#' Automatic updates are not supported yet: [build_tauri_app()] and
+#' [build_multi_app()] build the app without them, and say so here.
 #'
-#' @param sign Logical. The build's `sign` argument.
 #' @param config List. The effective configuration, or `NULL`.
 #' @return `NULL`, invisibly. Warns with class
-#'   `shinytauri_sign_not_implemented` when `sign` is `TRUE`, and with class
 #'   `shinytauri_updates_not_implemented` when `updates.enabled` is `TRUE`.
 #' @keywords internal
-warn_sign_and_updates <- function(sign, config) {
-  if (isTRUE(sign)) {
-    cli::cli_warn(c(
-      "{.arg sign} is ignored: code signing is not supported yet.",
-      "i" = "The app is built unsigned."
-    ), class = "shinytauri_sign_not_implemented")
-  }
+warn_updates <- function(config) {
   if (isTRUE(config$updates$enabled)) {
     cli::cli_warn(c(
       "{.field updates.enabled} is ignored: automatic updates are not supported yet.",
@@ -221,7 +233,7 @@ warn_sign_and_updates <- function(sign, config) {
 #'   target left is then this system, so repeats are dropped.
 #' * [tauri_identity()], then [check_container_settings()] when `container`
 #'   is `TRUE`.
-#' * [warn_sign_and_updates()].
+#' * [warn_updates()].
 #' * `app.author`, normalized once, since [process_templates()] and
 #'   [tauri_conf()] both read it and a malformed value should warn once.
 #' * `build.formats`, checked again with [check_build_formats()] for a config
@@ -230,6 +242,9 @@ warn_sign_and_updates <- function(sign, config) {
 #' * [validate_rust_toolchain()] for each target's Rust triple,
 #'   [ensure_tauri_cli()] and [validate_platform_build_tools()], which on
 #'   Linux also checks the app indicator library when `tray.enabled` is true.
+#' * For a signed build, [resolve_signing()] before those three, and
+#'   [open_signing()] last. The caller passes the result to [close_signing()]
+#'   when it ends.
 #'
 #' @param platform Character vector. The target platforms.
 #' @param arch Character vector. The target architectures.
@@ -243,7 +258,8 @@ warn_sign_and_updates <- function(sign, config) {
 #' @param call Environment. The call to name in the host and container errors.
 #' @return A list: `platform`, the targets without repeats; `identity`, from
 #'   [tauri_identity()]; `config`, with `app.author` and `build.formats`
-#'   normalized; and `cli`, the path of the Tauri CLI.
+#'   normalized; `cli`, the path of the Tauri CLI; and `signing`, from
+#'   [open_signing()], or `NULL` for an unsigned build.
 #' @keywords internal
 tauri_front_steps <- function(platform, arch, config, app_name, sign = FALSE,
                               container = FALSE, verbose = TRUE,
@@ -256,7 +272,7 @@ tauri_front_steps <- function(platform, arch, config, app_name, sign = FALSE,
     check_container_settings(config, identity$app_slug, call = call)
   }
 
-  warn_sign_and_updates(sign, config)
+  warn_updates(config)
   if (!is.null(config$app$author)) {
     config$app$author <- normalize_app_author(config$app$author)
   }
@@ -271,6 +287,7 @@ tauri_front_steps <- function(platform, arch, config, app_name, sign = FALSE,
   }
   check_msi_limits(bundles, app_name, config)
   warn_installer_settings(bundles, app_name, config)
+  signing <- if (isTRUE(sign)) resolve_signing(config, platform, call = call)
 
   triples <- unique(vapply(arch, function(a) rust_target_triple(platform, a), ""))
   validate_rust_toolchain(triples, config)
@@ -278,7 +295,8 @@ tauri_front_steps <- function(platform, arch, config, app_name, sign = FALSE,
   validate_platform_build_tools(platform, arch = arch,
                                 tray = isTRUE(config$tray$enabled))
 
-  list(platform = platform, identity = identity, config = config, cli = cli)
+  list(platform = platform, identity = identity, config = config, cli = cli,
+       signing = open_signing(signing, verbose = verbose))
 }
 
 #' Stop on, or clear, an existing build output folder
