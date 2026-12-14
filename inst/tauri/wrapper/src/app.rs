@@ -27,8 +27,8 @@ use crate::backend::{self, Backend, Discoveries, StartError};
 use crate::commands;
 use crate::config::{
     self, ANSWERS_ENV, ConfigError, DEVTOOLS_ENV, HOME_ENV, NO_OPEN_ENV, QUIT_ANSWER_ENV,
-    QuitAnswer, RESOURCES_ENV, ShellConfig, ShellSettings, THEME_ENV, UPDATE_FEED_ENV, WindowSize,
-    WindowTheme, load_config, resolve_resources_dir,
+    QuitAnswer, R_ON_PAGE_ENV, RESOURCES_ENV, ShellConfig, ShellSettings, THEME_ENV,
+    UPDATE_FEED_ENV, WindowSize, WindowTheme, load_config, resolve_resources_dir,
 };
 use crate::crash::crash_observer;
 use crate::debug::{self, Level, mark};
@@ -89,6 +89,9 @@ pub struct AppState {
     pub(crate) open_devtools: bool,
     /// The main window's theme from `SHINYTAURI_THEME`, else the system's.
     pub(crate) window_theme: Option<WindowTheme>,
+    /// Run shinylive's R on the page's thread on any macOS.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    pub(crate) r_on_page: bool,
     /// Saves the main window's size and place. Set just before
     /// the window is built; never when the settings were refused.
     pub(crate) window_saver: OnceLock<Arc<Saver>>,
@@ -260,7 +263,7 @@ pub fn run() {
     // SAFETY: first of all, so no other thread exists.
     #[cfg(target_os = "linux")]
     unsafe {
-        crate::wasm_compiler::use_one_thread_if_old();
+        crate::wasm_compiler::wait_for_an_old_compiler();
     }
     // Resource Usage's uptime counts from here.
     usage::start_clock();
@@ -289,6 +292,7 @@ pub fn run() {
     let open_devtools =
         config::devtools_requested(env::var(DEVTOOLS_ENV).ok().as_deref(), from_cargo);
     let window_theme = config::window_theme(env::var(THEME_ENV).ok().as_deref(), from_cargo);
+    let r_on_page = config::r_on_page(env::var(R_ON_PAGE_ENV).ok().as_deref(), from_cargo);
     let home = config::wrapper_home(env::var_os(HOME_ENV).as_deref(), from_cargo);
 
     let log = StatusLog::new();
@@ -457,6 +461,7 @@ pub fn run() {
         no_open,
         open_devtools,
         window_theme,
+        r_on_page,
         window_saver: OnceLock::new(),
         app_name,
         app_version,

@@ -43,6 +43,8 @@ pub const THEME_ENV: &str = "SHINYTAURI_THEME";
 pub const UPDATE_FEED_ENV: &str = "SHINYTAURI_UPDATE_FEED";
 /// The file an update feed serves.
 const FEED_FILE: &str = "latest.json";
+/// Runs shinylive's R on the page's thread on any macOS; see [`r_on_page`].
+pub const R_ON_PAGE_ENV: &str = "SHINYTAURI_R_ON_PAGE";
 
 /// The start-up limit when `startup_timeout` gives none.
 pub(crate) const DEFAULT_STARTUP_TIMEOUT_MS: u64 = 180_000;
@@ -685,6 +687,13 @@ pub fn update_feed(env: Option<&str>, from_cargo_output: bool) -> Option<Url> {
     }
 }
 
+/// Whether `SHINYTAURI_R_ON_PAGE=1` asks to run shinylive's R on the page's
+/// thread on a macOS that does not need it: only when the binary runs from a
+/// cargo output folder. It lets a test on an older macOS cover that.
+pub fn r_on_page(env: Option<&str>, from_cargo_output: bool) -> bool {
+    from_cargo_output && env == Some("1")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1093,6 +1102,16 @@ mod tests {
         }
         assert_eq!(window_theme(Some("dark"), false), None);
         assert_eq!(window_theme(Some("light"), false), None);
+    }
+
+    #[test]
+    fn only_a_cargo_build_can_be_told_to_run_r_on_the_page() {
+        assert_eq!(R_ON_PAGE_ENV, "SHINYTAURI_R_ON_PAGE");
+        assert!(r_on_page(Some("1"), true));
+        for env in [None, Some(""), Some("0"), Some("true")] {
+            assert!(!r_on_page(env, true), "{env:?}");
+        }
+        assert!(!r_on_page(Some("1"), false));
     }
 
     /// A home that is a full path on the system the tests run on.
