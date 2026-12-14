@@ -1112,18 +1112,18 @@ fn real_r_install_never_sees_the_elapsed_timeout_variable() {
     assert!(kept.iter().all(|value| value == "5"), "{kept:?}");
 }
 
-/// The Windows row: a library whose name holds `%PATH%` reaches R as written,
-/// as the argument after the check's and the probe's code and in an install,
-/// whose code file is in a temporary folder named the same way, so `cmd.exe`,
-/// through which `Rscript.exe` passes its arguments, must leave `%PATH%` alone
-/// in both.
+/// The Windows row: a library whose name holds a percent sign reaches R as
+/// written, as the argument after the check's and the probe's code and in an
+/// install, whose code file is in a temporary folder named the same way. A
+/// name that holds a whole variable, such as `%PATH%`, does not: `cmd.exe`,
+/// through which `Rscript.exe` passes its arguments, puts the value in.
 #[cfg(windows)]
 #[tokio::test]
-async fn a_library_named_with_percent_path_reaches_r_as_written() {
+async fn a_library_named_with_a_percent_sign_reaches_r_as_written() {
     let Some(r) = rscript() else { return };
     let repo = local_repo();
-    let lib = repo.dir.path().join("lib %PATH% x");
-    let temp = repo.dir.path().join("tmp %PATH% x");
+    let lib = repo.dir.path().join("lib 50% x");
+    let temp = repo.dir.path().join("tmp 50% x");
     fs::create_dir(&temp).expect("the installs' temporary folder");
     let echo = r
         .clone()
