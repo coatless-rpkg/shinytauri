@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use serde::Deserialize;
 use serde::de::{self, Deserializer, IgnoredAny, MapAccess, SeqAccess, Visitor};
 use serde_json::Value;
+use url::Url;
 
 use crate::debug::{self, Level};
 use crate::preferences::{app_dir, slug_or_default};
@@ -37,6 +38,11 @@ pub const DEVTOOLS_ENV: &str = "SHINYTAURI_DEVTOOLS";
 /// `light` or `dark`: the main window's theme, in a binary that runs from a
 /// cargo output folder.
 pub const THEME_ENV: &str = "SHINYTAURI_THEME";
+/// The address of a local feed, which `run_tauri_app()` sets to rehearse an
+/// update check, in a binary that runs from a cargo output folder.
+pub const UPDATE_FEED_ENV: &str = "SHINYTAURI_UPDATE_FEED";
+/// The file an update feed serves.
+const FEED_FILE: &str = "latest.json";
 
 /// The start-up limit when `startup_timeout` gives none.
 pub(crate) const DEFAULT_STARTUP_TIMEOUT_MS: u64 = 180_000;
@@ -76,6 +82,10 @@ pub struct ShellConfig {
     /// The About text; read as `menu` is.
     #[serde(default)]
     pub about: Option<Value>,
+    /// The update settings, which the file has only when updates are on;
+    /// read as `menu` is.
+    #[serde(default)]
+    pub updates: Option<Value>,
 }
 
 /// Which backend serves the app.
@@ -231,24 +241,50 @@ pub struct AboutSettings {
     pub copyright: Option<String>,
 }
 
-/// The menu, tray and About settings of a run.
+/// How an app with updates turned on looks for them. A missing member takes
+/// upstream's default (`R/constants.R`).
+#[derive(Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(default)]
+pub struct UpdateSettings {
+    /// Look for an update shortly after the app has started.
+    pub check_on_startup: bool,
+    /// Download an update as soon as it is found.
+    pub auto_download: bool,
+    /// Install a downloaded update when the app quits.
+    pub auto_install: bool,
+}
+
+impl Default for UpdateSettings {
+    fn default() -> Self {
+        UpdateSettings {
+            check_on_startup: true,
+            auto_download: false,
+            auto_install: false,
+        }
+    }
+}
+
+/// The menu, tray, About and update settings of a run.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ShellSettings {
     pub menu: MenuSettings,
     pub tray: TraySettings,
     pub about: AboutSettings,
+    /// `None` when updates are off.
+    pub updates: Option<UpdateSettings>,
 }
 
-/// The menu, tray and About settings of `cfg`, and the WARN texts for the
-/// sections that do not parse. Such a section takes its defaults,
-/// as a missing one does with no text. The texts are returned, not logged,
-/// as [`log_settings`] returns its own.
+/// The menu, tray, About and update settings of `cfg`, and the WARN texts for
+/// the sections that do not parse. Such a section takes its defaults, which
+/// for `updates` means off, as a missing one does with no text. The texts are
+/// returned, not logged, as [`log_settings`] returns its own.
 pub fn shell_settings(cfg: &ShellConfig) -> (ShellSettings, Vec<String>) {
     let mut warnings = Vec::new();
     let settings = ShellSettings {
         menu: section("menu", cfg.menu.as_ref(), &mut warnings),
         tray: section("tray", cfg.tray.as_ref(), &mut warnings),
         about: section("about", cfg.about.as_ref(), &mut warnings),
+        updates: section("updates", cfg.updates.as_ref(), &mut warnings),
     };
     (settings, warnings)
 }
@@ -633,6 +669,22 @@ pub fn window_theme(env: Option<&str>, from_cargo_output: bool) -> Option<Window
     }
 }
 
+/// The feed `SHINYTAURI_UPDATE_FEED` names, its `latest.json` added when the
+/// address is a folder's: only when the binary runs from a cargo output
+/// folder, and only a web address. An installed app always asks the address
+/// it was built with.
+pub fn update_feed(env: Option<&str>, from_cargo_output: bool) -> Option<Url> {
+    let feed = env
+        .filter(|_| from_cargo_output)
+        .and_then(|text| Url::parse(text).ok())
+        .filter(|url| matches!(url.scheme(), "http" | "https"))?;
+    if feed.path().ends_with('/') {
+        feed.join(FEED_FILE).ok()
+    } else {
+        Some(feed)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1014,6 +1066,23 @@ mod tests {
 
     /// A bundle ignores the variable, as it does every other test
     /// variable.
+    /// An installed app never takes a feed from its environment.
+    #[test]
+    fn the_feed_variable_counts_only_from_cargo_output() {
+        assert_eq!(UPDATE_FEED_ENV, "SHINYTAURI_UPDATE_FEED");
+        let feed = |env, from_cargo| update_feed(env, from_cargo).map(String::from);
+        let file = "http://127.0.0.1:4321/latest.json";
+        assert_eq!(feed(Some(file), true).as_deref(), Some(file));
+        assert_eq!(feed(Some(file), false), None);
+        assert_eq!(feed(None, true), None);
+        for folder in ["http://127.0.0.1:4321/", "http://127.0.0.1:4321"] {
+            assert_eq!(feed(Some(folder), true).as_deref(), Some(file), "{folder}");
+        }
+        for refused in ["", "latest.json", "file:///tmp/latest.json", "/tmp/x"] {
+            assert_eq!(feed(Some(refused), true), None, "{refused}");
+        }
+    }
+
     #[test]
     fn the_theme_variable_counts_only_from_cargo_output() {
         assert_eq!(THEME_ENV, "SHINYTAURI_THEME");
@@ -1149,11 +1218,14 @@ mod tests {
         shell_settings(&log_config(members))
     }
 
-    /// An app built by an earlier version has none of the three sections.
+    /// An app built by an earlier version has none of the sections.
     /// Upstream's defaults stand, with no line in its log.
     #[test]
     fn missing_sections_take_upstreams_defaults() {
-        for members in ["", r#","menu":null,"tray":null,"about":null"#] {
+        for members in [
+            "",
+            r#","menu":null,"tray":null,"about":null,"updates":null"#,
+        ] {
             let (settings, warnings) = shell(members);
             assert_eq!(
                 settings.menu,
@@ -1187,6 +1259,7 @@ mod tests {
                 },
                 "{members}"
             );
+            assert_eq!(settings.updates, None, "{members}");
             assert_eq!(settings, ShellSettings::default(), "{members}");
             assert!(warnings.is_empty(), "{members}: {warnings:?}");
         }
@@ -1214,11 +1287,11 @@ mod tests {
 
         // One mistyped member gives up its whole section.
         let (settings, warnings) = shell(
-            r#","menu":{"enabled":false,"template":4},"tray":{"enabled":"yes\nno"},"about":{"author":[]}"#,
+            r#","menu":{"enabled":false,"template":4},"tray":{"enabled":"yes\nno"},"about":{"author":[]},"updates":{"auto_install":1}"#,
         );
         assert_eq!(settings, ShellSettings::default());
-        assert_eq!(warnings.len(), 3, "{warnings:?}");
-        for (warning, section) in warnings.iter().zip(["menu", "tray", "about"]) {
+        assert_eq!(warnings.len(), 4, "{warnings:?}");
+        for (warning, section) in warnings.iter().zip(["menu", "tray", "about", "updates"]) {
             let start = format!("Ignored the {section} settings: ");
             assert!(
                 warning.starts_with(&start) && warning.len() > start.len(),
@@ -1266,6 +1339,11 @@ mod tests {
     "email": "zoe@example.org",
     "homepage": "https://example.org/",
     "copyright": "\u00a9 2026 Zo\u00eb"
+  },
+  "updates": {
+    "check_on_startup": false,
+    "auto_download": true,
+    "auto_install": true
   }"#,
         );
         assert!(warnings.is_empty(), "{warnings:?}");
@@ -1293,8 +1371,34 @@ mod tests {
                     homepage: text("https://example.org/"),
                     copyright: text("\u{a9} 2026 Zo\u{eb}"),
                 },
+                updates: Some(UpdateSettings {
+                    check_on_startup: false,
+                    auto_download: true,
+                    auto_install: true,
+                }),
             }
         );
+    }
+
+    /// The section itself turns updates on, whatever it leaves out.
+    #[test]
+    fn an_updates_section_turns_updates_on() {
+        for members in [r#","updates":{}"#, r#","updates":[]"#] {
+            let (settings, warnings) = shell(members);
+            assert_eq!(
+                settings.updates,
+                Some(UpdateSettings {
+                    check_on_startup: true,
+                    auto_download: false,
+                    auto_install: false,
+                }),
+                "{members}"
+            );
+            assert!(warnings.is_empty(), "{members}: {warnings:?}");
+        }
+        let (settings, _) = shell(r#","updates":{"auto_download":true}"#);
+        let updates = settings.updates.expect("updates are on");
+        assert!(updates.check_on_startup && updates.auto_download && !updates.auto_install);
     }
 
     /// The start-up line names the backend as the file does.
