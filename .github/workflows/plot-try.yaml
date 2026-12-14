@@ -1,0 +1,47 @@
+# Temporary: only the plot check of a shinylive app, on each system.
+on:
+  push:
+    branches: [plot-check]
+
+name: plot-try.yaml
+
+permissions: read-all
+
+jobs:
+  plot:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, ubuntu-22.04, windows-latest]
+    defaults:
+      run:
+        shell: bash
+    env:
+      SMOKE_OUT: smoke-out
+      MSYS_NO_PATHCONV: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev \
+            build-essential pkg-config file libayatana-appindicator3-dev \
+            librsvg2-dev libdbus-1-dev libgl1-mesa-dri xvfb patchelf xdotool
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: "4.6.2"
+          use-public-rspm: true
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          extra-packages: any::pkgload, any::shiny, any::bslib, any::bsicons
+          install-quarto: false
+      - run: |
+          rustup toolchain install 1.100.1 --profile minimal
+          rustup default 1.100.1
+      - run: |
+          run=()
+          if [ "$RUNNER_OS" = "Linux" ]; then run=(xvfb-run -a -s "-screen 0 1280x1024x24"); fi
+          "${run[@]}" Rscript e2e-tests/smoke.R --app e2e-tests/plot-app --strategy shinylive \
+            --launch run --launches 3 --out "$SMOKE_OUT" --wait-line '\[renderer\] plot shown$'
