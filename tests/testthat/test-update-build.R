@@ -356,3 +356,47 @@ test_that("merge_latest_json stops for a file that is not a feed", {
     expect_error(merge_latest_json(bad, out), class = "shinytauri_update_feed_unreadable")
   }
 })
+
+# --- The GitHub Actions template ---
+
+test_that("the workflow template builds with the keys and publishes one feed", {
+  path <- system.file("templates", "github-actions-build.yml", package = "shinytauri")
+  jobs <- yaml::read_yaml(path)$jobs
+  step <- function(job, pattern) {
+    found <- Filter(function(s) any(grepl(pattern, c(s$run, s$uses))), jobs[[job]]$steps)
+    expect_length(found, 1)
+    found[[1]]
+  }
+  # Only the build gets the secrets, each by its own name.
+  text <- readLines(path)
+  secrets <- unique(sub(".*secrets\\.([A-Z_]+).*", "\\1", grep("secrets\\.", text, value = TRUE)))
+  build <- step("build", "shinytauri::export")
+  expect_setequal(names(build$env), secrets)
+  expect_contains(secrets, c("TAURI_SIGNING_PRIVATE_KEY", "TAURI_SIGNING_PRIVATE_KEY_PASSWORD"))
+  expect_true(all(secrets %in% SIGNING_ENV_VARS))
+  expect_length(grep("secrets\\.", text), length(secrets))
+
+  merge <- step("release", "merge_latest_json")
+  expect_no_error(parse(text = merge$run))
+  expect_contains(strsplit(step("release", "gh-release")$with$files, "\n")[[1]], "latest.json")
+  expect_false(any(grepl("electron|node|npm", text, ignore.case = TRUE)))
+})
+
+test_that("the workflow template's merge step joins the feeds of a release", {
+  path <- system.file("templates", "github-actions-build.yml", package = "shinytauri")
+  steps <- yaml::read_yaml(path)$jobs$release$steps
+  run <- Filter(function(s) any(grepl("merge_latest_json", s$run)), steps)[[1]]$run
+  # Here the package is loaded, not installed.
+  code <- parse(text = gsub("shinytauri::", "", run, fixed = TRUE))
+
+  withr::local_dir(withr::local_tempdir())
+  for (name in c("app-mac", "app-win")) dir.create(file.path("artifacts", name), recursive = TRUE)
+  file.copy(local_feed("darwin-aarch64"), "artifacts/app-mac/latest.json")
+  file.copy(local_feed("windows-x86_64"), "artifacts/app-win/latest.json")
+  withr::local_envvar(GITHUB_REF_NAME = "v1.3.0")
+  expect_error(eval(code), "the tag must be v1.2.0", fixed = TRUE)
+  withr::local_envvar(GITHUB_REF_NAME = "v1.2.0")
+  eval(code)
+  expect_named(jsonlite::read_json("latest.json")$platforms, c("darwin-aarch64", "windows-x86_64"))
+  expect_length(list.files("artifacts", recursive = TRUE), 0)
+})
