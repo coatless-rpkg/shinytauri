@@ -274,7 +274,8 @@ jobs:
           node --check "$RUNNER_TEMP/suite-lifecycle-script.js"
           node --check inst/tauri/wrapper/src/outside_links.js
           node --check inst/tauri/wrapper/src/relay.js
-          node --test inst/tauri/wrapper/tests/js/outside-links.test.js inst/tauri/wrapper/tests/js/startup-theme.test.js inst/tauri/wrapper/tests/js/relay.test.js
+          node --check inst/tauri/wrapper/src/r_on_page.js
+          node --test inst/tauri/wrapper/tests/js/outside-links.test.js inst/tauri/wrapper/tests/js/startup-theme.test.js inst/tauri/wrapper/tests/js/relay.test.js inst/tauri/wrapper/tests/js/r-on-page.test.js
 
       - name: The smoke harness tests, with xdotool and a display (Linux)
         if: runner.os == 'Linux' && !cancelled()
