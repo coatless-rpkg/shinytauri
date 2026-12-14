@@ -1511,7 +1511,7 @@ mod tests {
         );
         assert_eq!(
             clear_line(&Err(no_answer())),
-            "service worker clear failed: no answer within 5 s"
+            "service worker clear failed: no answer within 20 s"
         );
     }
 
