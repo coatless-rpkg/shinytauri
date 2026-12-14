@@ -377,6 +377,41 @@ test_that("run_tauri_cli stops on a failure", {
   expect_match(msg, "cargo-tauri icon logo.png", fixed = TRUE)
 })
 
+test_that("run_tauri_cli packs a failed AppImage once more, showing why it failed", {
+  run <- function(second_status, args = c("build", "--bundles", "appimage", "--", "--locked"),
+                  first = "Error failed to bundle project: `failed to run linuxdeploy`") {
+    rec <- new.env()
+    rec$args <- list()
+    mockery::stub(run_tauri_cli, "processx::run", function(cli, args, ...) {
+      rec$args <- c(rec$args, list(args))
+      if (length(rec$args) == 1L) {
+        list(status = 1L, stdout = "", stderr = first)
+      } else {
+        list(status = second_status, stdout = "",
+             stderr = "failed to run linuxdeploy-x86_64.AppImage: ERROR: no space left")
+      }
+    })
+    rec$value <- tryCatch(
+      run_tauri_cli("cargo-tauri", args, withr::local_tempdir(), verbose = FALSE),
+      shinytauri_tauri_cli_failed = function(cnd) cnd
+    )
+    rec
+  }
+
+  works <- run(0L)
+  expect_equal(works$value$status, 0L)
+  expect_equal(works$args[[2]],
+               c("build", "--verbose", "--bundles", "appimage", "--", "--locked"))
+
+  fails <- run(1L)
+  expect_length(fails$args, 2L)
+  expect_s3_class(fails$value, "shinytauri_tauri_cli_failed")
+  expect_match(cli::ansi_strip(conditionMessage(fails$value)), "no space left", fixed = TRUE)
+
+  # Any other failure stops at once.
+  expect_length(run(0L, first = "error: could not compile `app`")$args, 1L)
+})
+
 test_that("run_tauri_cli shows only the last 20 lines of stderr, and none when it echoed them", {
   stderr <- paste(sprintf("err-%02d {x}", 1:25), collapse = "\n")
   mockery::stub(run_tauri_cli, "processx::run", function(...) {

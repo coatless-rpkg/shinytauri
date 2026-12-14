@@ -31,4 +31,9 @@ Runs \code{cli} with \code{args} in \verb{<project_dir>/src-tauri}, where
 \code{tauri.conf.json} is. This is the one place the build runs \code{cargo-tauri},
 so tests mock it.
 }
+\details{
+A build whose AppImage could not be packed runs once more with \code{--verbose}.
+Packing can fail by chance, and Tauri gives the messages of \code{linuxdeploy},
+the tool that packs, only with that option.
+}
 \keyword{internal}

@@ -232,6 +232,10 @@ write_cargo_toml <- function(output_dir, tauri_version) {
 #' `tauri.conf.json` is. This is the one place the build runs `cargo-tauri`,
 #' so tests mock it.
 #'
+#' A build whose AppImage could not be packed runs once more with `--verbose`.
+#' Packing can fail by chance, and Tauri gives the messages of `linuxdeploy`,
+#' the tool that packs, only with that option.
+#'
 #' @param cli Character. Path to `cargo-tauri`, from [ensure_tauri_cli()].
 #' @param args Character vector. The arguments.
 #' @param project_dir Character. The generated Tauri project directory.
@@ -247,8 +251,21 @@ write_cargo_toml <- function(output_dir, tauri_version) {
 #' @keywords internal
 run_tauri_cli <- function(cli, args, project_dir, env = "current",
                           verbose = TRUE) {
-  result <- processx::run(cli, args, wd = fs::path(project_dir, "src-tauri"),
-                          env = env, echo = verbose, error_on_status = FALSE)
+  run <- function(args) {
+    processx::run(cli, args, wd = fs::path(project_dir, "src-tauri"),
+                  env = env, echo = verbose, error_on_status = FALSE)
+  }
+  result <- run(args)
+  if (!isTRUE(result$status == 0) && args[1] == "build" &&
+      grepl("failed to run linuxdeploy", result$stderr, fixed = TRUE)) {
+    if (verbose) {
+      cli::cli_alert_warning(
+        "The AppImage could not be packed. Trying once more, with the packing tool's messages."
+      )
+    }
+    args <- append(args, "--verbose", after = 1)
+    result <- run(args)
+  }
   if (!isTRUE(result$status == 0)) {
     command <- paste(c(basename(cli), args), collapse = " ")
     cli::cli_abort(c(
