@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1224 440" font-family="'Segoe UI', system-ui, -apple-system, sans-serif" role="img" aria-label="Hierarchical overview of _shinyelectron.yml, grouping its seventeen top-level sections into seven domains: metadata (app), build targets (build), runtime (dependencies, container, nodejs), user interface (window, server, icons), lifecycle and UI (splash, preloader, tray, menu, lifecycle), distribution (signing, updates, installer), and multi-app suite (apps)">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1224 440" font-family="'Segoe UI', system-ui, -apple-system, sans-serif" role="img" aria-label="Hierarchical overview of _shinytauri.yml, grouping its top-level sections into seven domains: metadata (app, logging), build targets (build, with type, platforms, architectures and formats), runtime (dependencies, container, rust), user interface (window, server, icons), lifecycle and UI (splash, preloader, tray, menu, lifecycle), distribution (signing, updates, installer), and multi-app suite (apps)">
   <defs>
     <filter id="co-shadow">
       <feDropShadow dx="0" dy="1" stdDeviation="3" flood-opacity="0.07"/>
@@ -12,7 +12,7 @@
     <rect width="240" height="56" rx="10" fill="#fff" stroke="#e2e8f0" stroke-width="1.5"/>
     <rect width="240" height="4" fill="#1e293b" clip-path="url(#co-root-clip)"/>
     <circle cx="24" cy="32" r="5" fill="#64748b"/>
-    <text x="40" y="36" font-size="13" font-weight="700" fill="#1e293b" font-family="'SF Mono', Menlo, Consolas, 'Courier New', monospace">_shinyelectron.yml</text>
+    <text x="40" y="36" font-size="13" font-weight="700" fill="#1e293b" font-family="'SF Mono', Menlo, Consolas, 'Courier New', monospace">_shinytauri.yml</text>
   </g>
 
   <!-- Connectors from root to each category. A horizontal bus line, then vertical drops. -->
@@ -89,7 +89,11 @@
       <circle cx="8" cy="10" r="3" fill="#3b82f6"/>
       <text x="22" y="14" font-size="12" font-weight="600" fill="#1e293b" font-family="'SF Mono', Menlo, Consolas, 'Courier New', monospace">app</text>
     </g>
-    <text x="22" y="32" font-size="10" fill="#64748b">name, version</text>
+    <text x="22" y="32" font-size="10" fill="#64748b">name, slug, version</text>
+    <g transform="translate(0, 52)">
+      <circle cx="8" cy="10" r="3" fill="#3b82f6"/>
+      <text x="22" y="14" font-size="12" font-weight="600" fill="#1e293b" font-family="'SF Mono', Menlo, Consolas, 'Courier New', monospace">logging</text>
+    </g>
   </g>
 
   <!-- BUILD TARGETS -->
@@ -105,6 +109,10 @@
     <g transform="translate(0, 56)">
       <circle cx="8" cy="10" r="3" fill="#8b5cf6"/>
       <text x="22" y="14" font-size="12" font-weight="600" fill="#1e293b" font-family="'SF Mono', Menlo, Consolas, 'Courier New', monospace">architectures</text>
+    </g>
+    <g transform="translate(0, 84)">
+      <circle cx="8" cy="10" r="3" fill="#8b5cf6"/>
+      <text x="22" y="14" font-size="12" font-weight="600" fill="#1e293b" font-family="'SF Mono', Menlo, Consolas, 'Courier New', monospace">formats</text>
     </g>
   </g>
 
@@ -124,7 +132,7 @@
     </g>
     <g transform="translate(0, 84)">
       <circle cx="8" cy="10" r="3" fill="#0ea5e9"/>
-      <text x="22" y="14" font-size="12" font-weight="600" fill="#1e293b" font-family="'SF Mono', Menlo, Consolas, 'Courier New', monospace">nodejs</text>
+      <text x="22" y="14" font-size="12" font-weight="600" fill="#1e293b" font-family="'SF Mono', Menlo, Consolas, 'Courier New', monospace">rust</text>
     </g>
   </g>
 
@@ -245,6 +253,6 @@
     <text x="1046" y="30" font-size="10" font-weight="700" fill="#f59e0b">MULTI-APP SUITE</text>
     <text x="1046" y="50" font-size="10" fill="#475569">Optional. Bundle two</text>
     <text x="1046" y="64" font-size="10" fill="#475569">or more apps behind</text>
-    <text x="1046" y="78" font-size="10" fill="#475569">one Electron launcher.</text>
+    <text x="1046" y="78" font-size="10" fill="#475569">one launcher.</text>
   </g>
 </svg>
