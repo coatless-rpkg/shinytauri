@@ -351,10 +351,12 @@ merge_config_deep <- function(defaults, config) {
 #'
 #' Checks configuration values and warns about invalid entries. The Windows
 #' installer flags are read with [config_flag()]: a quoted `"true"` or
-#' `"false"` is used with a warning, but any other invalid value aborts, as
-#' does `installer.allow_to_change_installation_directory: true` without
-#' `installer.one_click: false`, because falling back to a default would
-#' build a different installer than the one requested. The other settings
+#' `"false"` is used with a warning, but any other invalid value aborts,
+#' because falling back to a default would build a different installer than
+#' the one requested. Tauri's Windows installers are always a wizard with a
+#' page for the install folder, so `installer.one_click: true` and
+#' `installer.allow_to_change_installation_directory: false` warn with class
+#' `shinytauri_installer_key_ignored`. The other settings
 #' that take only true or false abort on anything else, a quoted value
 #' included (see [check_logical_settings()]). A numeric `app.version` (YAML
 #' reads `version: 1.0` as the number 1) becomes text, with a warning of
@@ -694,16 +696,19 @@ validate_config <- function(config) {
     }
   }
 
-  # electron-builder only lets the wizard installer change the installation
-  # directory, and it rejects the combination only while building the Windows
-  # installer, after the runtime download. An unset one_click means one-click.
-  if (isTRUE(config$installer$allow_to_change_installation_directory) &&
-      !isFALSE(config$installer$one_click)) {
-    cli::cli_abort(c(
-      "{.field installer.allow_to_change_installation_directory} requires {.field installer.one_click} to be {.code false}",
-      "i" = "Only the wizard installer can ask where to install the app",
-      "i" = "Set {.field installer.one_click} to {.code false} in {.file _shinytauri.yml}, or remove {.field installer.allow_to_change_installation_directory}"
-    ))
+  # Two shinyelectron settings that Tauri's installers cannot follow.
+  ignored <- c(
+    if (isTRUE(config$installer$one_click)) "installer.one_click: true",
+    if (isFALSE(config$installer$allow_to_change_installation_directory)) {
+      "installer.allow_to_change_installation_directory: false"
+    }
+  )
+  if (length(ignored) > 0) {
+    cli::cli_warn(c(
+      "{.code {ignored}} {?has/have} no effect.",
+      "i" = "Tauri's Windows installers are always a wizard that asks where to install the app.",
+      "i" = "Remove {cli::qty(ignored)}{?the setting/the settings} from {.file {CONFIG_FILENAME}}."
+    ), class = "shinytauri_installer_key_ignored")
   }
 
   # installer.webview2 picks how the Windows installer gets WebView2. An
@@ -1157,9 +1162,6 @@ rust:
 # installer:
 #   app_id: null                  # null = "com.shinytauri.<slug>"
 #   license_file: null            # Windows installer license page; path relative to the app dir
-#   one_click: true               # Windows: true = silent install, false = wizard
-#   # true adds a page for choosing the install directory; requires one_click: false
-#   allow_to_change_installation_directory: null
 #   # true = install for all users (admin prompt on every update). Unset or
 #   # false: the one-click installer installs per user; the wizard lets the user choose.
 #   per_machine: null

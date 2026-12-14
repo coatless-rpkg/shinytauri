@@ -261,32 +261,6 @@ test_that("validate_config rejects other non-logical installer flags", {
   }
 })
 
-test_that("validate_config requires the wizard for a directory page", {
-  cfg <- list(installer = list(
-    one_click = TRUE,
-    allow_to_change_installation_directory = TRUE
-  ))
-  expect_error(validate_config(cfg), "requires\\s+installer\\.one_click")
-
-  # An unset one_click falls back to electron-builder's one-click default.
-  cfg$installer$one_click <- NULL
-  expect_error(validate_config(cfg), "requires\\s+installer\\.one_click")
-
-  # Quoted values are read first, so the check still applies to them.
-  quoted <- list(
-    list(one_click = "true", allow_to_change_installation_directory = TRUE),
-    list(one_click = TRUE, allow_to_change_installation_directory = "yes"),
-    list(allow_to_change_installation_directory = "true")
-  )
-  for (installer in quoted) {
-    expect_error(
-      suppressWarnings(validate_config(list(installer = installer)),
-                       classes = "shinytauri_quoted_flag"),
-      "requires\\s+installer\\.one_click"
-    )
-  }
-})
-
 test_that("validate_config keeps a known installer.webview2 and warns on others", {
   expect_equal(validate_config(list(installer = list(webview2 = "offline")))$installer$webview2, "offline")
   expect_warning(out <- validate_config(list(installer = list(webview2 = "fixed"))), class = "shinytauri_invalid_webview2")
@@ -301,13 +275,9 @@ test_that("installer.webview2 defaults to download and names Tauri's install mod
   ))
 })
 
-test_that("read_config aborts on installer settings electron-builder would reject", {
+test_that("read_config reads the installer flags from the file", {
   tmp <- withr::local_tempdir()
   config_path <- file.path(tmp, "_shinytauri.yml")
-
-  writeLines(c("installer:", "  allow_to_change_installation_directory: true"),
-             config_path)
-  expect_error(read_config(tmp), "requires\\s+installer\\.one_click")
 
   writeLines(c("installer:", "  one_click: maybe"), config_path)
   expect_error(read_config(tmp), "installer.one_click", fixed = TRUE,
@@ -453,7 +423,7 @@ test_that("every true/false setting in the defaults and the template is checked"
   # reads it.
   expect_setequal(
     logical_leaves(default_config()),
-    c(LOGICAL_SETTINGS, "installer.one_click", "dependencies.r.prune")
+    c(LOGICAL_SETTINGS, "dependencies.r.prune")
   )
   expect_length(intersect(LOGICAL_SETTINGS, flag_settings), 0)
 

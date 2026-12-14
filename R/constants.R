@@ -306,7 +306,7 @@ SHINYTAURI_DEFAULTS <- list(
   installer = list(
     app_id = NULL,
     license_file = NULL,
-    one_click = TRUE,
+    one_click = NULL,   # read, but Tauri has no one-click installer
     allow_to_change_installation_directory = NULL,
     per_machine = NULL,
     webview2 = "download"

@@ -87,21 +87,6 @@ test_that("app_check surfaces a config parse error as a warning", {
   expect_true(any(grepl("Config error", unlist(res$warnings))))
 })
 
-test_that("app_check fails for installer settings that export() rejects", {
-  local_no_tauri_lookup()
-  local_tauri_toolchain_ok()
-  appdir <- withr::local_tempdir()
-  writeLines("library(shiny)\nshinyApp(ui=fluidPage(), server=function(i,o){})",
-             file.path(appdir, "app.R"))
-  writeLines(c("installer:", "  allow_to_change_installation_directory: true"),
-             file.path(appdir, "_shinytauri.yml"))
-
-  res <- app_check(appdir, verbose = FALSE)
-  expect_false(res$pass)
-  expect_true(any(grepl("Config error", res$errors)))
-  expect_false(any(grepl("Config error", res$warnings)))
-})
-
 test_that("app_check reports a quoted installer flag as a warning", {
   local_no_tauri_lookup()
   local_tauri_toolchain_ok()
@@ -244,9 +229,8 @@ test_that("app_check reports every config warning, also before a config error", 
   expect_true(any(grepl("window.widht", res$warnings, fixed = TRUE)))
   expect_true(any(grepl("installer.per_machine", res$warnings, fixed = TRUE)))
 
-  # The quoted flag warns before the setting it belongs to stops the build.
-  writeLines(c("installer:", "  one_click: \"true\"",
-               "  allow_to_change_installation_directory: true"),
+  # The quoted flag warns before the next one stops the build.
+  writeLines(c("installer:", "  one_click: \"false\"", "  per_machine: maybe"),
              file.path(appdir, "_shinytauri.yml"))
   res <- app_check(appdir, verbose = FALSE)
   expect_true(any(grepl("installer.one_click", res$warnings, fixed = TRUE)))
