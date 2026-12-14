@@ -1,9 +1,9 @@
 #' Embed a portable R runtime into a bundled app
 #'
-#' ALWAYS installs + copies the interpreter (and resolves symlinks) so the
-#' shared `runtime/R` path exists for suite-wide bundled detection; only the
-#' package install is gated on a non-empty package set (`packages` plus any
-#' local packages and their declared dependencies).
+#' ALWAYS installs + copies the interpreter so the shared `runtime/R` path
+#' exists for suite-wide bundled detection; only the package install is gated
+#' on a non-empty package set (`packages` plus any local packages and their
+#' declared dependencies).
 #' `packages` is the DIRECT set (as stored in `dependencies.json`); the recursive
 #' dependency closure and the `pre_installed` setdiff are resolved here, against
 #' the freshly-created `runtime/R/library`. Local packages are installed last,
@@ -63,26 +63,10 @@ embed_r_runtime <- function(output_dir, packages, repos, version,
     verbose = verbose
   )
 
-  # Copy the runtime into the app's resources
+  # Copy the runtime into the app's resources. The copy has the files that the
+  # runtime's links point to, not the links.
   runtime_dest <- fs::path(output_dir, "runtime", "R")
   copy_dir_contents(r_path, runtime_dest)
-
-  # Replace each linked file with the file itself and remove dead links, at
-  # which Tauri's build stops.
-  runtime_files <- list.files(runtime_dest, recursive = TRUE,
-                              full.names = TRUE, all.files = TRUE)
-  for (f in runtime_files) {
-    if (nzchar(Sys.readlink(f))) {
-      abs_target <- normalizePath(f, mustWork = FALSE)
-      if (file.exists(abs_target)) {
-        file.remove(f)
-        file.copy(abs_target, f, copy.date = TRUE)
-      } else {
-        # Dead symlink -- remove it
-        file.remove(f)
-      }
-    }
-  }
 
   # Install packages with the portable R that ships in the app (run from its
   # cached copy, see below), not system R. This ensures binary packages are
