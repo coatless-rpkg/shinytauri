@@ -1115,17 +1115,26 @@ pub(crate) fn warn_and_debug(line: &str) {
 }
 
 /// Logs, at INFO and as a debug line, a loopback address refused while no app
-/// is shown, or a help address that is no web or mail address, which need not
-/// be an address at all.
-pub(crate) fn log_blocked(url: &impl AsRef<str>) {
-    let line = blocked_line(url.as_ref());
+/// is shown.
+pub(crate) fn log_blocked(url: &Url) {
+    log_refused(url.as_str(), "no app is open");
+}
+
+/// Logs, at INFO and as a debug line, a help address that is not opened, which
+/// need not be an address at all.
+pub(crate) fn log_bad_address(text: &str) {
+    log_refused(text, "not a web or mail address");
+}
+
+fn log_refused(address: &str, why: &str) {
+    let line = blocked_line(address, why);
     debug::log(Level::Info, &line);
     debug::debug(&line);
 }
 
-/// `Blocked <url>: no app is open`, the address cut.
-fn blocked_line(url: &str) -> String {
-    format!("Blocked {}: no app is open", shorten_for_log(url))
+/// `Blocked <address>: <why>`, the address cut.
+fn blocked_line(address: &str, why: &str) -> String {
+    format!("Blocked {}: {why}", shorten_for_log(address))
 }
 
 /// Opens `url` in the browser or mail client, or only prints it when
@@ -1791,13 +1800,17 @@ mod tests {
     #[test]
     fn the_blocked_line_names_the_url() {
         assert_eq!(
-            blocked_line("http://127.0.0.1:3838/"),
+            blocked_line("http://127.0.0.1:3838/", "no app is open"),
             "Blocked http://127.0.0.1:3838/: no app is open"
         );
         let long = format!("http://127.0.0.1:3838/{}", "y".repeat(300));
         assert_eq!(
-            blocked_line(&long),
+            blocked_line(&long, "no app is open"),
             format!("Blocked {}: no app is open", shorten_for_log(&long))
+        );
+        assert_eq!(
+            blocked_line("not an address", "not a web or mail address"),
+            "Blocked not an address: not a web or mail address"
         );
     }
 

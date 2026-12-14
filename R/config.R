@@ -1102,7 +1102,7 @@ rust:
 #   minimize_to_tray: true
 #   close_to_tray: false
 #   tooltip: null           # Uses app name if null
-#   icon: null              # Path relative to this file; null uses the app icon
+#   icon: null              # PNG file, relative to this one; null uses a PNG app icon
 
 # Application menu configuration
 # menu:

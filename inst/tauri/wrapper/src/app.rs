@@ -583,12 +583,20 @@ pub fn run() {
         // Closing the last window asks to exit on every OS; Cmd+Q on
         // macOS can go straight to `Exit`.
         RunEvent::ExitRequested { .. } | RunEvent::Exit => shutdown(handle),
-        // A Dock click with no window showing, as after a close to the tray.
         #[cfg(target_os = "macos")]
         RunEvent::Reopen {
-            has_visible_windows: false,
+            has_visible_windows,
             ..
-        } => bring_forward(handle)(),
+        } => {
+            let main = handle.get_webview_window(MAIN_LABEL);
+            let main = main.map(|window| {
+                let visible = window.is_visible().unwrap_or(true);
+                visible || window.is_minimized().unwrap_or(false)
+            });
+            if dock_click_shows_main(has_visible_windows, main.unwrap_or(true)) {
+                bring_forward(handle)();
+            }
+        }
         _ => {}
     });
 }
@@ -634,16 +642,29 @@ fn single_instance(
     }
 }
 
+/// Whether a Dock click brings the main window forward: when no window shows,
+/// as after a close to the tray, and when only another one does, such as
+/// Resource Usage. `main_shows` is also true of a minimized main window, which
+/// macOS leaves in the Dock while another window shows.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+fn dock_click_shows_main(any_window_shows: bool, main_shows: bool) -> bool {
+    !any_window_shows || !main_shows
+}
+
 /// The focus request, which the tray and a Dock click make too: on the main
 /// thread, shows, unminimizes and focuses the main window, taken by its label
 /// and never through `get_focused_window`. With no main window it does
-/// nothing.
+/// nothing. On Linux it unminimizes first: GTK keeps a hidden window's
+/// minimized state, and a window shown with it would go back to the tray.
 pub(crate) fn bring_forward(app: &AppHandle) -> Box<dyn Fn() + Send + Sync> {
     let app = app.clone();
     Box::new(move || {
         let handle = app.clone();
         let _ = app.run_on_main_thread(move || {
             if let Some(window) = handle.get_webview_window(MAIN_LABEL) {
+                if cfg!(target_os = "linux") {
+                    let _ = window.unminimize();
+                }
                 let _ = window.show();
                 let _ = window.unminimize();
                 let _ = window.set_focus();
@@ -701,7 +722,7 @@ fn open_documentation(state: &AppState) {
     if let Some(address) = &state.settings.menu.help_url {
         match menus::help_target(address) {
             Some(url) => shell::open_in_browser(&url, state.no_open),
-            None => shell::log_blocked(address),
+            None => shell::log_bad_address(address),
         }
     }
 }
@@ -1728,6 +1749,16 @@ mod tests {
             "panic: boom at src/app.rs:12"
         );
         assert_eq!(panic_text("boom", None), "panic: boom");
+    }
+
+    /// A main window hidden in the tray comes back although Resource Usage
+    /// shows; one that shows, or is minimized while another shows, is left.
+    #[test]
+    fn a_dock_click_shows_a_hidden_main_window() {
+        assert!(dock_click_shows_main(false, false));
+        assert!(dock_click_shows_main(false, true));
+        assert!(dock_click_shows_main(true, false));
+        assert!(!dock_click_shows_main(true, true));
     }
 
     #[test]
