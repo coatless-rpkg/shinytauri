@@ -188,7 +188,7 @@ Tauri builds an app only for the system it runs on. Remove the other systems fro
 
 ### A bundled R app stops on links that point nowhere
 
-On a Mac, the portable R holds links into the R that CRAN's installer sets up. If you have no such R, for example because yours comes from Homebrew, the build stops and lists them. Install R from [CRAN](https://cloud.r-project.org/bin/macosx/) and build again.
+On a Mac, the portable R holds links into the R that CRAN's installer sets up. If you have no such R, for example because yours comes from Homebrew, the build stops and lists them. Install R from [CRAN](https://cran.r-project.org/bin/macosx/) and build again.
 
 A message about links in your own app's folder means that the folder holds a link to another folder or to nothing. Replace it with the files themselves.
 
