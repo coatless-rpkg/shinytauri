@@ -9,11 +9,13 @@ Authors@R: c(
            ),
     person("FenTouXunGui", role = "ctb")
     )
-Description: Provides tools to export 'Shiny' applications written in 'R' or
-    'Python' as standalone desktop applications using 'Tauri'. The
-    applications run as native, cross-platform programs. Depending on the
-    runtime strategy chosen, end users do not need 'R' or 'Python' installed on
-    their machine.
+Description: Export 'Shiny' applications written in 'R' or 'Python' as standalone
+    desktop applications for 'macOS', 'Windows' and 'Linux', built with the
+    'Tauri' framework <https://tauri.app/>. An application can run on
+    'WebAssembly', bring its own 'R' or 'Python', download one at its first
+    start, use the one installed on the computer, or run in a container, so the
+    people who use it do not always need 'R' or 'Python' themselves. Exporting an
+    application compiles it with 'Rust' on the computer of its author.
 License: AGPL (>= 3)
 URL: https://r-pkg.thecoatlessprofessor.com/shinytauri/, https://github.com/coatless-rpkg/shinytauri
 BugReports: https://github.com/coatless-rpkg/shinytauri/issues
@@ -42,7 +44,11 @@ Suggests:
     shinylive (>= 0.5.0),
     withr (>= 3.0.3)
 VignetteBuilder: quarto
-SystemRequirements: Rust (>= 1.94.0), Cargo; on Linux webkit2gtk-4.1
+SystemRequirements: Rust (>= 1.94.0) and Cargo, only to build an
+    application; for that also the Xcode Command Line Tools on macOS, the
+    Microsoft C++ Build Tools on Windows, and a C compiler, pkg-config,
+    webkit2gtk-4.1 (>= 2.40), dbus-1 (>= 1.6), librsvg-2.0, file and
+    patchelf on Linux
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
 Config/testthat/edition: 3
