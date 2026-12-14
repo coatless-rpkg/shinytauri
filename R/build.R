@@ -58,7 +58,8 @@
 #' `shinytauri_update_key_missing`), when the key cannot sign
 #' (`shinytauri_update_key_refused`), and when the two are not a pair
 #' (`shinytauri_update_key_mismatch`). The key is never written into the
-#' project.
+#' project. Any build, also one without updates, stops with class
+#' `shinytauri_update_key_in_app` when a file of the app holds a private key.
 #'
 #' @section Code signing:
 #' With `sign = TRUE` the build uses the settings in `signing` and reads
@@ -134,6 +135,7 @@ build_tauri_app <- function(app_dir, output_dir, app_name = NULL, app_type = "r-
 
   # Validate inputs
   validate_directory_exists(app_dir, "Application directory")
+  check_no_update_key(app_dir)
 
   # Normalize legacy app_type values
   normalized <- normalize_app_type_arg(app_type, runtime_strategy)

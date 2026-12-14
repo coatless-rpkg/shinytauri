@@ -38,8 +38,10 @@ APP_FILES <- c("_shinytauri.yml", "app.R", "server.R", "ui.R", "app.py")
 #'   private key. `NULL`, the default, uses the value of
 #'   `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, which a build reads too and which
 #'   keeps the password out of your scripts. When that is unset as well, the
-#'   private key has no password. While the key is made, the password is on the
-#'   command line of the Tauri CLI, which other users of this computer can see.
+#'   private key has no password. Prefer the variable: a password typed in the
+#'   call stays in your script or in R's history. While the key is made, the
+#'   password is on the command line of the Tauri CLI, which other users of this
+#'   computer can see.
 #' @param verbose Logical. Whether to show the public key and what to do with
 #'   the two keys. Default `TRUE`.
 #'
@@ -57,17 +59,23 @@ APP_FILES <- c("_shinytauri.yml", "app.R", "server.R", "ui.R", "app.py")
 #' @seealso [enable_auto_updates()]
 #' @export
 generate_update_keys <- function(path, password = NULL, verbose = TRUE) {
+  # An error keeps this call as it was typed, so maybe with the password, and
+  # Rscript prints it in the backtrace. Name the call without its arguments, and
+  # start the backtrace below it.
+  call <- quote(generate_update_keys())
+  rlang::local_options(rlang_trace_top_env = rlang::current_env())
+
   if (!is_nonempty_string(path) || grepl("\\.pub$", path)) {
     cli::cli_abort(c(
       "{.arg path} must be the file to write the private key to.",
       "i" = "Such as {.file ~/.tauri/my-app.key}. The public key goes into {.file ~/.tauri/my-app.key.pub}."
-    ), class = "shinytauri_update_key_path_invalid")
+    ), class = "shinytauri_update_key_path_invalid", call = call)
   }
   if (is.null(password)) {
     password <- env_value("TAURI_SIGNING_PRIVATE_KEY_PASSWORD")
   } else if (!is_nonempty_string(password)) {
     cli::cli_abort("{.arg password} must be a single text that is not empty, or {.code NULL}.",
-                   class = "shinytauri_update_key_password_invalid")
+                   class = "shinytauri_update_key_password_invalid", call = call)
   }
 
   path <- as.character(fs::path_abs(path.expand(path)))
@@ -78,19 +86,22 @@ generate_update_keys <- function(path, password = NULL, verbose = TRUE) {
       "{.file {existing}} {?exists/exist} already.",
       "i" = "A key is never overwritten, since apps built with it could no longer be updated.",
       "i" = "Choose another {.arg path}, with one key pair per app."
-    ), class = "shinytauri_update_key_exists")
+    ), class = "shinytauri_update_key_exists", call = call)
   }
-  check_update_key_place(path)
+  check_update_key_place(path, call = call)
 
   cli <- ensure_tauri_cli(verbose)
   if (!dir.exists(dirname(path))) {
     dir.create(dirname(path), recursive = TRUE, mode = "0700")
   }
   # `--ci` keeps the CLI from asking for a password. It takes one only here.
-  result <- run_update_signer(cli, c(
-    "signer", "generate", "--ci", "-w", path,
-    if (!is.null(password)) paste0("--password=", password)
-  ), env = tauri_cli_env())
+  result <- tryCatch(
+    run_update_signer(cli, c(
+      "signer", "generate", "--ci", "-w", path,
+      if (!is.null(password)) paste0("--password=", password)
+    ), env = tauri_cli_env()),
+    error = function(e) list(stderr = conditionMessage(e))
+  )
   made <- isTRUE(result$status == 0) && file.exists(path) && file.exists(public)
   key <- if (made) read_key_file(public)
   if (is.null(minisign_key_number(key, "Ed"))) {
@@ -100,7 +111,7 @@ generate_update_keys <- function(path, password = NULL, verbose = TRUE) {
         mask_secrets(result$stderr, c(TAURI_SIGNING_PRIVATE_KEY_PASSWORD = password)),
         "Last lines of its output:", n = 10
       )
-    ), class = "shinytauri_update_key_failed")
+    ), class = "shinytauri_update_key_failed", call = call)
   }
   Sys.chmod(path, "0600")
 
@@ -156,6 +167,61 @@ check_update_key_place <- function(path, call = rlang::caller_env()) {
       "{.file {path}} is in the git repository {.path {repository}}, which does not ignore it.",
       "i" = "Choose a folder outside the repository, such as {.path ~/.tauri}, or add the file to {.file .gitignore} first."
     ), class = "shinytauri_update_key_not_ignored", call = call)
+  }
+  invisible(NULL)
+}
+
+# The start of the text of every private key that Tauri makes: the first line
+# of the file, in base64.
+UPDATE_KEY_START <- "dW50cnVzdGVkIGNvbW1lbnQ6IHJzaWduIGVuY3J5cHRlZCBzZWNyZXQga2V5"
+
+#' Find the private update keys in a folder
+#'
+#' Looks into the files, and follows links as the copy of an app does, so it
+#' does not matter what a key's file is called, how `TAURI_SIGNING_PRIVATE_KEY`
+#' spells its path, or whether the key is a line of a file such as `.Renviron`.
+#' A file over 1 MB is data and is not read.
+#'
+#' @param dir Character. The folder.
+#' @return The paths of the files that hold a private key.
+#' @keywords internal
+update_key_files <- function(dir) {
+  files <- list.files(dir, all.files = TRUE, recursive = TRUE, full.names = TRUE)
+  size <- file.size(files)
+  # A link to nothing has no size, and a key has more than 200 characters.
+  files <- files[!is.na(size) & size > 200 & size <= 1e6]
+  holds_key <- function(file) {
+    bytes <- tryCatch(suppressWarnings(readBin(file, "raw", file.size(file))),
+                      error = function(e) raw())
+    start <- grepRaw(UPDATE_KEY_START, bytes, fixed = TRUE)
+    if (length(start) == 0) {
+      return(length(bytes) > 0 && is_update_key(read_key_file(file)))
+    }
+    # A text about keys can have the start alone.
+    rest <- bytes[seq(start, min(start + 199, length(bytes)))]
+    length(rest) == 200 && length(grepRaw("[^A-Za-z0-9+/=]", rest)) == 0
+  }
+  files[vapply(files, holds_key, logical(1))]
+}
+
+#' Stop when a folder of an app holds a private update key
+#'
+#' The build copies the folder whole, with updates on or off, so the key would
+#' be in every installed app.
+#'
+#' @param dir Character. The app's folder.
+#' @param call Environment. The call to name in the error.
+#' @return `NULL`, invisibly. Stops with class `shinytauri_update_key_in_app`.
+#' @keywords internal
+check_no_update_key <- function(dir, call = rlang::caller_env()) {
+  files <- update_key_files(dir)
+  if (length(files) > 0) {
+    cli::cli_abort(c(
+      "{.file {files}} {?holds/hold} a private update key, and the build would copy it into the app.",
+      "x" = "Whoever has the key can send an update to every user of the app.",
+      "i" = "Move the key to a folder of your own, such as {.path ~/.tauri}, and set {.envvar TAURI_SIGNING_PRIVATE_KEY} to its new path.",
+      "i" = "If an app with the key in it is out already, make a new pair with {.fn generate_update_keys}."
+    ), class = "shinytauri_update_key_in_app", call = call)
   }
   invisible(NULL)
 }
@@ -243,21 +309,26 @@ read_key_file <- function(path) {
 #' @param arg Character. The name of the setting, for the error.
 #' @param call Environment. The call to name in the error.
 #' @return The key's text on one line. Stops with class
-#'   `shinytauri_update_pubkey_invalid` when there is no public key, without
-#'   showing the value, which can be a private key by mistake.
+#'   `shinytauri_update_pubkey_invalid` when there is no public key, and with
+#'   class `shinytauri_update_pubkey_private` as well for a private key. Neither
+#'   error shows the value.
 #' @keywords internal
 read_update_pubkey <- function(value, base_dir, arg = "updates.pubkey",
                                call = rlang::caller_env()) {
+  is_public <- function(text) !is.null(minisign_key_number(text, "Ed"))
   text <- value
-  if (is_nonempty_string(value) && nchar(value, "bytes") < 1024) {
-    path <- resolve_config_path(value, base_dir)
+  # A key comes first: fs stops for a path that is too long, and on Windows a
+  # key below a folder is one.
+  if (is_nonempty_string(value) && !is_public(value) && !is_update_key(value)) {
+    path <- tryCatch(resolve_config_path(value, base_dir), error = function(e) NULL)
     if (names_a_file(path)) text <- read_key_file(path)
   }
-  if (!is.null(minisign_key_number(text, "Ed"))) {
+  if (is_public(text)) {
     return(without_spaces(text))
   }
+  private <- is_update_key(text)
   cli::cli_abort(c(
-    if (is_update_key(text)) {
+    if (private) {
       c("{.field {arg}} holds a private key instead of the public key.",
         "i" = "The public key is in the {.file .pub} file beside the private key.",
         "i" = "If others may have seen the private key, make a new pair.")
@@ -266,7 +337,8 @@ read_update_pubkey <- function(value, base_dir, arg = "updates.pubkey",
         "i" = "A path is absolute, or relative to {.path {base_dir}}.")
     },
     "i" = "{.fn generate_update_keys} makes a key pair and shows the public key."
-  ), class = "shinytauri_update_pubkey_invalid", call = call)
+  ), class = c(if (private) "shinytauri_update_pubkey_private", "shinytauri_update_pubkey_invalid"),
+  call = call)
 }
 
 #' Read the public key that a configuration names

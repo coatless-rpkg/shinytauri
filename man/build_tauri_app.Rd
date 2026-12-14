@@ -142,7 +142,8 @@ a key is missing (class \code{shinytauri_update_pubkey_missing} or
 \code{shinytauri_update_key_missing}), when the key cannot sign
 (\code{shinytauri_update_key_refused}), and when the two are not a pair
 (\code{shinytauri_update_key_mismatch}). The key is never written into the
-project.
+project. Any build, also one without updates, stops with class
+\code{shinytauri_update_key_in_app} when a file of the app holds a private key.
 }
 
 \section{Code signing}{

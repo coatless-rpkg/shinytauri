@@ -299,6 +299,74 @@ test_that("app_check() reports what updates are missing", {
   expect_false(any(grepl("update", check(update_settings())$errors)))
 })
 
+test_that("a private key in the app folder stops before anything is written", {
+  local_fake_tauri_build()
+  local_fake_signer()
+  local_mocked_bindings(resolve_app_dependencies = function(...) NULL)
+  out <- file.path(withr::local_tempdir(), "out")
+  app <- local_update_app(update_settings(pubkey = "app.key.pub"))
+  writeLines(fake_update_pubkey(), file.path(app, "app.key.pub"))
+  writeLines(fake_update_key(), file.path(app, "app.key"))
+
+  # The folder counts, not how the variable spells the path, or holds the text.
+  for (key in c(file.path(app, "app.key"), file.path(app, "..", basename(app), "app.key"),
+                fake_update_key())) {
+    local_update_key(key)
+    err <- expect_error(export(app, out, runtime_strategy = "system", verbose = FALSE),
+                        class = "shinytauri_update_key_in_app")
+    expect_match(conditionMessage(err), "app.key", fixed = TRUE)
+    expect_match(conditionMessage(err), "~/.tauri", fixed = TRUE)
+    expect_no_secret(c(message = conditionMessage(err)), fake_update_key())
+  }
+  # The files go into the app later, so a build is not needed for this.
+  expect_error(export(app, out, runtime_strategy = "system", build = FALSE, verbose = FALSE),
+               class = "shinytauri_update_key_in_app")
+  expect_error(build_tauri_app(app, out, runtime_strategy = "system", verbose = FALSE),
+               class = "shinytauri_update_key_in_app")
+  expect_false(dir.exists(out))
+
+  unlink(file.path(app, "app.key"))
+  expect_no_error(export(app, out, runtime_strategy = "system", verbose = FALSE))
+})
+
+test_that("a private key in an app of a suite stops the suite", {
+  local_update_key()
+  local_fake_tauri_build()
+  suite <- withr::local_tempdir()
+  for (id in c("one", "two")) {
+    dir.create(file.path(suite, id))
+    writeLines("library(shiny)\nshinyApp(fluidPage(), function(input, output) {})",
+               file.path(suite, id, "app.R"))
+  }
+  apps <- lapply(c("one", "two"), function(id) list(id = id, name = id, path = id))
+  config <- c(update_settings(), list(apps = apps, build = list(runtime_strategy = "system")))
+  yaml::write_yaml(config, file.path(suite, "_shinytauri.yml"))
+  out <- file.path(withr::local_tempdir(), "out")
+  local_mocked_bindings(resolve_suite_dependencies = function(...) stop("looked for keys"))
+
+  # Only the folders of the apps are copied.
+  writeLines(fake_update_key(), file.path(suite, "app.key"))
+  expect_error(export(suite, out, verbose = FALSE), "looked for keys")
+  file.rename(file.path(suite, "app.key"), file.path(suite, "two", "app.key"))
+  expect_error(export(suite, out, verbose = FALSE), class = "shinytauri_update_key_in_app")
+
+  local_no_tauri_lookup()
+  expect_match(app_check(suite, verbose = FALSE)$errors, "two/app.key", fixed = TRUE, all = FALSE)
+})
+
+test_that("app_check() reports a private key in the app folder", {
+  local_update_key()
+  local_no_tauri_lookup()
+  local_tauri_toolchain_ok()
+  local_host("mac")
+  app <- local_update_app()
+  writeLines(fake_update_key(), file.path(app, "app.key"))
+  result <- app_check(app, verbose = FALSE)
+  expect_false(result$pass)
+  expect_match(result$errors, "app.key", fixed = TRUE, all = FALSE)
+  expect_no_secret(c(errors = paste(result$errors, collapse = "")), fake_update_key())
+})
+
 # --- merge_latest_json() ---
 
 # Write a feed with an entry for each of `targets`.

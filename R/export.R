@@ -224,6 +224,7 @@ export <- function(appdir, destdir, app_name = NULL, app_type = NULL,
   } else if (app_type == "py-shiny") {
     validate_python_app_structure(appdir)
   }
+  check_no_update_key(appdir)
 
   # Validate icon file if provided
   if (!is.null(icon)) {

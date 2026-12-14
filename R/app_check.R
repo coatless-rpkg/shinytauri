@@ -552,6 +552,13 @@ check_app_structure <- function(appdir, app_type, verbose) {
     errors <- c(errors, conditionMessage(err))
     if (verbose) cli::cli_alert_danger("App structure: {err$message}")
   }
+  # export() stops on a private key among the files that go into the app.
+  err <- catch_error(check_no_update_key(appdir))
+  if (!is.null(err)) {
+    msg <- conditionMessage(err)
+    errors <- c(errors, msg)
+    if (verbose) cli::cli_alert_danger("Update key: {msg}")
+  }
   list(errors = errors, warnings = character(0), info = character(0))
 }
 
