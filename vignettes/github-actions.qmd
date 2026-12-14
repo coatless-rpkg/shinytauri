@@ -13,16 +13,11 @@ knitr:
     comment: "#>"
 ---
 
-::: {.callout-warning title="Not yet updated for Tauri"}
-shinytauri is forked from shinyelectron, and this article still describes shinyelectron's Electron wrapper. The function names and settings are shinytauri's, but details such as Node.js, npm and electron-builder do not apply. The article will be rewritten for Tauri.
-:::
-
 ```{r}
 #| include: false
 library(shinytauri)
 
-# Show the bundled workflow verbatim so the vignette stays in sync with what
-# shinytauri actually includes.
+# Show the workflow as it is, so that the article stays in step with it.
 show_template <- function() {
   path <- system.file(
     "templates", "github-actions-build.yml",
@@ -32,46 +27,56 @@ show_template <- function() {
 }
 ```
 
-A desktop installer has to be built on the OS it targets: a `.dmg` on macOS, an `.exe` on Windows, and an `.AppImage` on Linux. That is four builds for full coverage, and most teams do not have all four machines on a desk. GitHub Actions rents them by the minute, runs them in parallel, and hands back the installers as artifacts. One push, four builds, no hardware juggling.
+Tauri builds an app only for the system it runs on: a disk image on macOS, an `.exe` installer on Windows, an AppImage on Linux. GitHub Actions has computers of each kind. shinytauri comes with a workflow that builds your app on all of them, and creates a GitHub release when you push a version tag.
 
-<figure><img class="only-light" src="../man/figures/ci-build-matrix.svg" alt="A git push node on the left fans out to four runner rows (macos-latest, macos-15-intel, windows-latest, ubuntu-latest), each producing a platform-specific installer, which fan back in to a Release job on the right that runs only on tag pushes." /><img class="only-dark" src="../man/figures/ci-build-matrix-dark.svg" alt="A git push node on the left fans out to four runner rows (macos-latest, macos-15-intel, windows-latest, ubuntu-latest), each producing a platform-specific installer, which fan back in to a Release job on the right that runs only on tag pushes." /><figcaption>The build matrix: one push fans out across platform runners, each producing an installer; a tag push adds a release job that attaches them all.</figcaption></figure>
+<figure><img class="only-light" src="../man/figures/ci-build-matrix.svg" alt="One push starts four builds. macos-latest makes the disk image for Apple silicon, macos-15-intel the one for Intel Macs, windows-latest the .exe installer, and ubuntu-22.04 the AppImage. For a tag such as v1.1.0 a fifth job collects them, joins the update feeds, and creates the GitHub release." style="width: 100%;" /><img class="only-dark" src="../man/figures/ci-build-matrix-dark.svg" alt="One push starts four builds. macos-latest makes the disk image for Apple silicon, macos-15-intel the one for Intel Macs, windows-latest the .exe installer, and ubuntu-22.04 the AppImage. For a tag such as v1.1.0 a fifth job collects them, joins the update feeds, and creates the GitHub release." style="width: 100%;" /><figcaption>One push starts a build on each system. For a version tag, a last job creates the release.</figcaption></figure>
 
 ## Why automate
 
-Doing this by hand is slow and hard to reproduce. CI fixes four specific things at once:
-
-| Problem | What CI gives you |
-|---------|-------------------|
-| You need macOS, Windows, and Linux hardware | Hosted runners for each |
-| Local builds drift with your laptop's state | Fresh, versioned environments every run |
-| Uploading binaries to a Release page by hand | Artifacts and releases produced by a workflow step |
-| Platform-specific regressions slip through | The matrix runs in parallel and surfaces them on every push |
+| Without it | With the workflow |
+|------------|-------------------|
+| You need a Mac, a Windows PC and a Linux computer | GitHub has one of each |
+| A build depends on what is on your computer | Every build starts from a fresh one |
+| You join the update files and upload them by hand | The workflow does it for each version tag |
+| A problem on one system shows up late | Every push builds on all of them |
 
 ## Before you start
 
-You need:
-
-1. A GitHub repo containing your Shiny app.
-2. The app in a subdirectory, `app/` by default.
-3. Optionally, a `_shinytauri.yml` alongside the app.
-
-A typical layout:
+Put your app into a folder of its own in a GitHub repository. `app` is the name that the workflow expects:
 
 ```
-my-shiny-project/
+my-project/
 ├── .github/
 │   └── workflows/
-│       └── build-electron.yml
-├── app/
-│   ├── app.R
-│   └── ...
-├── _shinytauri.yml
-└── README.md
+│       └── build-app.yml
+└── app/
+    ├── app.R               (or app.py)
+    ├── requirements.txt    (for a Python app with packages)
+    └── _shinytauri.yml
+```
+
+`_shinytauri.yml` belongs inside the app's folder: shinytauri does not look for it anywhere else. Set at least the name and the version there, since the app is otherwise named after the folder:
+
+```yaml
+app:
+  name: "My Dashboard"
+  version: "1.0.0"
 ```
 
 ## Use the bundled workflow
 
-shinytauri includes a ready-to-run workflow at `inst/templates/github-actions-build.yml`. It leans on the [`coatless-actions/shiny-to-electron`](https://github.com/coatless-actions/shiny-to-electron) action, which sets up R and Node.js, installs shinytauri, runs `export()`, and uploads the installer. That keeps the workflow itself short:
+Copy the file into your repository:
+
+```{r}
+#| eval: false
+dir.create(".github/workflows", recursive = TRUE, showWarnings = FALSE)
+file.copy(
+  system.file("templates", "github-actions-build.yml", package = "shinytauri"),
+  ".github/workflows/build-app.yml"
+)
+```
+
+This is the whole of it:
 
 ```{r}
 #| echo: false
@@ -79,272 +84,170 @@ shinytauri includes a ready-to-run workflow at `inst/templates/github-actions-bu
 show_template()
 ```
 
-Copy it into your repo:
+### Add your app's packages {#add-packages}
 
-```{r}
-#| eval: false
-template <- system.file(
-  "templates", "github-actions-build.yml",
-  package = "shinytauri"
-)
+**An R app.** The workflow installs shiny and shinylive. With the `shinylive` strategy, every other package that your app uses must be on the build computer too. Add them to the `packages:` list of the build job:
 
-dir.create(".github/workflows", recursive = TRUE, showWarnings = FALSE)
-file.copy(
-  template,
-  ".github/workflows/build-electron.yml"
-)
+```yaml
+          packages: |
+            github::coatless-rpkg/shinytauri
+            any::shiny
+            any::shinylive
+            any::bslib
+            any::DT
 ```
 
-Or grab it directly from [GitHub](https://github.com/coatless-rpkg/shinytauri/blob/main/inst/templates/github-actions-build.yml).
+`app_dependencies("app")` lists them.
 
-Two jobs run: a build matrix across four platform runners, and a release job gated on tag pushes.
+**A Python app.** With the `shinylive` strategy, add these two steps before "Build the app":
 
-### Configure it
+```yaml
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
 
-Set two things in the build step's `with:` block: `appdir` (the path to your Shiny app inside the repo) and `app-name` (the installer's display name). Everything else has a sensible default. Uncomment `runtime-strategy` to pick a strategy other than `shinylive`, and `sign` to sign builds (see [Signing in CI](#signing-in-ci)).
+      - run: pip install shiny shinylive
+```
+
+The packages in `requirements.txt` need no step: `shinylive` and `auto-download` apps get them when they run, and a `bundled` build installs them itself.
 
 ### What the matrix builds
 
-The matrix spreads installers across four runners. Each runner starts from a clean image:
+| Name | Runner | Builds |
+|------|--------|--------|
+| `mac-arm64` | `macos-latest` | A disk image for Macs with Apple silicon |
+| `mac-x64` | `macos-15-intel` | A disk image for Macs with an Intel processor |
+| `win-x64` | `windows-latest` | An `.exe` installer |
+| `linux-x64` | `ubuntu-22.04` | An AppImage |
 
-| Runner | Platform | Architecture | Output |
-|--------|----------|--------------|--------|
-| `macos-latest` | macOS | arm64 (Apple Silicon) | `.dmg` |
-| `macos-15-intel` | macOS | x64 (Intel) | `.dmg` |
-| `windows-latest` | Windows | x64 | `.exe` |
-| `ubuntu-latest` | Ubuntu | x64 | `.AppImage` |
-
-CPU and RAM allocations come from GitHub's hosted-runner specs, which evolve over time; check [the GitHub-hosted runners documentation](https://docs.github.com/en/actions/using-github-hosted-runners/about-github-hosted-runners) for current numbers.
-
-Each runner does the same two things: check out the repo, then run the action, which sets up R and Node.js, installs shinytauri, runs `export()` for that platform, and uploads the installer as a run artifact. On a tag push, the release job downloads every artifact and attaches them to a fresh GitHub Release.
+Each build stays with its run on GitHub as an artifact, such as `app-win-x64`. An app built on an older Linux also runs on newer ones, which is why the Linux runner is not the latest.
 
 ### Push and tag
 
-Commit and push to fire the workflow on `main` or `master`:
+A push to `main` or `master`, or a pull request, builds the app:
 
 ```bash
-git add .github/workflows/build-electron.yml
-git commit -m "Add Electron build workflow"
+git add .github/workflows/build-app.yml app
+git commit -m "Build the app on GitHub"
 git push
 ```
 
-Tag a version to cut a release:
+For a release, set `app.version` in `_shinytauri.yml`, commit and push it, and then push a tag that is `v` and that version:
 
 ```bash
 git tag v1.0.0
 git push origin v1.0.0
 ```
 
-Tags containing `-alpha` or `-beta` are marked as pre-releases automatically.
+The release job waits for all four builds. A tag with `-alpha` or `-beta` in it becomes a prerelease.
 
 ### Status badge
 
-Drop a badge in your README so contributors see build state at a glance:
-
 ```markdown
-[![Release](https://github.com/YOUR-USERNAME/YOUR-REPO/actions/workflows/build-electron.yml/badge.svg)](https://github.com/YOUR-USERNAME/YOUR-REPO/actions/workflows/build-electron.yml)
+[![Build the app](https://github.com/OWNER/REPO/actions/workflows/build-app.yml/badge.svg)](https://github.com/OWNER/REPO/actions/workflows/build-app.yml)
 ```
 
-## Customising
-
-The action exposes an input for most things a project changes. Set them in the build step's `with:` block; anything not listed there falls back to `_shinytauri.yml` or the defaults.
+## Customizing {#customising}
 
 ### App in a different folder
 
-Point `appdir` at your app:
+Change `APP_FOLDER` at the top of the workflow:
 
 ```yaml
-      - uses: coatless-actions/shiny-to-electron@v1
-        with:
-          appdir: src/shiny-app
-          app-name: MyApp
+env:
+  APP_FOLDER: src/dashboard
 ```
 
-### Narrower platform list
+### Fewer systems
 
-Trim the matrix to the platforms you release for. Each entry corresponds to one runner; remove the rest:
+Remove lines from the matrix. `build.platforms` and `build.architectures` in `_shinytauri.yml` have no effect here, since the workflow tells each runner what to build.
 
-```yaml
-    strategy:
-      matrix:
-        include:
-          - { os: macos-latest,   platform: mac, arch: arm64 }
-          - { os: windows-latest, platform: win, arch: x64 }
-```
+An R app with the `bundled` or `auto-download` strategy cannot be built on Linux, so remove `linux-x64` for it.
 
-### Runtime strategy
+### Strategy, icon and other settings
 
-The default is `shinylive`. Choose another with the `runtime-strategy` input, or set it in `_shinytauri.yml`:
-
-```yaml
-      - uses: coatless-actions/shiny-to-electron@v1
-        with:
-          appdir: app
-          app-name: MyApp
-          runtime-strategy: bundled
-```
-
-### Icons and other options
-
-The action does not take an icon input. Put project settings like the icon in a `_shinytauri.yml` next to your app; `export()` reads it automatically. See the [Configuration Guide](configuration.html) for every option.
+Set them in `_shinytauri.yml`. `export()` reads that file on every runner:
 
 ```yaml
 app:
-  name: "My Shiny Dashboard"
-  slug: "my-shiny-dashboard"
-  version: "1.0.0"
-
+  name: "My Dashboard"
+  version: "1.1.0"
 build:
-  runtime_strategy: "shinylive"
+  runtime_strategy: "bundled"
 ```
 
-### Config file wins, action inputs override
+See [Runtime Strategies](runtime-strategies.html) and the [Configuration Guide](configuration.html).
 
-A `_shinytauri.yml` in the app directory is picked up automatically. Action inputs override its values when they are set, so you can keep shared settings in the config and vary only the CI-specific ones in the workflow.
+### The same shinytauri every time
+
+The workflow installs the newest shinytauri from GitHub. To stay with one, add a commit or a tag to its name, in both jobs:
+
+```yaml
+            github::coatless-rpkg/shinytauri@<commit>
+```
 
 ## Signing in CI {#signing-in-ci}
 
-Signing uses the same `electron-builder` credentials as a local build, stored as GitHub Secrets. Add each under Settings, Secrets and variables, Actions, then pass them to the build job's `env` and flip `sign` on:
+Add the secrets under **Settings > Secrets and variables > Actions** in your repository, and set `signing.sign: true` in `_shinytauri.yml`. The workflow passes these on to the build:
 
-```yaml
-  build:
-    runs-on: ${{ matrix.os }}
-    env:
-      CSC_LINK: ${{ secrets.CSC_LINK }}                                  # base64 .p12 signing certificate
-      CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
-      APPLE_ID: ${{ secrets.APPLE_ID }}
-      APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
-      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-    steps:
-      - uses: actions/checkout@v7
-      - uses: coatless-actions/shiny-to-electron@v1
-        with:
-          appdir: app
-          app-name: MyApp
-          platform: ${{ matrix.platform }}
-          arch: ${{ matrix.arch }}
-          sign: 'true'
+| Secret | What it holds |
+|--------|---------------|
+| `CSC_LINK`, `CSC_KEY_PASSWORD` | The macOS certificate, a `.p12` file as base64 text, and its password |
+| `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID` | The account for notarization |
+| `WIN_CSC_LINK`, `WIN_CSC_KEY_PASSWORD` | The Windows certificate, a `.pfx` file as base64 text, and its password |
+
+For any other way to sign, such as an API key from Apple or a signing service for Windows, add its variables to the `env:` of the step "Build the app". [Code Signing](code-signing.html) has the list.
+
+With `signing.sign: true` and no certificate, the build stops. If you sign for one system only, leave `signing.sign` out of the file and pass `sign` in the workflow:
+
+```r
+shinytauri::export(Sys.getenv("APP_FOLDER"), "build",
+                   platform = "${{ matrix.platform }}", arch = "${{ matrix.arch }}",
+                   sign = "${{ matrix.platform }}" == "mac")
 ```
 
-With `sign: 'true'` and those variables present, macOS builds are signed with your Developer ID and notarized, taking the team id from `APPLE_TEAM_ID`. Leave the credentials out and macOS still falls back to an ad-hoc signature, so the app launches through the standard unidentified-developer prompt rather than reading as damaged.
+GitHub gives no secrets to a pull request from a fork, so its build stops when signing or updates are on.
 
-::: {.callout-warning}
-Certificates come from Apple (macOS) and a commercial CA (Windows). Unsigned apps trigger Gatekeeper and SmartScreen warnings on end-user machines. Storing a signing key in CI means it is decrypted into the runner during the build, so weigh that against how the apps are distributed. See [Code Signing and Distribution](code-signing.html) for the full setup.
-:::
+## Updates in CI
 
-## Roll your own
+With [automatic updates](auto-updates.html) on, add the private key's text as the secret `TAURI_SIGNING_PRIVATE_KEY`, and its password as `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
 
-If you need full control, custom steps, bespoke signing, or extra tooling, skip the action and drive `shinytauri::export()` yourself. The action is a thin wrapper around exactly this recipe:
+The release job joins the four `latest.json` files into one. It stops when the tag does not fit `app.version`, or when the release would go to another repository than the one in `updates.github`.
 
-```yaml
-jobs:
-  build:
-    name: Build (${{ matrix.platform }}-${{ matrix.arch }})
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { os: macos-latest,   platform: mac,   arch: arm64 }
-          - { os: macos-15-intel, platform: mac,   arch: x64 }
-          - { os: windows-latest, platform: win,   arch: x64 }
-          - { os: ubuntu-latest,  platform: linux, arch: x64 }
-    steps:
-      - uses: actions/checkout@v7
+**Private code.** Installed apps can read only a public repository. Keep the code in the private one and release in a public one:
 
-      - uses: r-lib/actions/setup-r@v2
-        with:
-          r-version: release
-          use-public-rspm: true
-
-      - uses: actions/setup-node@v6
-        with:
-          node-version: '22'
-
-      - name: Install system dependencies (Linux)
-        if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libcurl4-openssl-dev
-
-      - uses: r-lib/actions/setup-r-dependencies@v2
-        with:
-          extra-packages: |
-            github::coatless-rpkg/shinytauri
-            any::shinylive
-          needs: build
-
-      - name: Install the app's R dependencies
-        shell: Rscript {0}
-        run: |
-          # shinylive compiles the WebAssembly bundle from installed packages,
-          # so the packages your app uses must be present before building.
-          pkgs <- shinytauri::app_dependencies("app", app_type = "r-shiny")
-          pkgs <- setdiff(pkgs, rownames(installed.packages()))
-          if (length(pkgs)) install.packages(pkgs)
-
-      - name: Build the Electron app
-        shell: Rscript {0}
-        run: |
-          library(shinytauri)
-          export(
-            appdir  = "app",
-            destdir = "build",
-            app_name = "MyApp",
-            platform = "${{ matrix.platform }}",
-            arch     = "${{ matrix.arch }}",
-            overwrite = TRUE,
-            verbose   = TRUE
-          )
-
-      - uses: actions/upload-artifact@v7
-        with:
-          name: MyApp-${{ matrix.platform }}-${{ matrix.arch }}
-          path: build/tauri-app/dist/**
-```
-
-Drive signing from the same `export(sign = TRUE)` call with the `CSC_*` and `APPLE_*` variables in the step's `env`, exactly as above. This is the path to reach for when you want to split building from signing, add caching, or run steps the action does not expose.
+1. Name the public repository in `RELEASE_REPOSITORY` in the workflow, and in `updates.github` in `_shinytauri.yml`.
+2. Create a token that may write the contents of that repository, and add it as the secret `RELEASE_TOKEN`.
 
 ## CI-specific troubleshooting
 
-The general guide in [Troubleshooting](troubleshooting.html) covers symptoms that show up on any machine. The items below are CI-only or turn up much more often on hosted runners than on a developer laptop.
+[Troubleshooting](troubleshooting.html) has the problems that come up on any computer. These belong to GitHub Actions.
 
-### `appdir` points at the wrong directory
+### `Application directory does not exist: 'app'`
 
-A build fails with `App directory 'app' not found` when your Shiny code lives somewhere other than `app/`. Set the `appdir` input to the actual path.
+Your app is in another folder. Set `APP_FOLDER`.
 
-### Linux build fails on missing libraries
+### `Cannot convert to shinylive: required packages are not installed.`
 
-Hosted Ubuntu runners are minimal. If your R or Python dependencies need system packages that the build does not install, add them in your own workflow (the roll-your-own recipe above) before the build step:
+The message names R packages that your app uses and that the runner lacks. [Add them to the workflow](#add-packages).
 
-```yaml
-- name: Install system dependencies (Linux)
-  if: runner.os == 'Linux'
-  run: |
-    sudo apt-get update
-    sudo apt-get install -y libcurl4-openssl-dev libxml2-dev
-```
+### A package does not install on Linux
 
-### shinylive build stops with "there is no package called ..."
+Some R packages need system libraries. `setup-r-dependencies` installs those that it knows. Add any other to the step "Install the Linux libraries".
 
-`shinylive::export()` compiles the WebAssembly bundle from the packages installed on the runner, so a shinylive R app whose packages are not installed stops with, for example, `there is no package called 'bsicons'`. The action installs an app's detected packages for you. In a hand-rolled workflow, add the step from the roll-your-own recipe above (`shinytauri::app_dependencies()` then `install.packages()`). If detection misses a package your code loads dynamically, add it to that `install.packages()` call yourself.
+### The release job stops
 
-### Pin the shinytauri version
+- `app.version is 1.0.0, so the tag must be v1.0.0`: correct `app.version`, commit it, and push a new tag.
+- `The apps look for updates in <a>, but this release goes to <b>`: `updates.github` and `RELEASE_REPOSITORY` name different repositories.
+- GitHub refuses to create the release in another repository: `RELEASE_TOKEN` is missing, or may not write there.
 
-By default the action installs shinytauri from GitHub. Pin a tag or branch with the `shinytauri-source` input so a build is reproducible:
+### Installed apps do not see a new release
 
-```yaml
-      - uses: coatless-actions/shiny-to-electron@v1
-        with:
-          appdir: app
-          shinytauri-source: github::coatless-rpkg/shinytauri@v0.2.0
-```
-
-### Job hits the six-hour limit
-
-GitHub-hosted runners cap individual jobs at six hours. If a build comes close, shrink the matrix or split the build into separate workflows that run in parallel.
+A prerelease or a draft is not the latest release, which is where the apps look.
 
 ## Next steps
 
-- [Getting Started](getting-started.html): local development workflow.
-- [Configuration](configuration.html): customize with `_shinytauri.yml`.
-- [Code Signing](code-signing.html): sign and notarize for distribution.
-- [Troubleshooting](troubleshooting.html): diagnose build issues.
+- **[Code Signing](code-signing.html)**: the certificates, and how to get them.
+- **[Automatic Updates](auto-updates.html)**: what installed apps do with a release.
+- **[Configuration Guide](configuration.html)**: every setting in `_shinytauri.yml`.
+- **[Troubleshooting](troubleshooting.html)**: problems on any computer.
