@@ -49,6 +49,18 @@ test_that("the new Windows settings are known keys, a command as a list included
 
 # --- The environment of the Tauri CLI ---
 
+test_that("looking for a file never shows a value that is a key", {
+  dir <- withr::local_tempdir()
+  file <- file.path(dir, "cert.p12")
+  file.create(file)
+  expect_true(names_a_file(file))
+  for (value in list(dir, file.path(dir, "none"), strrep("k", 300), strrep("k", 5000),
+                     NULL, "", NA_character_, 1)) {
+    expect_silent(found <- names_a_file(value))
+    expect_false(found)
+  }
+})
+
 test_that("the CLI gets this session's environment without the signing variables", {
   local_signing_env(APPLE_CERTIFICATE = "abc", APPLE_ID = "me@example.com", SIGN = "1",
                     CSC_LINK = "/x.p12", TAURI_SIGNING_RPM_KEY = "key")

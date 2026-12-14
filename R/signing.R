@@ -94,11 +94,15 @@ env_value <- function(vars) {
   if (length(values) > 0) values[[1]]
 }
 
-# Whether a value is the path of a file. R warns about a path that is too
-# long, and shows it, so a long value, which can be a key, is never tried.
+# Whether a value is the path of a file. The value can be a key, so nothing here
+# may show it: R warns about a path that is too long, so a long value is never
+# tried, and fs stops with the whole value when a name in it is too long.
 names_a_file <- function(value) {
-  is_nonempty_string(value) && nchar(value, "bytes") < 1024 &&
-    isTRUE(unname(fs::is_file(path.expand(value))))
+  if (!is_nonempty_string(value) || nchar(value, "bytes") >= 1024) {
+    return(FALSE)
+  }
+  path <- path.expand(value)
+  file.exists(path) && !dir.exists(path)
 }
 
 # Warn about a signing setting. The second class lets a build that follows
