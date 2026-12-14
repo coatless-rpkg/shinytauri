@@ -354,6 +354,8 @@ The default installers are an `.app` and a `.dmg` on macOS, an `.exe` installer 
 
 All five strategies work with both `r-shiny` and `py-shiny`, except that R apps cannot use `bundled` or `auto-download` on Linux, since portable R has no Linux build. See the [Runtime Strategies](runtime-strategies.html) vignette for the full discussion.
 
+From macOS 27 on, `shinylive` apps run R on the page's own thread. The window does not react while R computes, and `readline()`, `browser()` and `webr::eval_js(await = TRUE)` fail. A UTF-16 text file that R downloads arrives there as UTF-8.
+
 ::: {.callout-note}
 ## Cross-platform caveats
 
