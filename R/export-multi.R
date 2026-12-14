@@ -147,6 +147,9 @@ export_multi_app <- function(appdir, destdir, config,
 
   # Validate multi-app config
   validate_multi_app_config(config, appdir)
+  for (app_entry in config$apps) {
+    check_no_update_key(resolve_config_path(app_entry$path, appdir))
+  }
 
   # Each app's type and strategy get the checks export() gives a single
   # app's, built or not. They run before validate_suite_strategies()

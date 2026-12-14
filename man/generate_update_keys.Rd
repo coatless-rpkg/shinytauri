@@ -17,8 +17,10 @@ it into the app, and so is one in a git repository that does not ignore it.}
 private key. \code{NULL}, the default, uses the value of
 \code{TAURI_SIGNING_PRIVATE_KEY_PASSWORD}, which a build reads too and which
 keeps the password out of your scripts. When that is unset as well, the
-private key has no password. While the key is made, the password is on the
-command line of the Tauri CLI, which other users of this computer can see.}
+private key has no password. Prefer the variable: a password typed in the
+call stays in your script or in R's history. While the key is made, the
+password is on the command line of the Tauri CLI, which other users of this
+computer can see.}
 
 \item{verbose}{Logical. Whether to show the public key and what to do with
 the two keys. Default \code{TRUE}.}

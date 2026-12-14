@@ -6,7 +6,7 @@
 #
 # Usage:
 # 1. Copy this file to .github/workflows/build-app.yml in your repository.
-# 2. Set APPDIR below to the folder of your Shiny app.
+# 2. Set APP_FOLDER below to the folder of your Shiny app.
 # 3. Push to build. For a release, set app.version in _shinytauri.yml, such as
 #    "1.1.0", and push the tag v1.1.0. The two must match, since installed apps
 #    look for an update in the release with that tag.
@@ -17,6 +17,10 @@
 #   generate_update_keys(), and TAURI_SIGNING_PRIVATE_KEY_PASSWORD.
 # * signing.sign: the certificates and passwords that ?build_tauri_app names,
 #   such as CSC_LINK. Give macOS and Windows their own certificates.
+# * Releases in another repository, such as a public one when the code is
+#   private: RELEASE_TOKEN, a token that may write the contents of that
+#   repository. Name the repository in RELEASE_REPOSITORY below and in
+#   updates.github in _shinytauri.yml.
 #
 # A pull request from a fork gets no secrets, so with updates or signing on its
 # build stops.
@@ -37,7 +41,8 @@ permissions:
   contents: read
 
 env:
-  APPDIR: app                               # Folder that holds your Shiny app
+  APP_FOLDER: app                             # Folder that holds your Shiny app
+  RELEASE_REPOSITORY: ${{ github.repository }}  # Or another one, as "owner/name"
 
 jobs:
   build:
@@ -45,13 +50,15 @@ jobs:
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
+      # Each runner builds for its own system, whatever build.platforms and
+      # build.architectures in _shinytauri.yml list.
       matrix:
         include:
-          - { name: mac-arm64, os: macos-latest }
-          - { name: mac-x64,   os: macos-15-intel }
-          - { name: win-x64,   os: windows-latest }
+          - { name: mac-arm64, os: macos-latest,   platform: mac,   arch: arm64 }
+          - { name: mac-x64,   os: macos-15-intel, platform: mac,   arch: x64 }
+          - { name: win-x64,   os: windows-latest, platform: win,   arch: x64 }
           # An app built on an older Linux runs on newer ones too.
-          - { name: linux-x64, os: ubuntu-22.04 }
+          - { name: linux-x64, os: ubuntu-22.04,   platform: linux, arch: x64 }
     steps:
       - uses: actions/checkout@v7
 
@@ -62,11 +69,6 @@ jobs:
           sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev \
             build-essential pkg-config file libayatana-appindicator3-dev \
             librsvg2-dev libdbus-1-dev patchelf
-
-      - name: Install Rust
-        run: |
-          rustup toolchain install stable --profile minimal
-          rustup default stable
 
       - uses: r-lib/actions/setup-r@v2
         with:
@@ -81,9 +83,19 @@ jobs:
             any::shiny
             any::shinylive
 
+      # The version in rust.version, or else the one that shinytauri is tested
+      # with.
+      - name: Install Rust
+        shell: Rscript {0}
+        run: |
+          config <- shinytauri::show_config(Sys.getenv("APP_FOLDER"))
+          shinytauri::install_rust(config$rust$version)
+
       - name: Build the app
         shell: Rscript {0}
-        run: shinytauri::export(Sys.getenv("APPDIR"), "build")
+        run: |
+          shinytauri::export(Sys.getenv("APP_FOLDER"), "build",
+                             platform = "${{ matrix.platform }}", arch = "${{ matrix.arch }}")
         env:
           # Updates
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
@@ -136,9 +148,19 @@ jobs:
           feeds <- list.files("artifacts", "^latest[.]json$", recursive = TRUE, full.names = TRUE)
           if (length(feeds) > 0) {
             shinytauri::merge_latest_json(feeds, "latest.json")
-            version <- jsonlite::read_json("latest.json")$version
-            if (Sys.getenv("GITHUB_REF_NAME") != paste0("v", version)) {
-              stop("app.version is ", version, ", so the tag must be v", version)
+            feed <- jsonlite::read_json("latest.json")
+            if (Sys.getenv("GITHUB_REF_NAME") != paste0("v", feed$version)) {
+              stop("app.version is ", feed$version, ", so the tag must be v", feed$version)
+            }
+            # The apps look in the repository that updates.github names.
+            repository <- Sys.getenv("RELEASE_REPOSITORY")
+            urls <- vapply(feed$platforms, function(entry) entry$url, "")
+            urls <- grep("^https://github[.]com/", urls, value = TRUE)
+            named <- unique(sub("^https://github[.]com/([^/]+/[^/]+)/.*", "\\1", urls))
+            if (any(tolower(named) != tolower(repository))) {
+              stop("The apps look for updates in ", named, ", but this release goes to ", repository,
+                   ". To release there, set RELEASE_REPOSITORY in this workflow to ", named,
+                   " and add the secret RELEASE_TOKEN. Otherwise correct updates.github in _shinytauri.yml.")
             }
             file.remove(feeds)
           }
@@ -146,6 +168,8 @@ jobs:
       - name: Create the GitHub Release
         uses: softprops/action-gh-release@v3
         with:
+          repository: ${{ env.RELEASE_REPOSITORY }}
+          token: ${{ secrets.RELEASE_TOKEN || github.token }}
           files: |
             artifacts/**/*
             latest.json

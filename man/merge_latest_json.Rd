@@ -9,15 +9,17 @@ merge_latest_json(files, path = "latest.json")
 \arguments{
 \item{files}{Character vector. The paths of the \code{latest.json} files.}
 
-\item{path}{Character string. The file to write. An existing one is
-replaced. Default \code{"latest.json"} in the working directory.}
+\item{path}{Character string. The file to write, in a folder that exists. An
+existing file is replaced. Default \code{"latest.json"} in the working
+directory.}
 }
 \value{
 \code{path}, invisibly. Stops with class
-\code{shinytauri_update_feed_unreadable} when a file is not an update feed, and
-with class \code{shinytauri_update_feed_conflict} when the files are for
-different versions, or when two of them have different update files for
-the same system.
+\code{shinytauri_update_feed_unreadable} when a file is not an update feed, with
+class \code{shinytauri_update_feed_conflict} when the files are for different
+versions, or when two of them have different update files for the same
+system, and with class \code{shinytauri_update_feed_not_written} when \code{path}
+cannot be written.
 }
 \description{
 A build writes \code{latest.json} for the system it ran on. An update for several
@@ -28,7 +30,7 @@ publish them.
 \examples{
 \dontshow{if (interactive()) withAutoprint(\{ # examplesIf}
 feeds <- list.files("artifacts", "^latest[.]json$", recursive = TRUE, full.names = TRUE)
-merge_latest_json(feeds, "release/latest.json")
+merge_latest_json(feeds, "latest.json")
 \dontshow{\}) # examplesIf}
 }
 \seealso{

@@ -36,8 +36,9 @@ class \code{shinytauri_not_tauri_project} when \code{app_dir} holds no
 \code{src-tauri/tauri.conf.json} or no \code{resources/shinytauri.json}, and with
 class \code{shinytauri_app_failed} when the app exits with another status
 than 0. \code{update_version} stops with class
-\code{shinytauri_invalid_update_version} unless it is three numbers, and with
-class \code{shinytauri_updates_not_exported} for an app without updates.
+\code{shinytauri_invalid_update_version} unless it is three numbers and newer
+than the app's own version, and with class
+\code{shinytauri_updates_not_exported} for an app without updates.
 }
 \description{
 Runs a Tauri project made by \code{\link[=build_tauri_app]{build_tauri_app()}} or \code{\link[=export]{export()}} without

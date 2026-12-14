@@ -23,8 +23,9 @@ its \code{.pub} file.}
 }
 \value{
 The key's text on one line. Stops with class
-\code{shinytauri_update_pubkey_invalid} when there is no public key, without
-showing the value, which can be a private key by mistake.
+\code{shinytauri_update_pubkey_invalid} when there is no public key, and with
+class \code{shinytauri_update_pubkey_private} as well for a private key. Neither
+error shows the value.
 }
 \description{
 Read the public key of the updates

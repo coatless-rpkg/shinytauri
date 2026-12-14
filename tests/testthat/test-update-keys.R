@@ -74,6 +74,46 @@ test_that("a private key in the place of the public key is never shown", {
   }
 })
 
+test_that("a key's text is never tried as a path, however long the folder's name is", {
+  # fs stops for a path that is too long, on Windows from 260 characters on.
+  folder <- paste0("/", strrep("folder/", 125))
+  expect_identical(read_update_pubkey(fake_update_pubkey(), folder), fake_update_pubkey())
+  secret <- fake_update_key()
+  err <- expect_error(read_update_pubkey(secret, folder), class = "shinytauri_update_pubkey_private")
+  expect_no_secret(c(message = conditionMessage(err)), secret)
+  # Nor does a private key with a part missing show itself.
+  broken <- substr(secret, 5, 300)
+  err <- expect_error(read_update_pubkey(broken, folder), class = "shinytauri_update_pubkey_invalid")
+  expect_no_secret(c(message = conditionMessage(err)), broken)
+})
+
+# --- A private key in the app folder ---
+
+test_that("a private key is found wherever the copy of the app would take it from", {
+  app <- withr::local_tempdir()
+  elsewhere <- withr::local_tempdir()
+  key <- fake_update_key()
+  writeLines("library(shiny)", file.path(app, "app.R"))
+  writeLines(fake_update_pubkey(), file.path(app, "app.key.pub"))
+  writeLines(fake_update_signature(), file.path(app, "app.sig"))
+  expect_equal(update_key_files(app), character(0))
+  expect_equal(update_key_files(file.path(app, "no-such-folder")), character(0))
+
+  dir.create(file.path(app, "www", ".private"), recursive = TRUE)
+  writeLines(key, file.path(app, "www", ".private", "copy.txt"))
+  writeLines(c("OTHER=1", paste0("TAURI_SIGNING_PRIVATE_KEY=\"", key, "\"")), file.path(app, ".Renviron"))
+  found <- c(".Renviron", "www/.private/copy.txt")
+  expect_setequal(update_key_files(app), file.path(app, found))
+
+  skip_on_os("windows")
+  # The copy follows links, to a file and to a folder.
+  writeLines(key, file.path(elsewhere, "app.key"))
+  file.symlink(file.path(elsewhere, "app.key"), file.path(app, "linked.key"))
+  file.symlink(elsewhere, file.path(app, "linked"))
+  file.symlink("/no/such/file", file.path(app, "dangling"))
+  expect_setequal(update_key_files(app), file.path(app, c(found, "linked.key", "linked/app.key")))
+})
+
 # --- What a build needs ---
 
 test_that("a build without updates needs no key", {
@@ -311,6 +351,29 @@ test_that("a failed key generation does not show the password", {
   )
   expect_match(conditionMessage(err), "--password=****", fixed = TRUE)
   expect_no_secret(c(message = conditionMessage(err)), "hunter2")
+})
+
+test_that("an error does not show the password that was typed in the call", {
+  local_signing_env()
+  local_key_generator(fail = "error: no")
+  dir <- withr::local_tempdir()
+  writeLines("kept", file.path(dir, "old.key"))
+  errors <- list(
+    expect_error(generate_update_keys("a.pub", password = "hunter2")),
+    expect_error(generate_update_keys(file.path(dir, "old.key"), password = "hunter2")),
+    expect_error(generate_update_keys(file.path(dir, "new.key"), password = "hunter2"))
+  )
+  local_mocked_bindings(run_update_signer = function(cli, args, env) stop("cannot start ", args[[6]]))
+  errors <- c(errors, list(
+    expect_error(generate_update_keys(file.path(dir, "new.key"), password = "hunter2"),
+                 class = "shinytauri_update_key_failed")
+  ))
+  for (err in errors) {
+    # Rscript prints the backtrace, which has the calls.
+    expect_s3_class(err$trace, "rlang_trace")
+    shown <- c(format(err, backtrace = TRUE), deparse(err$trace$call), deparse(err$call))
+    expect_no_secret(c(shown = paste(shown, collapse = "\n")), "hunter2")
+  }
 })
 
 test_that("generate_update_keys needs a path", {

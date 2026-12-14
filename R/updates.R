@@ -39,9 +39,13 @@
 #' * A new version is offered with a question. With `auto_download` it
 #'   downloads without one.
 #' * Once it is downloaded, the app asks to restart. With `auto_install` an
-#'   update the user put off is installed when the app quits. On
-#'   Windows an app installed from an `msi` then shows the installer's progress
-#'   and asks for an administrator.
+#'   update the user put off is installed when the app quits.
+#' * Some updates ask for an administrator, whether the app restarts or quits:
+#'     * on Windows, for an app installed from an `msi`, and for one built with
+#'       `installer.per_machine`. The `msi` shows its progress as well;
+#'     * on macOS, for an app in a folder that the user may not change;
+#'     * on Linux, for an app installed from a `deb` or an `rpm`, but not for an
+#'       AppImage.
 #' * An update replaces the installed app where it is. A Linux AppImage keeps
 #'   its file name, also when that has the old version in it. On macOS the app
 #'   must be moved out of its disk image first.
@@ -56,7 +60,8 @@
 #'   offers a draft or a prerelease.
 #' * The repository must be public. For a private one the app would need a
 #'   token, which everyone who has the app could take out. The releases can be
-#'   in another, public repository than the code.
+#'   in another, public repository than the code. Set `RELEASE_REPOSITORY` to it
+#'   in the GitHub Actions template below.
 #'
 #' **Generic HTTP Server**:
 #' * For any static web server hosting the update files
