@@ -115,6 +115,12 @@ impl Session {
         !std::mem::replace(&mut self.lock().quitting, true)
     }
 
+    /// Ends a quit that did not come to its exit: the app stays open after
+    /// all.
+    pub fn end_quitting(&self) {
+        self.lock().quitting = false;
+    }
+
     /// Whether the quit has begun.
     pub fn quitting(&self) -> bool {
         self.lock().quitting
@@ -275,6 +281,9 @@ mod tests {
         assert!(session.begin_quitting());
         assert!(!session.begin_quitting());
         assert!(session.quitting());
+        session.end_quitting();
+        assert!(!session.quitting());
+        assert!(session.begin_quitting(), "a later quit begins again");
 
         assert!(session.open_question());
         assert!(!session.open_question());

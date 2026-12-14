@@ -32,7 +32,7 @@ pub const EXIT_DELAY: Duration = Duration::from_millis(700);
 /// the screen has not reported its load.
 pub const STOP_START_LIMIT: Duration = Duration::from_secs(2);
 
-/// The shutdown screen's `shutting_down` message.
+/// The shutdown screen's `shutting_down` message when the app quits.
 const CLOSING: &str = "Closing application...";
 
 /// The button that quits.
@@ -326,21 +326,38 @@ pub fn run_quit(
     session.begin_quitting();
     let run = QuitRun::new(Instant::now() + shutdown_timeout, rt.clone());
     rt.spawn(Arc::clone(&run).exit_when_done(exit));
-    log.mark_shell_load();
-    if let Some(shell) = session.shell() {
-        let pick = suite.as_deref().and_then(Suite::current);
-        if let Err(e) = shell.show_screen(pick.as_deref()) {
-            debug::log(Level::Error, &format!("Could not show the shell page: {e}"));
-        }
-    }
-    log.push(Status::new(Phase::ShuttingDown, CLOSING));
+    show_shutdown(&session, suite.as_deref(), &log, CLOSING);
     let stopper = Arc::clone(&run);
     rt.spawn(async move {
-        let _ = timeout(STOP_START_LIMIT, shown.notified()).await;
+        screen_shown(&shown).await;
         let deadline = stopper.deadline();
         stopper.start_stop(stop_until(deadline, backend, suite, log));
     });
     Some(run)
+}
+
+/// Marks the log and shows the shutdown screen, the current pick's startup
+/// page in a suite, with `shutting_down` and `message`.
+pub fn show_shutdown(
+    session: &Session,
+    suite: Option<&Suite>,
+    log: &Arc<StatusLog>,
+    message: &str,
+) {
+    log.mark_shell_load();
+    if let Some(shell) = session.shell() {
+        let pick = suite.and_then(Suite::current);
+        if let Err(e) = shell.show_screen(pick.as_deref()) {
+            debug::log(Level::Error, &format!("Could not show the shell page: {e}"));
+        }
+    }
+    log.push(Status::new(Phase::ShuttingDown, message));
+}
+
+/// Waits for `shown`, which the shutdown screen's finished load notifies, or
+/// for [`STOP_START_LIMIT`].
+pub async fn screen_shown(shown: &Notify) {
+    let _ = timeout(STOP_START_LIMIT, shown.notified()).await;
 }
 
 /// The stop: [`stop_servers`] with the time left until `deadline` as its
@@ -652,6 +669,28 @@ mod tests {
             pushed.iter().all(|s| s.phase != Phase::ShuttingDown),
             "{pushed:?}"
         );
+    }
+
+    /// The shutdown screen starts with its message, on a log that the screen
+    /// reads from there.
+    #[tokio::test(start_paused = true)]
+    async fn the_shutdown_screen_gets_its_message() {
+        let log = StatusLog::new();
+        log.push(Status::bare(Phase::ServerReady));
+        show_shutdown(&Session::new(), None, &log, "Installing the update...");
+        let pushed = log.next(None, Duration::ZERO).await.items;
+        assert_eq!(
+            pushed,
+            [Status::new(Phase::ShuttingDown, "Installing the update...")]
+        );
+
+        let shown = Notify::new();
+        let began = tokio::time::Instant::now();
+        screen_shown(&shown).await;
+        assert_eq!(began.elapsed(), STOP_START_LIMIT);
+        shown.notify_one();
+        screen_shown(&shown).await;
+        assert_eq!(began.elapsed(), STOP_START_LIMIT);
     }
 
     /// A single app has something to stop while its

@@ -71,9 +71,10 @@ pub struct Texts {
 impl Texts {
     /// The text `phase` changes the tray to, or `None` once
     /// "Shutting down..." has shown: the app ends there, and the stop's own
-    /// statuses would read "Starting...".
+    /// statuses would read "Starting...". Only after an update that could not
+    /// be installed does the server come back, which the text then follows.
     pub fn next(&mut self, phase: Phase) -> Option<&'static str> {
-        if self.closing {
+        if self.closing && phase != Phase::ServerReady {
             return None;
         }
         self.closing = phase == Phase::ShuttingDown;
@@ -583,6 +584,16 @@ mod tests {
         assert_eq!(texts.next(Phase::ShuttingDown), Some("Shutting down..."));
         assert_eq!(texts.next(Phase::StoppingServer), None);
         assert_eq!(texts.next(Phase::AppExit), None);
+    }
+
+    /// The app stayed open after all.
+    #[test]
+    fn a_server_that_comes_back_changes_the_text_again() {
+        let mut texts = Texts::default();
+        texts.next(Phase::ShuttingDown);
+        assert_eq!(texts.next(Phase::StartingServer), None);
+        assert_eq!(texts.next(Phase::ServerReady), Some("Running"));
+        assert_eq!(texts.next(Phase::ServerCrashed), Some("Error"));
     }
 
     /// The name is kept as written.
