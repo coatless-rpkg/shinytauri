@@ -49,6 +49,8 @@ navbar:
         - text: "Reference"
         - text: Troubleshooting
           href: articles/troubleshooting.html
+        - text: Troubleshooting for App Users
+          href: articles/troubleshooting-app-users.html
 
 articles:
   - title: "Basics"
@@ -74,6 +76,7 @@ articles:
   - title: "Reference"
     contents:
       - troubleshooting
+      - troubleshooting-app-users
 
 reference:
   - title: "Export & Build"
