@@ -44,6 +44,34 @@ find_msvc <- function(vswhere = vswhere_path()) {
   if (length(lines) == 0) NULL else lines[[1]]
 }
 
+#' The tools that make the Windows installers
+#'
+#' Tauri makes the `.exe` installer with NSIS and an msi with WiX. It keeps
+#' both in `%LOCALAPPDATA%\tauri`, downloading what is missing when a build
+#' needs it. A `makensis.exe` in the folder that `NSIS_PATH` names, or else on
+#' PATH, is used instead of the downloaded NSIS. WiX has no such choice, and
+#' needs VBScript, which newer versions of Windows can leave out.
+#'
+#' @return A list: `makensis`, the path of the user's own NSIS compiler, or
+#'   `NULL`; `nsis` and `wix`, whether Tauri has downloaded each tool; and
+#'   `vbscript`, whether Windows has VBScript.
+#' @keywords internal
+windows_installer_tools <- function() {
+  nsis_path <- Sys.getenv("NSIS_PATH")
+  own <- if (nzchar(nsis_path)) {
+    file.path(nsis_path, "makensis.exe")
+  } else {
+    unname(Sys.which("makensis"))
+  }
+  tools <- file.path(Sys.getenv("LOCALAPPDATA"), "tauri")
+  list(
+    makensis = if (file.exists(own)) own,
+    nsis = dir.exists(file.path(tools, "NSIS-3.13")),
+    wix = dir.exists(file.path(tools, "WixTools-3.14.1")),
+    vbscript = file.exists(file.path(Sys.getenv("SystemRoot"), "System32", "vbscript.dll"))
+  )
+}
+
 #' The installed WebView2 runtime version
 #'
 #' Reads `pv` from the WebView2 client key under EdgeUpdate: the 32-bit view
