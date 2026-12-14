@@ -20,11 +20,9 @@
 #'   the required and optional requirements that are missing, such as
 #'   `"webkit"`.
 #'
-#' @examples
-#' \donttest{
-#' # Check build tools
+#' @examplesIf interactive()
+#' # Starts Rust and the Tauri CLI to ask for their versions
 #' sitrep_tauri_build_tools()
-#' }
 #'
 #' @export
 sitrep_tauri_build_tools <- function(verbose = TRUE) {

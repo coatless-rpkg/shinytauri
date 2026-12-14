@@ -90,12 +90,12 @@ id, and the check fails when any app fails.
 }
 
 \examples{
-\donttest{
-# Check a bundled example app
+\dontshow{if (interactive()) withAutoprint(\{ # examplesIf}
+# Starts Rust and Python to ask for their versions, and looks on crates.io
+# for the newest Tauri
 app_check(example_app("r"))
 
 # Check with explicit overrides
 app_check(example_app("r"), app_type = "r-shiny", runtime_strategy = "system")
-}
-
+\dontshow{\}) # examplesIf}
 }

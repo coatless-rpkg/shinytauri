@@ -30,9 +30,8 @@ Windows, and clang on Windows on ARM64; the system libraries and tools on
 Linux.
 }
 \examples{
-\donttest{
-# Check build tools
+\dontshow{if (interactive()) withAutoprint(\{ # examplesIf}
+# Starts Rust and the Tauri CLI to ask for their versions
 sitrep_tauri_build_tools()
-}
-
+\dontshow{\}) # examplesIf}
 }

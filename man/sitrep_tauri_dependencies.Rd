@@ -20,9 +20,7 @@ Checks R package dependencies required for shinytauri functionality.
 deps <- sitrep_tauri_dependencies(verbose = FALSE)
 length(deps$missing_required)
 
-\donttest{
 # Pretty-printed report
 sitrep_tauri_dependencies()
-}
 
 }

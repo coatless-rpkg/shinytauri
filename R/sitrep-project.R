@@ -57,13 +57,11 @@
 #'     `dist/` is not an issue.
 #'
 #' @examples
-#' \donttest{
 #' # Check the current directory for a shinytauri project
 #' sitrep_tauri_project()
 #'
 #' # Check a specific directory
 #' sitrep_tauri_project(tempdir())
-#' }
 #'
 #' @export
 sitrep_tauri_project <- function(project_dir = ".", verbose = TRUE) {

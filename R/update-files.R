@@ -181,9 +181,19 @@ alert_update_files <- function(config, version, dist) {
 #'   system, and with class `shinytauri_update_feed_not_written` when `path`
 #'   cannot be written.
 #'
-#' @examplesIf interactive()
-#' feeds <- list.files("artifacts", "^latest[.]json$", recursive = TRUE, full.names = TRUE)
-#' merge_latest_json(feeds, "latest.json")
+#' @examples
+#' # The feeds of a macOS build and a Windows build, shortened
+#' mac <- tempfile(fileext = ".json")
+#' writeLines('{"version": "1.2.0", "platforms": {"darwin-aarch64":
+#'   {"signature": "abc", "url": "https://example.com/my-app.app.tar.gz"}}}', mac)
+#' win <- tempfile(fileext = ".json")
+#' writeLines('{"version": "1.2.0", "platforms": {"windows-x86_64":
+#'   {"signature": "def", "url": "https://example.com/my-app-setup.exe"}}}', win)
+#'
+#' feed <- merge_latest_json(c(mac, win), file.path(tempdir(), "latest.json"))
+#' names(jsonlite::read_json(feed)$platforms)
+#'
+#' unlink(c(mac, win, feed))
 #'
 #' @seealso [enable_auto_updates()]
 #' @export
