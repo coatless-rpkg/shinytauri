@@ -335,11 +335,104 @@ test_that("find_signtool looks at its variable, then in the newest SDK", {
   expect_null(find_signtool())
 })
 
-test_that("the Windows script takes no secret as an argument", {
-  script <- readLines(system.file("tauri", "sign-windows.ps1", package = "shinytauri"))
-  call <- grep("& \\$env:TAURI_WINDOWS_SIGNTOOL_PATH", script)
-  expect_length(call, 1)
-  expect_no_match(paste(script[call:(call + 1)], collapse = " "), "PASSWORD|/p ")
+test_that("the Windows script signs without showing the password and tidies the store", {
+  skip_on_cran()
+  powershell <- Sys.which(if (.Platform$OS.type == "windows") "powershell" else "pwsh")
+  skip_if(!nzchar(powershell), "PowerShell is not installed")
+  dir <- withr::local_tempdir()
+
+  # The store and the cmdlets that change it are stand-ins. The .pfx file has
+  # a certificate, the one that issued it, and one the user already has.
+  wrapper <- file.path(dir, "run.ps1")
+  writeLines(c(
+    "param($Script, $Log, $Status)",
+    "function Certificate($Thumbprint, $HasPrivateKey) {",
+    "  [pscustomobject]@{ Thumbprint = $Thumbprint; HasPrivateKey = $HasPrivateKey }",
+    "}",
+    "$global:Store = @((Certificate 'OWN' $true), (Certificate 'ROOT' $false))",
+    "$global:File = @((Certificate 'ISSUER' $false), (Certificate 'ROOT' $false), (Certificate 'LEAF' $true))",
+    "function Get-ChildItem($Path) { $global:Store }",
+    "function Get-PfxData($FilePath, $Password) {",
+    "  @{ EndEntityCertificates = @($global:File[2]); OtherCertificates = $global:File[0..1] }",
+    "}",
+    "function Import-PfxCertificate($FilePath, $CertStoreLocation, $Password) {",
+    "  $global:Store += $global:File[0], $global:File[2]",
+    "  # Another program adds one meanwhile.",
+    "  $global:Store += Certificate 'OTHER' $true",
+    "  $global:File[2]",
+    "}",
+    "function Remove-Item($Path, [switch]$DeleteKey) {",
+    "  Add-Content $Log \"remove $($Path -replace '.*\\\\') $DeleteKey\"",
+    "}",
+    "function Signtool {",
+    "  Add-Content $Log ($args -join '|')",
+    "  Add-Content $Log \"modules $env:PSModulePath\"",
+    "  Add-Content $Log \"home $(Join-Path $PSHOME 'Modules')\"",
+    "  $global:LASTEXITCODE = $Status",
+    "}",
+    "function Start-Sleep { }",
+    "# As when PowerShell 7 started R.",
+    "$env:PSModulePath = '/PowerShell 7/Modules' + [IO.Path]::PathSeparator + $env:PSModulePath",
+    "& $Script 'C:/some app/app.exe'",
+    "exit $LASTEXITCODE"
+  ), wrapper)
+
+  script <- system.file("tauri", "sign-windows.ps1", package = "shinytauri")
+  run <- function(status) {
+    log <- withr::local_tempfile()
+    result <- processx::run(
+      powershell,
+      c("-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", wrapper,
+        script, log, status),
+      error_on_status = FALSE,
+      env = c("current", SHINYTAURI_SIGN_CERTIFICATE = "cert.pfx",
+              SHINYTAURI_SIGN_PASSWORD = "hunter2", SHINYTAURI_SIGN_DESCRIPTION = "Demo App",
+              SHINYTAURI_SIGN_TIMESTAMP_URL = "http://time.example",
+              TAURI_WINDOWS_SIGNTOOL_PATH = "Signtool", POWERSHELL_TELEMETRY_OPTOUT = "1",
+              POWERSHELL_UPDATECHECK = "Off")
+    )
+    expect_no_match(paste(result$stdout, result$stderr), "hunter2", fixed = TRUE)
+    list(status = result$status, stderr = result$stderr,
+         log = if (file.exists(log)) readLines(log) else character(0))
+  }
+
+  signed <- run(0)
+  expect_equal(signed$status, 0, info = signed$stderr)
+  expect_equal(signed$log[[1]], paste0(
+    "sign|/fd|sha256|/sha1|LEAF|/d|Demo App|/tr|http://time.example|/td|sha256|C:/some app/app.exe"
+  ))
+  # Only Windows PowerShell's own modules are left.
+  expect_equal(sub("^modules ", "", signed$log[[2]]), sub("^home ", "", signed$log[[3]]))
+  # What came from the file goes, with its key, and nothing else.
+  removed <- c("remove ISSUER False", "remove LEAF True")
+  expect_setequal(signed$log[-(1:3)], removed)
+
+  failed <- run(1)
+  expect_equal(failed$status, 1)
+  expect_setequal(grep("^remove", failed$log, value = TRUE), removed)
+})
+
+test_that("a sign command without signtool stops before the build when Tauri needs it", {
+  local_signing_env()
+  rec <- local_fake_tauri_build("win", "x64")
+  local_mocked_bindings(find_signtool = function() NULL)
+  config <- list(signing = list(win = list(sign_command = "mysigner %1")))
+  appdir <- local_stub_app()
+  build <- function() {
+    build_tauri_app(appdir, file.path(withr::local_tempdir(), "tauri-app"), app_name = "Demo App",
+                    runtime_strategy = "system", sign = TRUE, config = config, verbose = FALSE)
+  }
+  expect_no_error(build())
+
+  # Tauri asks signtool whether these are signed, whatever the command is.
+  before <- length(rec$calls)
+  writeLines("library", file.path(appdir, "helper.dll"))
+  err <- expect_error(build(), class = "shinytauri_build_failed")
+  expect_s3_class(err$parent, "shinytauri_signing_tool_missing")
+  expect_false("build" %in% unlist(lapply(rec$calls[-seq_len(before)], function(call) call$args[[1]])))
+
+  local_mocked_bindings(find_signtool = function() "C:/kits/signtool.exe")
+  expect_no_error(build())
 })
 
 # --- Linux ---
@@ -437,6 +530,7 @@ test_that("a signed Windows build copies the script and keeps the certificate ou
   expect_equal(call$env[["TAURI_CLI_VERBOSITY"]], "0")
   expect_false("WIN_CSC_LINK" %in% names(call$env))
   # The decoded certificate is gone once the build ends.
+  expect_equal(call$env[["SHINYTAURI_SIGN_DESCRIPTION"]], "Demo App")
   expect_false(file.exists(call$env[["SHINYTAURI_SIGN_CERTIFICATE"]]))
 
   expect_no_secret(all_text(out, c(messages = paste(texts, collapse = ""),

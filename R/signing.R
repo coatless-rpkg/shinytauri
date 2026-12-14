@@ -12,9 +12,10 @@ SIGNING_ENV_VARS <- c(
   "APPLE_API_KEY", "APPLE_API_KEY_ID", "APPLE_API_KEY_PATH", "APPLE_API_ISSUER",
   "APPLE_KEYCHAIN", "APPLE_KEYCHAIN_PROFILE", "APPLE_PROVIDER_SHORT_NAME",
   "CSC_LINK", "CSC_KEY_PASSWORD",
-  # Windows. The last three are for sign-windows.ps1.
+  # Windows. The last four are for sign-windows.ps1.
   "WIN_CSC_LINK", "WIN_CSC_KEY_PASSWORD", "SHINYTAURI_SIGN_CERTIFICATE",
   "SHINYTAURI_SIGN_PASSWORD", "SHINYTAURI_SIGN_TIMESTAMP_URL",
+  "SHINYTAURI_SIGN_DESCRIPTION",
   # Linux: the AppImage plugin reads each name with and without LDAI_.
   "GPG_KEY", "SIGN", "SIGN_KEY", "SIGN_ARGS", "LDAI_SIGN", "LDAI_SIGN_KEY",
   "LDAI_SIGN_ARGS", "APPIMAGETOOL_SIGN_PASSPHRASE", "APPIMAGETOOL_FORCE_SIGN",
@@ -254,11 +255,7 @@ resolve_windows_signing <- function(config, call = rlang::caller_env()) {
   }
 
   if (identical(detect_current_platform(), "win") && is.null(signtool)) {
-    abort_signing_tool(
-      "signtool.exe",
-      "Install the Windows SDK, or set {.envvar TAURI_WINDOWS_SIGNTOOL_PATH} to the tool's path.",
-      call = call
-    )
+    abort_no_signtool(call = call)
   }
   timestamp_url <- win$timestamp_url %||% SHINYTAURI_DEFAULTS$signing$win$timestamp_url
 
@@ -306,6 +303,43 @@ resolve_windows_signing <- function(config, call = rlang::caller_env()) {
             SHINYTAURI_SIGN_TIMESTAMP_URL = timestamp_url),
     certificate = certificate
   )
+}
+
+abort_no_signtool <- function(call = rlang::caller_env()) {
+  abort_signing_tool(
+    "signtool.exe",
+    "Install the Windows SDK, or set {.envvar TAURI_WINDOWS_SIGNTOOL_PATH} to the tool's path.",
+    call = call
+  )
+}
+
+#' Complete the signing of a Windows build in its project
+#'
+#' Tauri asks signtool whether each `.exe` and `.dll` file in `resources/` is
+#' signed already, also when `signing.win.sign_command` signs them. It would
+#' stop for a missing signtool only after it has compiled the app.
+#'
+#' @param output_dir Character. The Tauri project directory.
+#' @param signing List from [open_signing()].
+#' @param product_name Character. The app's name, which Windows shows with the
+#'   signature.
+#' @param call Environment. The call to name in the error.
+#' @return `signing`, with what `sign-windows.ps1` needs when that signs the
+#'   app. Stops with class `shinytauri_signing_tool_missing`.
+#' @keywords internal
+prepare_windows_signing <- function(output_dir, signing, product_name,
+                                    call = rlang::caller_env()) {
+  if (!"TAURI_WINDOWS_SIGNTOOL_PATH" %in% names(signing$env) &&
+      length(fs::dir_ls(fs::path(output_dir, "resources"), all = TRUE, recurse = TRUE,
+                        type = "file", regexp = "[.](exe|dll)$")) > 0) {
+    abort_no_signtool(call = call)
+  }
+  if (!is.null(signing$certificate)) {
+    fs::file_copy(system.file("tauri", "sign-windows.ps1", package = "shinytauri", mustWork = TRUE),
+                  fs::path(output_dir, "src-tauri", "sign-windows.ps1"), overwrite = TRUE)
+    signing$env[["SHINYTAURI_SIGN_DESCRIPTION"]] <- product_name
+  }
+  signing
 }
 
 #' Check a Windows signing command
