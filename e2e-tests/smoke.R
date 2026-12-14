@@ -328,6 +328,7 @@ read_more <- function(p, log, wait_ms = 500) {
   new <- sub("\r$", "", p$read_output_lines())
   if (opts$wayland) {
     # libwayland prints every request; only the window's sizes are read.
+    new <- smoke_split_wayland(new)
     new <- new[!smoke_is_wayland_line(new) | grepl(WAYLAND_GEOMETRY, new)]
   }
   if (length(new) > 0L) {

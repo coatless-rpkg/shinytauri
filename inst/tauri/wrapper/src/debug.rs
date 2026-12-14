@@ -191,12 +191,13 @@ fn to_watches(level: Level, msg: &str) {
 }
 
 /// Write one line to stderr unless it is kept quiet, ignoring a failed
-/// write: `eprintln!` would panic on a closed pipe.
+/// write: `eprintln!` would panic on a closed pipe. The line and its end go
+/// in one write, so that text from a C library cannot land between them.
 fn print_line(line: &str) {
     if QUIET.load(Ordering::Relaxed) {
         return;
     }
-    let _ = writeln!(io::stderr(), "{line}");
+    let _ = io::stderr().write_all(format!("{line}\n").as_bytes());
 }
 
 /// The debug line `mark <name> <ms>ms`, followed by ` <detail>` when given.

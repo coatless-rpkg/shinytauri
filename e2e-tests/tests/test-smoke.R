@@ -419,6 +419,31 @@ test_that("smoke_wayland_size reads the window's last size from libwayland's lin
   expect_equal(smoke_is_wayland_line(lines), c(TRUE, TRUE, FALSE, TRUE))
   expect_false(any(smoke_is_wayland_line(c("[2026-12-14T04:39:36.439Z] [INFO] App starting", "[ 12.5] x"))))
 })
+
+test_that("smoke_split_wayland frees the app's lines from libwayland's", {
+  # What one pipe gave when both wrote at the same time.
+  lines <- c(
+    "[2026-12-14T19:20:11.268Z] [INFO] Server ready on port 3838[3996584.509]  -> wl_shm@9.create_pool(",
+    "new id wl_shm_pool@21, fd 33, 4452112)",
+    "[3996584.600]  -> wl_shm_pool@21.create_buffer(new id wl_buffer@22[shinytauri] mark app_navigation 1561ms",
+    ", 0, 1252, 889, 5008, 0)",
+    "[3996588.713]  -> wl_surface@1.attach([2026-12-14T19:20:11.284Z] [ERROR] [renderer] x"
+  )
+  expect_equal(smoke_split_wayland(lines), c(
+    "[2026-12-14T19:20:11.268Z] [INFO] Server ready on port 3838",
+    "[3996584.509]  -> wl_shm@9.create_pool(",
+    "new id wl_shm_pool@21, fd 33, 4452112)",
+    "[3996584.600]  -> wl_shm_pool@21.create_buffer(new id wl_buffer@22",
+    "[shinytauri] mark app_navigation 1561ms",
+    ", 0, 1252, 889, 5008, 0)",
+    "[3996588.713]  -> wl_surface@1.attach(",
+    "[2026-12-14T19:20:11.284Z] [ERROR] [renderer] x"
+  ))
+  whole <- c("", "[shinytauri] mark main_start 0ms", "[app] [2026-12-14T19:20:11.284Z] [INFO] x",
+             "[3996588.713]  -> xdg_surface@18.set_window_geometry(26, 23, 1200, 837)")
+  expect_equal(smoke_split_wayland(whole), whole)
+  expect_equal(smoke_split_wayland(character()), character())
+})
 test_that("smoke_log_failures names each pattern no line of the log matches", {
   dir <- withr::local_tempdir()
   log <- file.path(dir, "app-2026-12-10.log")

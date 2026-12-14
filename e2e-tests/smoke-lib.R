@@ -360,7 +360,26 @@ WAYLAND_GEOMETRY <- "set_window_geometry\\((-?[0-9]+), (-?[0-9]+), ([0-9]+), ([0
 # Whether each line is one of libwayland's under WAYLAND_DEBUG, such as
 # `[1234567.890]  -> wl_surface@33.commit()`.
 smoke_is_wayland_line <- function(lines) {
-  grepl("^\\[ *[0-9]+\\.[0-9]+\\] +(-> )?[a-z0-9_]+@[0-9]+\\.", lines, perl = TRUE)
+  grepl(paste0("^", WAYLAND_START), lines, perl = TRUE)
+}
+WAYLAND_START <- "\\[ *[0-9]+\\.[0-9]+\\] +(-> )?[a-z0-9_]+@[0-9]+\\."
+
+# `lines` with the app's text and libwayland's on lines of their own.
+# libwayland writes a line in several pieces, so the app's can land inside it,
+# and would go with it when libwayland's lines are dropped.
+smoke_split_wayland <- function(lines) {
+  split_before <- function(lines, start) {
+    parts <- strsplit(gsub(paste0("(?<!^)(?=", start, ")"), "\n", lines, perl = TRUE),
+                      "\n", fixed = TRUE)
+    parts[lengths(parts) == 0L] <- ""
+    as.character(unlist(parts))
+  }
+  lines <- split_before(lines, WAYLAND_START)
+  app <- "\\[shinytauri\\] |\\[[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z\\] \\["
+  mixed <- smoke_is_wayland_line(lines)
+  as.character(unlist(Map(function(line, mixed) {
+    if (mixed) split_before(line, app) else line
+  }, lines, mixed), use.names = FALSE))
 }
 
 # The window's last size on a Wayland display, with the title bar that GTK
