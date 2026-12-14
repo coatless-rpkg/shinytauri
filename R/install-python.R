@@ -270,7 +270,8 @@ python_executable <- function(version, platform = NULL, arch = NULL) {
 #' @param platform Character string. Target platform.
 #' @param arch Character string. Target architecture.
 #' @param force Logical. Whether to reinstall if already cached.
-#' @param verbose Logical. Whether to show progress.
+#' @param verbose Logical. Whether to show progress. The warning that a download
+#'   cannot be checked against a published checksum always comes.
 #' @return Character string. Path to the installed Python directory.
 #'
 #' @seealso [install_r_portable()], [install_rust()] for other runtime installers;
@@ -305,11 +306,13 @@ install_python_standalone <- function(version = NULL, platform = NULL, arch = NU
   }
 
   expected_sha256 <- python_expected_sha256(version, platform, arch, pbs$release)
-  if (is.null(expected_sha256) && verbose) {
+  installed <- python_is_installed(version, platform, arch)
+  # Said even with `verbose = FALSE`: the download goes into an app.
+  if (is.null(expected_sha256) && (force || !installed)) {
     cli::cli_warn(c(
       "Could not fetch the published SHA-256 checksum for Python {version}",
       "i" = "Continuing without checksum verification"
-    ))
+    ), class = "shinytauri_checksum_unavailable")
   }
 
   download_and_extract_portable_tool(
@@ -319,7 +322,7 @@ install_python_standalone <- function(version = NULL, platform = NULL, arch = NU
     download_url = python_download_url(version, platform, arch, release_date = pbs$release),
     executable_finder = function() python_executable(version, platform, arch),
     force = force,
-    is_installed = python_is_installed(version, platform, arch),
+    is_installed = installed,
     expected_sha256 = expected_sha256,
     verbose = verbose
   )

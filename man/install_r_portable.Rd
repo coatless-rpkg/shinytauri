@@ -21,7 +21,8 @@ install_r_portable(
 
 \item{force}{Logical. Whether to reinstall if already cached.}
 
-\item{verbose}{Logical. Whether to show progress.}
+\item{verbose}{Logical. Whether to show progress. The warning that a download
+cannot be checked against a published checksum always comes.}
 }
 \value{
 Character string. Path to the installed R directory.

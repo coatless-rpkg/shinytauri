@@ -203,7 +203,8 @@ r_executable <- function(version, platform = NULL, arch = NULL) {
 #' @param platform Character string. Target platform.
 #' @param arch Character string. Target architecture.
 #' @param force Logical. Whether to reinstall if already cached.
-#' @param verbose Logical. Whether to show progress.
+#' @param verbose Logical. Whether to show progress. The warning that a download
+#'   cannot be checked against a published checksum always comes.
 #' @return Character string. Path to the installed R directory.
 #'
 #' @seealso [install_python_standalone()], [install_rust()] for other runtime installers;
@@ -239,11 +240,13 @@ install_r_portable <- function(version = NULL, platform = NULL, arch = NULL,
   }
 
   expected_sha256 <- r_expected_sha256(version, platform, arch)
-  if (is.null(expected_sha256) && verbose) {
+  installed <- r_is_installed(version, platform, arch)
+  # Said even with `verbose = FALSE`: the download goes into an app.
+  if (is.null(expected_sha256) && (force || !installed)) {
     cli::cli_warn(c(
       "Could not fetch the published SHA-256 checksum for R {version}",
       "i" = "Continuing without checksum verification"
-    ))
+    ), class = "shinytauri_checksum_unavailable")
   }
 
   download_and_extract_portable_tool(
@@ -253,7 +256,7 @@ install_r_portable <- function(version = NULL, platform = NULL, arch = NULL,
     download_url = r_download_url(version, platform, arch),
     executable_finder = function() r_executable(version, platform, arch),
     force = force,
-    is_installed = r_is_installed(version, platform, arch),
+    is_installed = installed,
     expected_sha256 = expected_sha256,
     verbose = verbose
   )
