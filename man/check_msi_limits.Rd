@@ -21,9 +21,10 @@ from it (\code{\link[=tauri_product_name]{tauri_product_name()}}) has the same l
 \description{
 Windows Installer takes three numbers, at most 255, 255 and 65535, and a
 fourth of at most 65535, which Tauri takes from the version's build or
-else its prerelease. Tauri's msi holds its text in Windows code page 1252.
-Tauri finds neither problem before cargo has built the whole app, so this
-runs before anything is written. The description is not checked, since no
-msi holds it.
+else its prerelease. Tauri's msi holds its text in Windows code page 1252,
+and Tauri writes that text into an XML file as it is, so \code{&}, \code{<} and \verb{"}
+would break the file. Tauri finds none of this before cargo has built the
+whole app, so this runs before anything is written. The description is not
+checked, since no msi holds it.
 }
 \keyword{internal}

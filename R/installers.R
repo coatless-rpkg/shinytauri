@@ -154,10 +154,11 @@ license_rtf <- function(text) {
 #'
 #' Windows Installer takes three numbers, at most 255, 255 and 65535, and a
 #' fourth of at most 65535, which Tauri takes from the version's build or
-#' else its prerelease. Tauri's msi holds its text in Windows code page 1252.
-#' Tauri finds neither problem before cargo has built the whole app, so this
-#' runs before anything is written. The description is not checked, since no
-#' msi holds it.
+#' else its prerelease. Tauri's msi holds its text in Windows code page 1252,
+#' and Tauri writes that text into an XML file as it is, so `&`, `<` and `"`
+#' would break the file. Tauri finds none of this before cargo has built the
+#' whole app, so this runs before anything is written. The description is not
+#' checked, since no msi holds it.
 #'
 #' @param bundles Character vector. The bundles, from [build_bundles()].
 #' @param app_name Character string. The display name. The product name made
@@ -190,7 +191,10 @@ check_msi_limits <- function(bundles, app_name, config) {
                 app.homepage = metadata$homepage)
   outside <- lapply(texts, function(text) {
     chars <- unique(strsplit(enc2utf8(text %||% ""), "")[[1]])
-    chars[is.na(iconv(chars, "UTF-8", "CP1252"))]
+    # There and back, since Windows turns a letter the code page lacks into a
+    # similar one, such as \u0141 into L.
+    back <- iconv(iconv(chars, "UTF-8", "CP1252"), "CP1252", "UTF-8")
+    chars[is.na(back) | back != chars]
   })
   outside <- outside[lengths(outside) > 0]
   if (length(outside) > 0) {
@@ -198,6 +202,18 @@ check_msi_limits <- function(bundles, app_name, config) {
     cli::cli_abort(c(
       "An msi cannot hold {cli::qty(chars)}{?this character/these characters} of {.field {names(outside)}}: {.val {chars}}",
       "i" = "Its text is limited to Windows code page 1252, which covers Western European languages.",
+      "i" = "Change the text, or remove {.val msi} from {.field build.formats}: the {.file .exe} installer takes any text."
+    ), class = "shinytauri_msi_text")
+  }
+
+  # The product name has neither `<` nor `"`.
+  markup <- list("app name" = "&", app.author = "[&<\"]", app.homepage = "[&<\"]")
+  broken <- names(markup)[mapply(function(text, pattern) any(grepl(pattern, text %||% "")),
+                                 texts[names(markup)], markup)]
+  if (length(broken) > 0) {
+    characters <- c("&", "<", "\"")
+    cli::cli_abort(c(
+      "An msi cannot hold {.or {.val {characters}}} in {.field {broken}}.",
       "i" = "Change the text, or remove {.val msi} from {.field build.formats}: the {.file .exe} installer takes any text."
     ), class = "shinytauri_msi_text")
   }
@@ -267,7 +283,7 @@ msi_failure_hint <- function(args, output) {
   if (grepl("LGHT0311", output, fixed = TRUE)) {
     "An msi cannot hold characters outside Windows code page 1252, also in the names of the app's files."
   } else {
-    "An msi needs VBScript: turn on the optional feature VBSCRIPT in the Windows settings."
+    "An msi needs VBScript. If Windows lacks it, turn on the optional feature VBSCRIPT in the Windows settings."
   }
 }
 

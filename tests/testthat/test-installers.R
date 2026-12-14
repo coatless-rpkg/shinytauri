@@ -201,6 +201,24 @@ test_that("an msi stops on text outside Windows code page 1252", {
   expect_no_error(check(description = "\u58f2\u4e0a"))
 })
 
+test_that("an msi stops on text that would break Tauri's WiX file", {
+  check <- function(app_name = "Demo App", ..., bundles = c("nsis", "msi")) {
+    check_msi_limits(bundles, app_name, list(app = list(...)))
+  }
+  cnd <- expect_error(check("R&D Dashboard"), class = "shinytauri_msi_text")
+  expect_match(conditionMessage(cnd), "app name", fixed = TRUE)
+  expect_no_error(check("R&D Dashboard", bundles = "nsis"))
+  # The product name loses these two.
+  expect_no_error(check("Demo <\"App\">"))
+  for (bad in c("Smith & Sons", "\"Smith\"")) {
+    expect_error(check(author = bad), class = "shinytauri_msi_text")
+  }
+  for (bad in c("https://example.org/?a=1&b=2", "https://example.org/<x")) {
+    expect_error(check(homepage = bad), class = "shinytauri_msi_text")
+  }
+  expect_no_error(check(author = "Smith's Sons", homepage = "https://example.org/?a=1"))
+})
+
 test_that("the msi limits are checked before anything is written", {
   app <- local_stub_app(); out <- file.path(withr::local_tempdir(), "out")
   local_fake_tauri_build(platform = "win", arch = "x64")
