@@ -69,7 +69,8 @@ smoke_args <- function(args, os = NULL) {
     expect_title = NULL, expect_error = NULL, expect_blocked = NULL,
     expect_opened = NULL, expect_frame = NULL, click_at = NULL, key = NULL,
     home = NULL, answers = NULL, prefs = NULL,
-    wait_line = NULL, expect_line = NULL, expect_no_line = NULL,
+    wait_line = NULL, page_env = NULL,
+    expect_line = NULL, expect_no_line = NULL,
     expect_log = NULL,
     engine = "docker", kill_container = FALSE, probe_download = FALSE,
     second_launch = FALSE, same_window_size = FALSE, wayland = FALSE,
@@ -143,6 +144,9 @@ smoke_args <- function(args, os = NULL) {
   }
   if (opts$same_window_size && opts$launches < 2) {
     stop("--same-window-size needs --launches 2 or more", call. = FALSE)
+  }
+  if (!is.null(opts$page_env) && !identical(os, "linux")) {
+    stop("--page-env works on Linux only", call. = FALSE)
   }
   if (opts$wayland && !identical(os, "linux")) {
     stop("--wayland works on Linux only", call. = FALSE)
@@ -733,6 +737,36 @@ smoke_sw_cleared <- function(lines) {
   failed <- any(debug_hits(lines, "service worker clear failed"))
   length(cleared) > 0L && length(navigation) > 0L &&
     cleared[[1]] < navigation[[1]] && !failed
+}
+
+# Why no WebKit page process has `setting`, such as "NAME=value", in its
+# environment, or NULL when every one has. `proc` is /proc; tests give another.
+smoke_page_env <- function(setting, proc = "/proc") {
+  # Both files hold texts that end in a zero. Another user's process, or one
+  # that has just ended, gives nothing.
+  texts <- function(dir, file) {
+    path <- file.path(dir, file)
+    bytes <- suppressWarnings(tryCatch({
+      con <- file(path, "rb")
+      on.exit(close(con))
+      readBin(con, "raw", 1e6)
+    }, error = function(e) raw()))
+    bytes[bytes == as.raw(0)] <- as.raw(10)
+    strsplit(rawToChar(bytes), "\n", fixed = TRUE)[[1]]
+  }
+  dirs <- list.files(proc, "^[0-9]+$", full.names = TRUE)
+  pages <- dirs[vapply(dirs, function(dir) {
+    any(grepl("WebKitWebProcess$", utils::head(texts(dir, "cmdline"), 1)))
+  }, logical(1))]
+  if (length(pages) == 0L) {
+    return("--page-env found no WebKit page process")
+  }
+  without <- pages[!vapply(pages, function(dir) setting %in% texts(dir, "environ"),
+                           logical(1))]
+  if (length(without) > 0L) {
+    paste0("WebKit's page process ", paste(basename(without), collapse = ", "),
+           " has no ", setting)
+  }
 }
 
 # The processes to signal to stop the app started as `pid`. In a Linux
