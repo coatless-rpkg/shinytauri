@@ -63,7 +63,7 @@ These may ask for an administrator's password.
 | System | What to install |
 |--------|-----------------|
 | macOS | The Xcode Command Line Tools. Run `xcode-select --install` in a terminal. |
-| Windows | The [Microsoft C++ Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/), with the "Desktop development with C++" workload. Windows on ARM also needs clang. |
+| Windows | The [Build Tools for Visual Studio](https://visualstudio.microsoft.com/downloads/), with the "Desktop development with C++" workload. Windows on ARM also needs clang. |
 | Linux | A C compiler, WebKitGTK 4.1 and a few libraries. See the commands below. |
 
 On Debian and Ubuntu:
