@@ -115,7 +115,7 @@ results$system$rust$version
 | `The Rust target "x86_64-apple-darwin" is not installed` | You build for another type of processor. Run the command that the message gives, such as `install_rust(arch = "x64")` |
 | `Tauri CLI: not installed` | Nothing: `export()` installs it. `install_tauri_cli()` does it now |
 | `Xcode Command Line Tools are required but not found` | Run `xcode-select --install` in a terminal |
-| `The Microsoft C++ Build Tools are required but not found` | Install the [Microsoft C++ Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/) with the "Desktop development with C++" workload |
+| `The Microsoft C++ Build Tools are required but not found` | Install the [Build Tools for Visual Studio](https://visualstudio.microsoft.com/downloads/) with the "Desktop development with C++" workload |
 | `clang is required to build for Windows on ARM64 but was not found` | Add the folder `VC\Tools\Llvm\x64\bin` of Visual Studio to `PATH`, or install LLVM |
 | `Building on Linux needs packages that are missing: <names>` | Run the `apt` or `dnf` command that the message gives |
 
