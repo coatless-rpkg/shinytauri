@@ -23,8 +23,7 @@ users double-click to open.
 > [Tauri](https://tauri.app/): single apps and multi-app suites, in R
 > and Python, build and run under all five runtime strategies, for the
 > system they are built on, and installed apps can update themselves.
-> Every change is tested on macOS, Windows and Linux. The articles still
-> describe shinyelectron’s Electron wrapper.
+> Every change is tested on macOS, Windows and Linux.
 
 ## Install
 
@@ -69,10 +68,10 @@ to the end user:
 
 | Strategy | Includes | First Launch | User Needs | Best For |
 |----|----|----|----|----|
-| `shinylive` | Tauri + WASM bundle | Instant, offline | Nothing | Simple apps; deps that run in WebR or Pyodide (default) |
-| `bundled` | Tauri + R/Python runtime | Instant, offline | Nothing | Offline distribution; predictable runtime |
+| `shinylive` | Tauri + WASM bundle | Works offline | Nothing | Simple apps; deps that run in WebR or Pyodide (default) |
+| `bundled` | Tauri + R/Python runtime | Works offline | Nothing | Offline distribution; predictable runtime |
 | `auto-download` | Tauri + downloader | Needs internet | Nothing | Public distribution; smaller download |
-| `system` | Tauri only | Finds R/Python on PATH | R or Python pre-installed | Internal tools for users who already have R or Python |
+| `system` | Tauri only | Finds R or Python | R or Python pre-installed | Internal tools for users who already have R or Python |
 | `container` | Tauri + container config | Needs Docker | Docker or Podman | Complex system deps; reproducibility |
 
 `shinylive` is the default when `runtime_strategy` is not set. See the
@@ -133,8 +132,20 @@ Platform build tools:
 - [Code
   Signing](https://r-pkg.thecoatlessprofessor.com/shinytauri/articles/code-signing.html):
   macOS GateKeeper and Windows SmartScreen
+- [Automatic
+  Updates](https://r-pkg.thecoatlessprofessor.com/shinytauri/articles/auto-updates.html):
+  new versions for installed apps
+- [Building with GitHub
+  Actions](https://r-pkg.thecoatlessprofessor.com/shinytauri/articles/github-actions.html):
+  installers for every system
+- [Security
+  Considerations](https://r-pkg.thecoatlessprofessor.com/shinytauri/articles/security.html):
+  what an app may do, and where secrets belong
 - [Troubleshooting](https://r-pkg.thecoatlessprofessor.com/shinytauri/articles/troubleshooting.html):
   common issues and fixes
+- [Troubleshooting for App
+  Users](https://r-pkg.thecoatlessprofessor.com/shinytauri/articles/troubleshooting-app-users.html):
+  for the people who use your app
 
 ## Acknowledgements
 

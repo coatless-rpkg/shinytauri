@@ -27,7 +27,7 @@ browser tab, no deployment infrastructure. Just an `.app`, `.exe`, or
 AppImage your users double-click to open.
 
 :::{.callout-warning}
-shinytauri is experimental. It brings [shinyelectron][shinyelectron] to [Tauri](https://tauri.app/): single apps and multi-app suites, in R and Python, build and run under all five runtime strategies, for the system they are built on, and installed apps can update themselves. Every change is tested on macOS, Windows and Linux. The articles still describe shinyelectron's Electron wrapper.
+shinytauri is experimental. It brings [shinyelectron][shinyelectron] to [Tauri](https://tauri.app/): single apps and multi-app suites, in R and Python, build and run under all five runtime strategies, for the system they are built on, and installed apps can update themselves. Every change is tested on macOS, Windows and Linux.
 :::
 
 ## Install
@@ -72,10 +72,10 @@ to the end user:
 
 | Strategy        | Includes                    | First Launch           | User Needs                | Best For                                                |
 |-----------------|-----------------------------|------------------------|---------------------------|---------------------------------------------------------|
-| `shinylive`     | Tauri + WASM bundle         | Instant, offline       | Nothing                   | Simple apps; deps that run in WebR or Pyodide (default) |
-| `bundled`       | Tauri + R/Python runtime    | Instant, offline       | Nothing                   | Offline distribution; predictable runtime               |
+| `shinylive`     | Tauri + WASM bundle         | Works offline          | Nothing                   | Simple apps; deps that run in WebR or Pyodide (default) |
+| `bundled`       | Tauri + R/Python runtime    | Works offline          | Nothing                   | Offline distribution; predictable runtime               |
 | `auto-download` | Tauri + downloader          | Needs internet         | Nothing                   | Public distribution; smaller download                   |
-| `system`        | Tauri only                  | Finds R/Python on PATH | R or Python pre-installed | Internal tools for users who already have R or Python   |
+| `system`        | Tauri only                  | Finds R or Python      | R or Python pre-installed | Internal tools for users who already have R or Python   |
 | `container`     | Tauri + container config    | Needs Docker           | Docker or Podman          | Complex system deps; reproducibility                    |
 
 `shinylive` is the default when `runtime_strategy` is not set. See the
@@ -123,7 +123,11 @@ missing.
 - [Runtime Strategies][runtime-strategies]: bundled vs system vs auto-download vs container
 - [Multi-App Suites][multi-app-suites]: bundle multiple apps in one shell
 - [Code Signing][code-signing]: macOS GateKeeper and Windows SmartScreen
+- [Automatic Updates][auto-updates]: new versions for installed apps
+- [Building with GitHub Actions][github-actions]: installers for every system
+- [Security Considerations][security]: what an app may do, and where secrets belong
 - [Troubleshooting][troubleshooting]: common issues and fixes
+- [Troubleshooting for App Users][troubleshooting-app-users]: for the people who use your app
 
 ## Acknowledgements
 
@@ -190,6 +194,10 @@ AGPL (>= 3)
 [runtime-strategies]: https://r-pkg.thecoatlessprofessor.com/shinytauri/articles/runtime-strategies.html
 [multi-app-suites]: https://r-pkg.thecoatlessprofessor.com/shinytauri/articles/multi-app-suites.html
 [code-signing]: https://r-pkg.thecoatlessprofessor.com/shinytauri/articles/code-signing.html
+[auto-updates]: https://r-pkg.thecoatlessprofessor.com/shinytauri/articles/auto-updates.html
+[github-actions]: https://r-pkg.thecoatlessprofessor.com/shinytauri/articles/github-actions.html
+[security]: https://r-pkg.thecoatlessprofessor.com/shinytauri/articles/security.html
+[troubleshooting-app-users]: https://r-pkg.thecoatlessprofessor.com/shinytauri/articles/troubleshooting-app-users.html
 [troubleshooting]: https://r-pkg.thecoatlessprofessor.com/shinytauri/articles/troubleshooting.html
 
 [electricShine]: https://chasemc.github.io/electricShine/
