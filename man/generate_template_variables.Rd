@@ -51,14 +51,10 @@ so the variable construction is testable independently.
 Most variables here correspond to a \code{{{...}}} placeholder in
 \code{inst/tauri/ui/lifecycle.html}, and \code{\link[=write_shinytauri_json]{write_shinytauri_json()}} writes some
 of them, such as \code{backend_config}, to \code{shinytauri.json} for the wrapper.
-Some entries have no reader, among them every \verb{*_js} one. Adding a new
-placeholder requires adding it here.
+Adding a new placeholder requires adding it here.
 
-A \verb{*_js} entry is a configuration string escaped by \code{\link[=js_str]{js_str()}} for a
-single-quoted literal in a page's script, rendered with a triple mustache,
-as in \code{'{{{app_name_js}}}'}. JSON inlined into a script is built with
-\code{\link[=json_for_script]{json_for_script()}}. The plain entries are HTML-escaped by a double
-mustache and belong in HTML markup.
+A double mustache HTML-escapes an entry, so it belongs in HTML markup. Text
+in a page's script comes as JSON from \code{\link[=json_for_script]{json_for_script()}}.
 
 The pages' colours and font reach them only as \code{theme_css} and
 \code{launcher_theme_css}, one \verb{--se-<name>: <value>;} line per entry, which

@@ -166,44 +166,16 @@ test_that("the preloader swap uses the theme's colours", {
   expect_false(grepl("preloaderBackground", page, fixed = TRUE))
 })
 
-test_that("every *_js value sits inside a single-quoted string", {
-  # js_str() escapes for single-quoted literals only. Backticks, ${ and
-  # double quotes pass through, so a *_js value in a template literal or a
-  # double-quoted string would not be safe. Each one must follow an odd
-  # number of unescaped single quotes on its line.
-  lifecycle <- template_text()
-  scripts <- c(
-    head_script_of(lifecycle), script_of(lifecycle),
-    script_of(template_text("launcher.html"))
-  )
-  lines <- unlist(strsplit(scripts, "\n", fixed = TRUE))
-  sites <- 0L
-  for (line in lines) {
-    starts <- gregexpr("\\{\\{\\{[^{}]*_js\\}\\}\\}", line, perl = TRUE)[[1]]
-    for (start in starts[starts > 0]) {
-      sites <- sites + 1L
-      before <- gsub("\\\\.", "", substr(line, 1, start - 1), perl = TRUE)
-      quotes <- nchar(gsub("[^']", "", before))
-      expect_true(quotes %% 2 == 1, info = trimws(line))
-    }
-  }
-  # The page scripts hold no *_js site: colours
-  # reach the pages as CSS custom properties. A new *_js value in a page
-  # script must change this count.
-  expect_identical(sites, 0L)
-})
-
 test_that("config strings reach JavaScript only through escaped variables", {
   # A double mustache HTML-escapes but does not JavaScript-escape, so the
   # page scripts may use one only for sections and for the splash duration,
-  # which validate_config() checks is a number. Every other value comes
-  # through a triple-mustache *_js (js_str()) variable, or is the apps'
-  # themes, which json_for_script() writes for a script block.
+  # which validate_config() checks is a number. The only other value is the
+  # apps' themes, which json_for_script() writes for a script block.
   src <- template_text()
   scripts <- c(head_script_of(src), script_of(src))
   tags <- unlist(regmatches(scripts, gregexpr("\\{\\{\\{?[^}]+\\}?\\}\\}", scripts)))
   raw <- grep("^\\{\\{\\{", tags, value = TRUE)
-  expect_true(all(grepl("_js\\}\\}\\}$", raw) | raw == "{{{app_themes_json}}}"))
+  expect_identical(raw, "{{{app_themes_json}}}")
   plain <- setdiff(tags, raw)
   expect_true(all(grepl("^\\{\\{([#^/]|splash_duration\\}\\})", plain)))
 })

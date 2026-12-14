@@ -267,24 +267,21 @@ test_that("with splash off, the startup page opens in the preloader's colours", 
 test_that("preloader_style booleans are mutually exclusive and match preloader.style", {
   spinner <- .cust_template_vars(preloader = list(style = "spinner"))
   expect_true(spinner$preloader_style_spinner)
-  expect_false(spinner$preloader_style_bar)
   expect_false(spinner$preloader_style_dots)
 
   bar <- .cust_template_vars(preloader = list(style = "bar"))
   expect_false(bar$preloader_style_spinner)
-  expect_true(bar$preloader_style_bar)
   expect_false(bar$preloader_style_dots)
 
   dots <- .cust_template_vars(preloader = list(style = "dots"))
   expect_false(dots$preloader_style_spinner)
-  expect_false(dots$preloader_style_bar)
   expect_true(dots$preloader_style_dots)
 })
 
 test_that("preloader_style defaults to spinner when not set", {
   vars <- .cust_template_vars()
-  expect_equal(vars$preloader_style, "spinner")
   expect_true(vars$preloader_style_spinner)
+  expect_false(vars$preloader_style_dots)
 })
 
 test_that("validate_config rejects invalid preloader.style and falls back to spinner", {

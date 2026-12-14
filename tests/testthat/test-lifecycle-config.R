@@ -162,22 +162,20 @@ test_that("lifecycle timeouts reach the backend config and shinytauri.json", {
       config = list(app = list(version = "1.0.0"), lifecycle = lifecycle)
     )
   }
-  backend_config <- function(vars) jsonlite::fromJSON(vars$backend_config_json)
-
   defaults <- template_vars(list())
-  expect_identical(backend_config(defaults)$startup_timeout, 180000L)
+  expect_identical(defaults$backend_config$startup_timeout, 180000L)
   expect_identical(defaults$shutdown_timeout, 10000L)
 
   custom <- template_vars(list(startup_timeout = 3e5, shutdown_timeout = 5000))
-  expect_identical(backend_config(custom)$startup_timeout, 300000L)
+  expect_identical(custom$backend_config$startup_timeout, 300000L)
   expect_identical(custom$shutdown_timeout, 5000L)
 
   container <- template_vars(list(startup_timeout = 60000L), "container")
-  expect_identical(backend_config(container)$startup_timeout, 60000L)
+  expect_identical(container$backend_config$startup_timeout, 60000L)
 
   # A config that never went through validate_config() still yields numbers.
   unchecked <- template_vars(list(startup_timeout = "3m", shutdown_timeout = "10s"))
-  expect_identical(backend_config(unchecked)$startup_timeout, 180000L)
+  expect_identical(unchecked$backend_config$startup_timeout, 180000L)
   expect_identical(unchecked$shutdown_timeout, 10000L)
 })
 

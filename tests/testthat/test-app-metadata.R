@@ -92,10 +92,8 @@ test_that("an author map gives the About dialog a name and an Email button", {
     brand = NULL,
     config = list(app = list(author = list(name = "Jane Doe", email = "jane@example.org")))
   )
-  expect_identical(vars$app_author_js, "Jane Doe")
-  expect_true(vars$has_app_author)
-  expect_identical(vars$app_email_js, "jane@example.org")
-  expect_true(vars$has_app_email)
+  expect_identical(vars$about_author, "Jane Doe")
+  expect_identical(vars$about_email, "jane@example.org")
 })
 
 test_that("process_templates warns once about a malformed author", {
