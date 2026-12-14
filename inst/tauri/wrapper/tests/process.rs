@@ -228,7 +228,8 @@ async fn kill_registered_groups_ends_them() {
 /// the fake open for writing. Linux refuses to start such a file (ETXTBSY),
 /// and a child that another test thread starts during a copy keeps the
 /// copy's write descriptor until it runs its own program.
-#[cfg(unix)]
+/// macOS gets a copy; see `place_fake`.
+#[cfg(target_os = "linux")]
 #[test]
 fn fake_r_links_the_built_example() {
     use std::os::unix::fs::MetadataExt;
