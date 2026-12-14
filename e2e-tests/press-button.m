@@ -7,11 +7,13 @@
 //
 // SMOKE_PRESS is the path of a file. Each line added to it is the title of a
 // button, or "menu:" and the start of a menu item's title. The library waits
-// until it is there, presses it, and goes on to the next line.
+// until it is there, presses it, and goes on to the next line. Every 10 s of
+// waiting it prints the app's windows and their buttons.
 #import <AppKit/AppKit.h>
 
 static NSString *path;
 static NSUInteger pressed;
+static NSUInteger waited;
 
 static NSButton *buttonIn(NSView *view, NSString *title) {
   if ([view isKindOfClass:[NSButton class]] && [((NSButton *)view).title isEqualToString:title]) {
@@ -22,6 +24,22 @@ static NSButton *buttonIn(NSView *view, NSString *title) {
     if (found) return found;
   }
   return nil;
+}
+
+static void listButtons(NSView *view, NSMutableArray<NSString *> *titles) {
+  if ([view isKindOfClass:[NSButton class]]) [titles addObject:((NSButton *)view).title];
+  for (NSView *child in view.subviews) listButtons(child, titles);
+}
+
+static void listWindows(NSString *what) {
+  fprintf(stderr, "[press-button] waiting for %s; the windows:\n", what.UTF8String);
+  for (NSWindow *window in NSApp.windows) {
+    if (!window.visible) continue;
+    NSMutableArray<NSString *> *titles = [NSMutableArray array];
+    listButtons(window.contentView, titles);
+    fprintf(stderr, "[press-button]   '%s' with the buttons '%s'\n", window.title.UTF8String,
+            [titles componentsJoinedByString:@"', '"].UTF8String);
+  }
 }
 
 static BOOL chooseMenuItem(NSString *title) {
@@ -58,9 +76,12 @@ static void next(void) {
   NSString *what = lines[pressed];
   pressed++;
   if (press(what)) {
+    waited = 0;
     fprintf(stderr, "[press-button] %s\n", what.UTF8String);
   } else {
     pressed--;
+    waited++;
+    if (waited % 20 == 0) listWindows(what);
   }
 }
 

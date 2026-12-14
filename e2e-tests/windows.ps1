@@ -6,13 +6,18 @@
 #   program <exe>                 the version that the program states, if any
 #   running <exe>                 the ids of the processes that run the program
 #   msi <file>                    the properties of an msi, and its license
-#   installed <name>              the app's entries in the list of installed apps
+#   installed <name> <publisher>  the app's entries in the list of installed
+#                                 apps, and the folder that the registry
+#                                 remembers for its next installer
+#   forget <name> <publisher>     delete that folder from the registry
+#   end-updates                   end the installers that an app's update started
+#   state <name> <publisher>      what helps to explain a failure
 #   press <window> <button>       wait for a window with this title, and press
 #                                 the button in it through UI Automation, as a
 #                                 screen reader does
 param(
   [Parameter(Mandatory = $true, Position = 0)][string]$Action,
-  [Parameter(Mandatory = $true, Position = 1)][string]$First,
+  [Parameter(Position = 1)][string]$First,
   [Parameter(Position = 2)][string]$Second,
   [int]$Wait = 60
 )
@@ -74,7 +79,7 @@ function Get-Msi([string]$File) {
   @{ properties = $properties; license = $license }
 }
 
-function Get-InstalledApps([string]$Name) {
+function Get-InstalledApps([string]$Name, [string]$Publisher) {
   $roots = 'HKCU:\Software', 'HKLM:\Software', 'HKLM:\Software\WOW6432Node'
   $found = @(foreach ($root in $roots) {
     $list = "$root\Microsoft\Windows\CurrentVersion\Uninstall"
@@ -89,7 +94,70 @@ function Get-InstalledApps([string]$Name) {
       }
     }
   })
-  @{ apps = $found }
+  $answer = @{ apps = $found }
+  $key = "HKCU:\Software\$Publisher\$Name"
+  if (Test-Path $key) {
+    # The setup writes the default value, and an msi reads both.
+    $values = (Get-Item $key).GetValue(''), (Get-Item $key).GetValue('InstallDir')
+    $remembered = @($values | Where-Object { $_ }) -join '; '
+    if ($remembered) { $answer.remembered = $remembered }
+  }
+  $answer
+}
+
+function Remove-RememberedFolder([string]$Name, [string]$Publisher) {
+  $key = "HKCU:\Software\$Publisher\$Name"
+  if (Test-Path $key) { Remove-Item -Path $key -Recurse }
+  @{ there = Test-Path $key }
+}
+
+# The updater puts the installer into a temporary folder of its own.
+function Get-UpdateInstallers {
+  Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*-updater-*-installer*' }
+}
+
+function Stop-UpdateInstallers {
+  $ids = @(Get-UpdateInstallers | ForEach-Object { [int]$_.ProcessId })
+  foreach ($id in $ids) { Stop-Process -Id $id -Force -ErrorAction SilentlyContinue }
+  @{ ended = $ids }
+}
+
+# Each part is there although another one failed.
+function Get-State([string]$Name, [string]$Publisher) {
+  $parts = [ordered]@{
+    'the open windows' = {
+      Add-Type -TypeDefinition $windowList
+      @([TopWindows]::Titled().Values)
+    }
+    # The setup starts the new version through it.
+    'explorer.exe' = {
+      $shell = @(Get-Process explorer -ErrorAction SilentlyContinue)
+      if ($shell) { "runs in session $($shell.SessionId -join ', ')" } else { 'does not run' }
+    }
+    'the running processes' = {
+      @(Get-CimInstance Win32_Process |
+          Where-Object { "$($_.Name) $($_.CommandLine)" -match 'shinytauri|msiexec|-updater-' } |
+          ForEach-Object { "$($_.ProcessId) in session $($_.SessionId): $($_.Name) $($_.CommandLine)" })
+    }
+    'the installed app' = {
+      $found = Get-InstalledApps $Name $Publisher
+      @($found.apps | ForEach-Object { "$($_.version) in $($_.folder), listed under $($_.place)" })
+      "The folder in the registry: $($found.remembered)"
+    }
+    'the event log' = {
+      $since = (Get-Date).AddMinutes(-10)
+      $events = Get-WinEvent -ErrorAction SilentlyContinue -MaxEvents 40 -FilterHashtable @{
+        LogName = 'Application'; StartTime = $since
+        ProviderName = 'MsiInstaller', 'Application Error', 'Windows Error Reporting'
+      }
+      @($events | ForEach-Object { "$($_.TimeCreated.ToString('HH:mm:ss')) $($_.Message)" })
+    }
+  }
+  $state = [ordered]@{}
+  foreach ($part in $parts.Keys) {
+    $state[$part] = try { @(& $parts[$part]) } catch { @("not known: $($_.Exception.Message)") }
+  }
+  $state
 }
 
 # UI Automation's own search from the desktop leaves out a dialog that another
@@ -166,7 +234,10 @@ $answer = switch ($Action) {
     @{ ids = $ids }
   }
   'msi' { Get-Msi $First }
-  'installed' { Get-InstalledApps $First }
+  'installed' { Get-InstalledApps $First $Second }
+  'forget' { Remove-RememberedFolder $First $Second }
+  'end-updates' { Stop-UpdateInstallers }
+  'state' { Get-State $First $Second }
   'press' { Invoke-Button $First $Second }
   default { throw "Unknown action: $Action" }
 }

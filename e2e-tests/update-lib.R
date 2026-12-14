@@ -70,3 +70,20 @@ edit_feed <- function(feed, version = NULL, file = NULL, signature = NULL) {
   }
   jsonlite::write_json(listed, path, auto_unbox = TRUE, pretty = TRUE)
 }
+
+# Presses `key` in the window whose title `title()` gives, through `press`
+# (smoke_real_key()). An app can change its title at any time, so the title is
+# read again before each short search. Returns the last answer of `press`.
+press_in_titled <- function(title, key, limit, press = smoke_real_key) {
+  end <- Sys.time() + limit
+  repeat {
+    now <- title()
+    sent <- if (length(now) == 1L) {
+      press(now, key, wait = 5)
+    } else {
+      list(lines = character(), error = "the app logged no title")
+    }
+    if (is.null(sent$error) || Sys.time() > end) return(sent)
+    Sys.sleep(0.5)
+  }
+}

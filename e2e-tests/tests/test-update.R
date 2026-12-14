@@ -67,3 +67,20 @@ test_that("edit_feed changes the version or one file's signature", {
                c("windows-x86_64-nsis" = "other", "windows-x86_64-msi" = "of app.msi",
                  "windows-x86_64" = "other"))
 })
+
+test_that("press_in_titled reads the title again before each search", {
+  seen <- new.env()
+  seen$titles <- character()
+  title <- function() if (length(seen$titles) == 0L) "Old" else "New"
+  press <- function(title, key, wait) {
+    seen$titles <- c(seen$titles, title)
+    list(lines = paste(key, title), error = if (title == "Old") "no window")
+  }
+  expect_equal(press_in_titled(title, "ctrl+q", 60, press),
+               list(lines = "ctrl+q New", error = NULL))
+  expect_equal(seen$titles, c("Old", "New"))
+  sent <- press_in_titled(function() "Old", "ctrl+q", 0, press)
+  expect_equal(sent$error, "no window")
+  sent <- press_in_titled(function() character(), "ctrl+q", 0, press)
+  expect_match(sent$error, "no title")
+})

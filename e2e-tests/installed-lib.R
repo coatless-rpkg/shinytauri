@@ -10,6 +10,7 @@ TEST_SLUG <- "shinytauri-test-app"
 TEST_PUBLISHER <- "Shinytauri Tests"
 TEST_LICENSE <- "Licence of the test app: {braces}, a \\ and \u00fc."
 TEST_PASSWORD <- "for this test only"
+INSTALL_LIMIT <- 300        # s for an installer, whatever --timeout is
 
 # Reads the options `--<name> <value>` over the defaults in `opts`. A default
 # that is TRUE or FALSE belongs to a flag without a value.
@@ -53,13 +54,52 @@ check <- function(label, body, after = function(problem) NULL) {
     body()
     NULL
   }, error = conditionMessage)
-  after(problem)
+  tryCatch(after(problem), error = function(e) note("after it: ", conditionMessage(e)))
   if (is.null(problem)) {
     report(paste("SMOKE PASS", label))
   } else {
     report(sprintf("SMOKE FAIL %s: %s", label, problem))
   }
   is.null(problem)
+}
+
+# Runs `f` on each of `items`, and stops with every problem at once.
+try_each <- function(items, f) {
+  problems <- unlist(lapply(items, function(item) {
+    tryCatch({
+      f(item)
+      NULL
+    }, error = conditionMessage)
+  }))
+  stop_unless(length(problems) == 0L, paste(problems, collapse = "\n    "))
+}
+
+# Runs every function, and stops with every problem at once.
+all_of <- function(...) try_each(list(...), function(step) step())
+
+# Stops with every entry of the named list `wanted` that `found` has not.
+must_match <- function(found, wanted) {
+  try_each(names(wanted), function(name) {
+    stop_unless(identical(found[[name]], wanted[[name]]), sprintf(
+      "%s is '%s', not '%s'", name, paste(found[[name]], collapse = ", "),
+      paste(wanted[[name]], collapse = ", ")
+    ))
+  })
+}
+
+# Runs each of the functions `attempts`, a check of its own by its name, until
+# one passes. Returns whether each one `passed`, and the `value` of the last.
+# So a build that fails with a signature still gives an app to test.
+first_that_works <- function(attempts) {
+  result <- new.env()
+  passed <- logical()
+  for (label in names(attempts)) {
+    passed <- c(passed, check(label, function() {
+      result$value <- attempts[[label]]()
+    }))
+    if (utils::tail(passed, 1)) break
+  }
+  list(passed = passed, value = result$value)
 }
 
 # The first result of `test` that is not empty or FALSE, tried twice a second.
@@ -95,7 +135,7 @@ windows_info <- function(action, ..., env = NULL) {
   out <- run_tool("powershell.exe", c(
     "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File",
     normalizePath(file.path("e2e-tests", "windows.ps1")), action, ...
-  ), env = env)
+  ), env = env, limit = 180)
   jsonlite::fromJSON(out, simplifyVector = TRUE)
 }
 
@@ -107,11 +147,15 @@ test_formats <- function(os) {
 }
 
 # Builds r-min as `version` into `dest` with export(). `updates` holds
-# arguments for enable_auto_updates(), and `env` the variables that sign.
+# arguments for enable_auto_updates(), `env` the variables that sign, and
+# `formats` the installers beyond the system's own.
 # Returns the project's folder.
 build_test_app <- function(dest, version, os, strategy, updates = NULL,
-                           sign = FALSE, env = character()) {
+                           sign = FALSE, env = character(),
+                           formats = test_formats(os)) {
   app <- paste0(dest, "-source")
+  # A build that failed can have left both.
+  unlink(c(app, dest), recursive = TRUE)
   dir.create(app, recursive = TRUE)
   file.copy(file.path("e2e-tests", "r-min", "app.R"), app)
   writeLines(enc2utf8(TEST_LICENSE), file.path(app, "LICENSE.txt"), useBytes = TRUE)
@@ -123,9 +167,7 @@ build_test_app <- function(dest, version, os, strategy, updates = NULL,
     installer = list(license_file = "LICENSE.txt"),
     signing = list(linux = list(gpg_sign = sign && os == "linux"))
   )
-  if (!is.null(test_formats(os))) {
-    config$build <- list(formats = as.list(test_formats(os)))
-  }
+  if (length(formats) > 0L) config$build <- list(formats = as.list(formats))
   yaml::write_yaml(config, file.path(app, "_shinytauri.yml"))
   if (!is.null(updates)) {
     do.call(enable_auto_updates, c(list(app, verbose = FALSE), updates))
@@ -298,67 +340,155 @@ expect_signed <- function(file, signer, os, work = tempfile("signed-")) {
 
 # ---- Install ----------------------------------------------------------------
 
-# Installs the project's app from `installer` into the folder `place`, or on
-# Windows and for a deb where that installer puts it. Returns the installed
-# copy: `path` is what was installed and `program` what starts it. `place`
-# holds a home of its own, and `limit` is the limit in seconds for each wait.
-install_app <- function(project, installer, place, os, limit) {
-  dir.create(place, recursive = TRUE)
-  copy <- list(os = os, installer = installer, project = project, place = place,
+# Where the app is once `installer` has installed it: `path` is what is
+# installed and `program` what starts it. On macOS and for an AppImage that is
+# in the folder `place`, which also holds a home of its own. `projects` are the
+# builds that can be installed there, the first one first. `out` is the folder
+# for the app's output and the installers' logs, and `limit` the limit in
+# seconds for each wait.
+app_copy <- function(projects, installer, place, out, os, limit) {
+  copy <- list(os = os, installer = installer, projects = projects, place = place,
+               out = out, output = file.path(out, paste0(installer, ".out")),
                limit = limit, home = file.path(place, "home"))
-  if (installer == "app") {
+  if (os == "win") {
+    copy$home <- Sys.getenv("USERPROFILE")
+    folder <- Sys.getenv(if (installer == "nsis") "LOCALAPPDATA" else "ProgramFiles")
+    copy$path <- file.path(normalizePath(folder), TEST_NAME, fsep = "\\")
+    copy$program <- file.path(copy$path, paste0(TEST_SLUG, ".exe"), fsep = "\\")
+  } else if (installer == "app") {
     copy$path <- file.path(place, paste0(TEST_NAME, ".app"))
-    run_tool("ditto", c(file.path(project, "dist", paste0(TEST_NAME, ".app")), copy$path))
     copy$program <- file.path(copy$path, "Contents", "MacOS", TEST_SLUG)
   } else if (installer == "appimage") {
     copy$path <- copy$program <- file.path(place, paste0(TEST_SLUG, ".AppImage"))
-    file.copy(dist_file(project, ".AppImage"), copy$path)
-    Sys.chmod(copy$path, "0755")
-  } else if (installer == "deb") {
-    run_tool("sudo", c("apt-get", "install", "-y",
-                       normalizePath(dist_file(project, ".deb"))))
-    copy$path <- copy$program <- file.path("/usr/bin", TEST_SLUG)
   } else {
-    copy$home <- Sys.getenv("USERPROFILE")
-    if (installer == "nsis") {
-      folder <- Sys.getenv("LOCALAPPDATA")
-      run_tool(dist_file(project, "-setup.exe"), "/S", limit = limit)
-    } else {
-      folder <- Sys.getenv("ProgramFiles")
-      run_tool("msiexec", c("/i", normalizePath(dist_file(project, ".msi")),
-                            "/qn", "/norestart"), limit = limit)
-    }
-    copy$path <- file.path(normalizePath(folder), TEST_NAME, fsep = "\\")
-    copy$program <- file.path(copy$path, paste0(TEST_SLUG, ".exe"), fsep = "\\")
+    copy$path <- copy$program <- file.path("/usr/bin", TEST_SLUG)
   }
-  stop_unless(file.exists(copy$program), paste("Not installed:", copy$program))
   copy
 }
 
-# Removes an installed copy with the system's own way. `project` is the one
-# whose version is installed now.
-remove_app <- function(copy, project = copy$project) {
+# Runs an installer and says how it ended. `accept` are the exit codes that
+# are fine, and `log` a file that the installer writes.
+run_installer <- function(command, args, accept = 0L, log = NULL, ...) {
+  ran <- processx::run(command, args, error_on_status = FALSE,
+                       timeout = INSTALL_LIMIT, ...)
+  said <- sprintf("%s %s ended with status %s%s", basename(command),
+                  paste(args, collapse = " "), ran$status,
+                  if (isTRUE(ran$timeout)) ", stopped at its limit" else "")
+  note(said)
+  if (!is.null(log)) said <- c(said, log_extract(read_log(log)))
+  stop_unless(ran$status %in% accept, paste(
+    c(said, strsplit(paste0(ran$stdout, ran$stderr), "\r?\n")[[1]]),
+    collapse = "\n    "
+  ))
+  invisible(ran$status)
+}
+
+# Runs msiexec with a log in `out`. It ends with 1618 while another
+# installation is going on, such as that of an update.
+run_msi <- function(action, msi, out, accept = 0L) {
+  log <- file.path(out, sprintf("msiexec%s-%s.log", sub("/", "-", action),
+                                format(Sys.time(), "%H%M%S")))
+  end <- Sys.time() + INSTALL_LIMIT
+  repeat {
+    status <- run_installer(
+      "msiexec", c(action, normalizePath(msi), "/qn", "/norestart", "/l*v",
+                   normalizePath(log, mustWork = FALSE)),
+      accept = c(accept, 1618L), log = log
+    )
+    if (status != 1618L) return(invisible(status))
+    stop_unless(Sys.time() < end, "Another installation did not end")
+    Sys.sleep(5)
+  }
+}
+
+# The lines of a log file. Windows Installer writes UTF-16.
+read_log <- function(file) {
+  if (!file.exists(file)) return(paste("There is no", file))
+  bytes <- readBin(file, "raw", file.size(file))
+  text <- if (length(bytes) > 1L && all(bytes[1:2] == as.raw(c(0xff, 0xfe)))) {
+    iconv(list(bytes[-(1:2)]), "UTF-16LE", "UTF-8", sub = "?")
+  } else {
+    iconv(rawToChar(bytes[bytes != as.raw(0)]), "UTF-8", "UTF-8", sub = "?")
+  }
+  strsplit(text, "\r?\n")[[1]]
+}
+
+# What matters of an installer's long log: the lines about a failure or the
+# folder, each with the two before it, and the end.
+log_extract <- function(lines, last = 15L) {
+  hits <- grep("return value 3|error|INSTALLDIR|another version", lines, ignore.case = TRUE)
+  keep <- c(outer(0:2, hits, function(before, at) at - before),
+            seq_along(lines)[seq_along(lines) > length(lines) - last])
+  keep <- sort(unique(keep[keep > 0L]))
+  utils::tail(lines[keep], 80L)
+}
+
+install_app <- function(copy) {
+  project <- copy$projects[[1]]
+  dir.create(copy$place, recursive = TRUE, showWarnings = FALSE)
+  switch(copy$installer,
+    app = run_tool("ditto", c(dist_file(project, paste0(TEST_NAME, ".app")), copy$path)),
+    appimage = {
+      file.copy(dist_file(project, ".AppImage"), copy$path, overwrite = TRUE)
+      Sys.chmod(copy$path, "0755")
+    },
+    deb = run_installer("sudo", c("apt-get", "install", "-y",
+                                  normalizePath(dist_file(project, ".deb")))),
+    # The setup looks for its options in the whole command line, where a
+    # folder after a slash could look like one.
+    nsis = run_installer(normalizePath(dist_file(project, "-setup.exe")), "/S"),
+    msi = run_msi("/i", dist_file(project, ".msi"), copy$out, accept = c(0L, 3010L))
+  )
+  stop_unless(file.exists(copy$program), paste("The installer did not write", copy$program))
+}
+
+# Removes an installed copy with the system's own way, and stops when
+# anything is left.
+remove_app <- function(copy) {
   if (copy$installer == "deb") {
-    run_tool("sudo", c("apt-get", "remove", "-y", TEST_SLUG))
+    run_installer("sudo", c("apt-get", "remove", "-y", TEST_SLUG))
   } else if (copy$installer == "nsis" && dir.exists(copy$path)) {
     # `_?=` keeps the uninstaller from going on as a copy of itself after it
     # has ended. Its file stays then, and the option must be the last one.
     # Without /DELETEAPPDATA the registry keeps the folder, and an msi would
     # install there.
-    ran <- processx::run(file.path(copy$path, "uninstall.exe", fsep = "\\"),
-                         c("/S", "/DELETEAPPDATA", paste0("_?=", copy$path)),
-                         windows_verbatim_args = TRUE, error_on_status = FALSE,
-                         timeout = copy$limit)
-    stop_unless(identical(ran$status, 0L), "The uninstaller failed")
-    stop_unless(all(list.files(copy$path) == "uninstall.exe"),
-                "The uninstaller left files")
+    run_installer(file.path(copy$path, "uninstall.exe", fsep = "\\"),
+                  c("/S", "/DELETEAPPDATA", paste0("_?=", copy$path)),
+                  windows_verbatim_args = TRUE)
+    left <- setdiff(list.files(copy$path, recursive = TRUE), "uninstall.exe")
+    stop_unless(length(left) == 0L,
+                paste("The uninstaller left", paste(left, collapse = ", ")))
     unlink(copy$path, recursive = TRUE)
-  } else if (copy$installer == "msi" && dir.exists(copy$path)) {
-    run_tool("msiexec", c("/x", normalizePath(dist_file(project, ".msi")),
-                          "/qn", "/norestart"), limit = copy$limit)
+  } else if (copy$installer == "msi") {
+    # 1605 says that this version is not the one that is installed.
+    for (project in copy$projects) {
+      run_msi("/x", dist_file(project, ".msi"), copy$out, accept = c(0L, 1605L, 3010L))
+    }
+  }
+  if (copy$os == "win") {
+    found <- windows_info("installed", TEST_NAME, TEST_PUBLISHER)
+    stop_unless(length(found$apps) == 0L, "The app is still in the list of installed apps")
+    stop_unless(is.null(found$remembered),
+                paste("The registry still has the folder", found$remembered))
   }
   if (!copy$installer %in% c("app", "appimage")) {
     stop_unless(!file.exists(copy$program), paste("Still there:", copy$program))
+  }
+  unlink(copy$place, recursive = TRUE)
+}
+
+# Removes what is there of a copy in any way that works, so that a check that
+# failed does not spoil the next ones.
+clear_app <- function(copy) {
+  try_quietly <- function(expr) {
+    tryCatch(expr, error = function(e) note("while clearing up: ", conditionMessage(e)))
+  }
+  try_quietly(end_app(copy))
+  if (copy$os == "win") try_quietly(windows_info("end-updates"))
+  try_quietly(remove_app(copy))
+  if (copy$os == "win") {
+    try_quietly(windows_info("forget", TEST_NAME, TEST_PUBLISHER))
+    unlink(copy$path, recursive = TRUE)
   }
   unlink(copy$place, recursive = TRUE)
 }
@@ -402,36 +532,85 @@ app_pids <- function(copy) {
   program_pids(smoke_processes(FALSE), copy$program)
 }
 
-# Starts an installed copy, whose output is added to the file `output`.
-# Returns how many lines its log had before.
-start_app <- function(copy, output, env = character()) {
-  from <- length(app_log(copy$home))
-  dir.create(copy$home, showWarnings = FALSE)
+# How many lines the app's log and its output have now. The functions below
+# look only at what comes after such a mark.
+mark_app <- function(copy) {
+  list(log = length(app_log(copy$home)), output = length(app_output(copy)))
+}
+
+# The lines that the app has printed after `mark`.
+app_output <- function(copy, mark = list(output = 0L)) {
+  if (!file.exists(copy$output)) return(character())
+  lines <- read_log(copy$output)
+  lines[seq_along(lines) > mark$output]
+}
+
+# Starts an installed copy, whose output is added to its file. Returns the
+# mark from before the start, with the process.
+start_app <- function(copy, env = character()) {
+  mark <- mark_app(copy)
+  dir.create(copy$home, showWarnings = FALSE, recursive = TRUE)
   # The app's R finds shiny where this R does, so it installs nothing.
   libraries <- paste(.libPaths(), collapse = .Platform$path.sep)
   env <- c("current", SHINYTAURI_DEBUG = "1", R_LIBS = libraries,
            if (copy$os != "win") c(HOME = copy$home),
            if (copy$os == "linux") c(APPIMAGE_EXTRACT_AND_RUN = "1"), env)
-  cat("\n", file = output, append = TRUE)
-  processx::process$new(copy$program, env = env, stdout = paste0(">>", output),
-                        stderr = "2>&1", cleanup = FALSE)
-  from
+  mark$process <- processx::process$new(
+    copy$program, env = env, stdout = paste0(">>", copy$output),
+    stderr = "2>&1", cleanup = FALSE
+  )
+  mark
 }
 
-# Waits for a log line after line `from` whose text matches `pattern`.
-wait_line <- function(copy, from, pattern) {
+# Runs `body` on the copy. When it fails, prints what is needed to understand
+# why, and passes the error on.
+explained <- function(copy, body) {
+  mark <- mark_app(copy)
+  since <- Sys.time()
+  tryCatch(body(copy), error = function(e) {
+    note("failed: ", conditionMessage(e))
+    show_log(copy, mark)
+    show_state(copy, mark, since)
+    stop(e)
+  })
+}
+
+# Waits for a log line after `mark` whose text matches `pattern`.
+wait_line <- function(copy, mark, pattern, alive = function() TRUE) {
   wait_for(sprintf("The log line '%s'", pattern), function() {
-    hits <- grep(pattern, log_text(app_log(copy$home, from)), value = TRUE)
-    if (length(hits) > 0L) hits[[1]]
+    hits <- grep(pattern, log_text(app_log(copy$home, mark$log)), value = TRUE)
+    if (length(hits) > 0L) return(hits[[1]])
+    alive()
+    NULL
   }, copy$limit)
 }
 
-# Starts the copy and waits until it works as `version`.
-start_as <- function(copy, output, version, env = character()) {
-  from <- start_app(copy, output, env)
-  wait_line(copy, from, paste0("^Version: ", gsub(".", "\\.", version, fixed = TRUE), "$"))
-  wait_line(copy, from, "^Server ready on port ")
-  from
+# Starts the copy and waits until it works as `version`: its server is ready,
+# and then the window has loaded the app's page. The server answers without
+# the window, so the first alone would pass for an app that shows nothing.
+start_as <- function(copy, version, env = character()) {
+  mark <- start_app(copy, env)
+  alive <- function() {
+    stop_unless(mark$process$is_alive(), paste(
+      "The app ended with status", mark$process$get_exit_status()))
+  }
+  wait_line(copy, mark, paste0("^Version: ", gsub(".", "\\.", version, fixed = TRUE), "$"),
+            alive)
+  wait_line(copy, mark, "^Server ready on port ", alive)
+  wait_for("The app's page in the window", function() {
+    page <- smoke_app_page(app_output(copy, mark))
+    if (is.null(page)) alive()
+    page
+  }, copy$limit)
+  mark
+}
+
+# The app's page that the window loaded in the last of `starts` starts, from
+# the app's output, or NULL.
+last_page <- function(lines, starts) {
+  at <- which(debug_hits(lines, "mark main_start "))
+  if (length(at) < starts) return(NULL)
+  smoke_app_page(lines[seq_along(lines) > at[[length(at)]]])
 }
 
 wait_end <- function(copy) {
@@ -468,4 +647,51 @@ without_webkit_folders <- function(os, body) {
   before <- kept()
   on.exit(unlink(setdiff(kept(), before), recursive = TRUE), add = TRUE)
   body()
+}
+
+# ---- Explain a failure ------------------------------------------------------
+
+# Prints lines under a title, or that there are none. What goes wrong here is
+# printed too, so it never hides the failure.
+show_lines <- function(title, lines) {
+  lines <- tryCatch(lines, error = function(e) paste("not known:", conditionMessage(e)))
+  if (length(lines) == 0L) lines <- "(nothing)"
+  long <- nchar(lines) > 500L
+  lines[long] <- paste0(substr(lines[long], 1L, 500L), "...")
+  note(title, ":\n", paste0("    ", lines, collapse = "\n"))
+}
+
+show_log <- function(copy, mark) show_lines("the app's log", app_log(copy$home, mark$log))
+
+# The windows that are open, from outside the app. macOS shows them only with a
+# permission, so press-button.m lists them from inside.
+open_windows <- function(os) {
+  if (os == "mac") return("see the lines of [press-button] in the output, if any")
+  xdotool <- smoke_xdotool(processx::run, 10)
+  found <- xdotool("search", "--onlyvisible", "--name", ".")
+  ids <- grep("^[0-9]+$", strsplit(found$stdout, "\n")[[1]], value = TRUE)
+  vapply(ids, function(id) paste(id, trimws(xdotool("getwindowname", id)$stdout)), "")
+}
+
+# Prints what is needed to understand a check that failed, besides the app's
+# log: its output, the windows that are open, what runs, and what the
+# installers did since `since`.
+show_state <- function(copy, mark, since) {
+  show_lines("the app's output", app_output(copy, mark))
+  if (copy$os != "win") {
+    show_lines("the open windows", open_windows(copy$os))
+    show_lines("the running processes", grep("shinytauri|msiexec", value = TRUE,
+                                             smoke_processes(FALSE)))
+    return(invisible())
+  }
+  state <- tryCatch(windows_info("state", TEST_NAME, TEST_PUBLISHER), error = identity)
+  if (inherits(state, "error")) return(show_lines("the state of Windows", stop(state)))
+  for (what in names(state)) show_lines(what, as.character(unlist(state[[what]])))
+  # An msi that the app started writes a log when the system's policy says so.
+  logs <- list.files(Sys.getenv("TEMP"), "^MSI.*[.]LOG$", full.names = TRUE,
+                     ignore.case = TRUE)
+  for (log in logs[file.mtime(logs) >= since]) {
+    file.copy(log, copy$out, overwrite = TRUE)
+    show_lines(paste("the log", basename(log)), log_extract(read_log(log)))
+  }
 }

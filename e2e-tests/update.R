@@ -26,6 +26,8 @@
 # must install nothing, and starts again. Then it is offered the real 1.1.0,
 # and Restart in its dialog must install it and start it. A second fresh copy
 # of 1.0.0 gets Later instead, and the quit must install it without a start.
+# Installing and removing are cases too. After a case that failed, the app is
+# removed and the next case installs it again.
 #
 # An installed copy reads none of the variables that answer dialogs, so they
 # are answered from outside: with real keys on Linux (xdotool, so run this
@@ -40,8 +42,9 @@
 # run it there only on a machine made for tests.
 #
 # Each case prints `SMOKE PASS <case>` or `SMOKE FAIL <case>: <reason>`, also
-# to $GITHUB_STEP_SUMMARY when that is set. The script quits with status 1
-# after any failure.
+# to $GITHUB_STEP_SUMMARY when that is set, and a failure prints the app's log
+# and output, the open windows and what an installer wrote. The script quits
+# with status 1 after any failure.
 
 pkgload::load_all(quiet = TRUE)
 for (lib in c("smoke-lib.R", "installed-lib.R", "update-lib.R")) {
@@ -81,17 +84,36 @@ server <- httpuv::startServer("127.0.0.1", port, list(
   ))
 ))
 
-signer <- if (opts$sign) make_signer(os, file.path(root, "signer"))
-if (!is.null(signer)) write_signer(signer, builds)
-projects <- lapply(c(old = OLD, new = NEW), function(version) {
-  build_test_app(
-    file.path(builds, version), version, os, opts$strategy,
-    updates = list(provider = "generic", pubkey = pubkey,
-                   url = sprintf("http://127.0.0.1:%d/", port),
-                   auto_download = TRUE, auto_install = TRUE),
-    sign = opts$sign, env = c(update_key_env(key), signer$env)
-  )
-})
+build <- function(sign, formats = test_formats(os)) {
+  signer <- if (sign) make_signer(os, file.path(root, "signer"))
+  projects <- lapply(c(old = OLD, new = NEW), function(version) {
+    build_test_app(
+      file.path(builds, version), version, os, opts$strategy,
+      updates = list(provider = "generic", pubkey = pubkey,
+                     url = sprintf("http://127.0.0.1:%d/", port),
+                     auto_download = TRUE, auto_install = TRUE),
+      sign = sign, env = c(update_key_env(key), signer$env), formats = formats
+    )
+  })
+  if (sign) write_signer(signer, builds)
+  list(projects = projects, signer = signer)
+}
+built <- first_that_works(c(
+  if (opts$sign) list("both versions build, signed" = function() build(TRUE)),
+  list("both versions build" = function() build(FALSE)),
+  if (!is.null(test_formats(os))) {
+    list("both versions build without the other installers" = function() {
+      build(FALSE, formats = NULL)
+    })
+  }
+))
+if (is.null(built$value)) {
+  httpuv::stopServer(server)
+  unlink(root, recursive = TRUE)
+  quit(status = 1L)
+}
+projects <- built$value$projects
+signer <- built$value$signer
 
 # The signature of `file` as `version`, made with the key in `key`.
 sign_update <- function(file, key, version) {
@@ -118,11 +140,9 @@ if (os == "mac") {
   press_env <- c(DYLD_INSERT_LIBRARIES = presser, SMOKE_PRESS = presses)
 }
 
-output_file <- function(copy) file.path(out, paste0(copy$installer, ".out"))
-
 start <- function(copy, version) {
   unlink(presses)
-  start_as(copy, output_file(copy), version, press_env)
+  start_as(copy, version, press_env)
 }
 
 # Presses Restart or Later in the app's dialog, or chooses its Quit.
@@ -132,11 +152,12 @@ press <- function(copy, what) {
         file = presses, append = TRUE)
   } else if (os == "linux") {
     key <- c(Restart = "Return", Later = "Escape", Quit = "ctrl+q")[[what]]
-    # The window has the title that the app logged last.
-    titles <- smoke_titles(readLines(output_file(copy), warn = FALSE))
-    title <- utils::tail(titles[nzchar(titles)], 1)
-    window <- if (what == "Quit") title else "Update Ready"
-    sent <- smoke_real_key(window, key, wait = 60)
+    sent <- press_in_titled(function() {
+      if (what != "Quit") return("Update Ready")
+      # The window has the title that the app logged last.
+      titles <- smoke_titles(app_output(copy))
+      utils::tail(titles[nzchar(titles)], 1)
+    }, key, limit = 60)
     cat(sent$lines, sep = "\n")
     stop_unless(is.null(sent$error), sent$error)
   } else {
@@ -179,12 +200,17 @@ expect_version <- function(copy, version) {
   if (!is.null(signer)) expect_signed(copy$program, signer, os)
 }
 
+# Runs `body` on an installed copy. A case that failed leaves nothing behind,
+# so the next one installs 1.0.0 again.
 case <- function(copy, label, body) {
-  label <- paste(copy$installer, label)
-  from <- length(app_log(copy$home))
-  check(label, body, after = function(problem) {
-    note("the app's log:\n", paste0("    ", app_log(copy$home, from), collapse = "\n"))
-    if (!is.null(problem)) tryCatch(end_app(copy), error = function(e) NULL)
+  mark <- mark_app(copy)
+  check(paste(copy$installer, label), function() {
+    explained(copy, function(copy) {
+      if (!file.exists(copy$program)) install_app(copy)
+      body()
+    })
+  }, after = function(problem) {
+    if (is.null(problem)) show_log(copy, mark) else clear_app(copy)
   })
 }
 
@@ -194,26 +220,33 @@ refuses <- function(copy, label, offer, line) {
     file <- file.path(feed, serve_update(projects$new, feed, copy$installer))
     offer(file)
     before <- file_sums(copy$path)
-    from <- start(copy, OLD)
-    wait_line(copy, from, line)
+    mark <- start(copy, OLD)
+    wait_line(copy, mark, line)
     quit_app(copy)
     wrong <- grep("^(Update downloaded|Installing )",
-                  log_text(app_log(copy$home, from)), value = TRUE)
+                  log_text(app_log(copy$home, mark$log)), value = TRUE)
     stop_unless(length(wrong) == 0L, paste("The app logged:", wrong[1]))
     stop_unless(identical(file_sums(copy$path), before), "The installed files changed")
     stop_unless(identical(installed_version(copy), OLD), "The installed version changed")
   })
 }
 
-wait_downloaded <- function(copy, from) {
-  wait_line(copy, from, "^Update available: 1\\.1\\.0$")
-  wait_line(copy, from, "^Update downloaded$")
+wait_downloaded <- function(copy, mark) {
+  wait_line(copy, mark, "^Update available: 1\\.1\\.0$")
+  wait_line(copy, mark, "^Update downloaded$")
 }
 
 try_installer <- function(installer) {
-  copy <- install_app(projects$old, installer,
-                      file.path(root, paste0(installer, "-1")), os, opts$timeout)
-  passed <- c(
+  copy <- app_copy(projects, installer, file.path(root, installer), out, os,
+                   opts$timeout)
+  installs <- case(copy, "installs", function() {
+    stop_unless(identical(installed_version(copy), OLD), "The version is not 1.0.0")
+  })
+  if (!installs) {
+    note("no other check of ", installer, ", which did not install")
+    return(FALSE)
+  }
+  c(
     refuses(copy, "a file signed with another key", function(file) {
       edit_feed(feed, file = basename(file),
                 signature = sign_update(file, other_key, NEW))
@@ -231,55 +264,56 @@ try_installer <- function(installer) {
     }, "^AutoUpdater error: The update was signed for version 1\\.0\\.0 but "),
     case(copy, "updates on Restart", function() {
       serve_update(projects$new, feed, installer)
-      from <- start(copy, OLD)
-      wait_downloaded(copy, from)
+      mark <- start(copy, OLD)
+      wait_downloaded(copy, mark)
       press(copy, "Restart")
-      wait_line(copy, from, "^Installing version 1\\.1\\.0$")
-      wait_line(copy, from, "^Version: 1\\.1\\.0$")
-      wait_line(copy, from, "^No updates available$")
-      lines <- app_log(copy$home, from)
-      stop_unless(identical(log_versions(lines), c(OLD, NEW)),
+      wait_line(copy, mark, "^Installing version 1\\.1\\.0$")
+      wait_line(copy, mark, "^Version: 1\\.1\\.0$")
+      wait_line(copy, mark, "^No updates available$")
+      wait_for("The new version's server", function() {
+        sum(grepl("^Server ready on port ", log_text(app_log(copy$home, mark$log)))) == 2L
+      }, copy$limit)
+      stop_unless(identical(log_versions(app_log(copy$home, mark$log)), c(OLD, NEW)),
                   "The app did not start once as each version")
-      stop_unless(sum(grepl("^Server ready on port ", log_text(lines))) == 2L,
-                  "The new version's server is not ready")
+      # The app prints what its window loaded. What the new version prints is
+      # lost where the system starts it: macOS, and Windows' setup.
+      if (os == "linux") {
+        wait_for("The new version's page in the window", function() {
+          last_page(app_output(copy, mark), starts = 2L)
+        }, copy$limit)
+      }
       stop_unless(length(app_pids(copy)) > 0L, "The new version is not running")
       expect_version(copy, NEW)
       # The app started itself, so on macOS the library is not in it.
       if (os == "mac") end_app(copy) else quit_app(copy)
-    })
+    }),
+    case(copy, "goes away after the update", function() remove_app(copy)),
+    case(copy, "updates at quit", function() {
+      serve_update(projects$new, feed, installer)
+      mark <- start(copy, OLD)
+      wait_downloaded(copy, mark)
+      press(copy, "Later")
+      quit_app(copy)
+      wait_line(copy, mark, "^Installing version 1\\.1\\.0$")
+      expect_version(copy, NEW)
+      stop_unless(identical(log_versions(app_log(copy$home, mark$log)), OLD),
+                  "The app started again after the quit")
+      mark <- start(copy, NEW)
+      wait_line(copy, mark, "^No updates available$")
+      quit_app(copy)
+    }),
+    case(copy, "goes away after the update at quit", function() remove_app(copy))
   )
-  # On Windows the second copy goes to the same folder.
-  remove_app(copy, projects[[if (passed[[5]]) "new" else "old"]])
-
-  copy <- install_app(projects$old, installer,
-                      file.path(root, paste0(installer, "-2")), os, opts$timeout)
-  quits <- case(copy, "updates at quit", function() {
-    serve_update(projects$new, feed, installer)
-    from <- start(copy, OLD)
-    wait_downloaded(copy, from)
-    press(copy, "Later")
-    quit_app(copy)
-    wait_line(copy, from, "^Installing version 1\\.1\\.0$")
-    expect_version(copy, NEW)
-    stop_unless(identical(log_versions(app_log(copy$home, from)), OLD),
-                "The app started again after the quit")
-    from <- start(copy, NEW)
-    wait_line(copy, from, "^No updates available$")
-    quit_app(copy)
-  })
-  remove_app(copy, projects[[if (quits) "new" else "old"]])
-  c(passed, quits)
 }
 
-passed <- tryCatch(
-  without_webkit_folders(os, function() {
-    unlist(lapply(opts$installers, try_installer))
-  }),
-  error = function(e) {
-    report(paste("SMOKE FAIL update:", conditionMessage(e)))
-    FALSE
-  }
-)
+passed <- without_webkit_folders(os, function() {
+  unlist(lapply(opts$installers, function(installer) {
+    tryCatch(try_installer(installer), error = function(e) {
+      report(sprintf("SMOKE FAIL %s: %s", installer, conditionMessage(e)))
+      FALSE
+    })
+  }))
+})
 httpuv::stopServer(server)
 unlink(root, recursive = TRUE)
-quit(status = if (all(passed)) 0L else 1L)
+quit(status = if (all(built$passed, passed)) 0L else 1L)

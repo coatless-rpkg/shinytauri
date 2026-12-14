@@ -25,8 +25,9 @@
 # build's temporary keychain.
 #
 # Each check prints `SMOKE PASS <check>` or `SMOKE FAIL <check>: <reason>`,
-# also to $GITHUB_STEP_SUMMARY when that is set. The script quits with status
-# 1 after any failure.
+# also to $GITHUB_STEP_SUMMARY when that is set. An app that does not install,
+# start or go away also prints its log and output, the open windows and what
+# the installer wrote. The script quits with status 1 after any failure.
 
 pkgload::load_all(quiet = TRUE)
 for (lib in c("smoke-lib.R", "installed-lib.R", "update-lib.R")) {
@@ -52,24 +53,38 @@ if (!nzchar(opts$project)) {
   # No update is offered at this address. The setting makes the update files.
   key <- file.path(root, "update.key")
   pubkey <- generate_update_keys(key, password = TEST_PASSWORD, verbose = FALSE)
-  signer <- make_signer(os, file.path(root, "signer"))
-  project <- build_test_app(
-    file.path(root, VERSION), VERSION, os, opts$strategy, sign = TRUE,
-    updates = list(provider = "generic", url = "http://127.0.0.1:9/",
-                   pubkey = pubkey, check_on_startup = FALSE),
-    env = c(update_key_env(key), signer$env)
-  )
+  build <- function(sign) {
+    signer <- if (sign) make_signer(os, file.path(root, "signer"))
+    project <- build_test_app(
+      file.path(root, VERSION), VERSION, os, opts$strategy, sign = sign,
+      updates = list(provider = "generic", url = "http://127.0.0.1:9/",
+                     pubkey = pubkey, check_on_startup = FALSE),
+      env = c(update_key_env(key), signer$env)
+    )
+    list(project = project, signer = signer)
+  }
+  built <- first_that_works(list(
+    "the app builds, signed" = function() build(TRUE),
+    "the app builds" = function() build(FALSE)
+  ))
+  if (is.null(built$value)) {
+    unlink(root, recursive = TRUE)
+    quit(status = 1L)
+  }
+  project <- built$value$project
+  signer <- built$value$signer
 } else {
+  stop_unless(dir.exists(file.path(opts$project, "dist")),
+              paste("No built project in", opts$project))
   project <- normalizePath(opts$project)
   signer <- read_signer(dirname(dirname(project)))
+  built <- list(passed = logical())
 }
+if (is.null(signer)) note("the app is not signed, so no signature of it is checked")
 signed <- function(file) if (!is.null(signer)) expect_signed(file, signer, os)
 
 must_equal <- function(found, wanted, what) {
-  stop_unless(identical(found, wanted), sprintf(
-    "%s is '%s', not '%s'", what, paste(found, collapse = ", "),
-    paste(wanted, collapse = ", ")
-  ))
+  must_match(stats::setNames(list(found), what), stats::setNames(list(wanted), what))
 }
 must_list <- function(files, wanted) {
   missing <- setdiff(wanted, files)
@@ -77,22 +92,32 @@ must_list <- function(files, wanted) {
                                            paste(missing, collapse = ", ")))
 }
 
+# Two files that a deb and an rpm install.
+installed_files <- c(file.path("/usr/bin", TEST_SLUG),
+                     file.path("/usr/lib", TEST_NAME, "resources", "shinytauri.json"))
+
 # Installs from `installer`, runs `body` on the copy, starts it until its
-# server is ready, and removes it.
+# window has the app's page, and removes it. Each step runs although another
+# one failed, except that nothing follows a failed installation.
 starts <- function(installer, body = function(copy) NULL) {
   function() {
-    copy <- install_app(project, installer, file.path(root, installer), os,
-                        opts$timeout)
+    copy <- app_copy(project, installer, file.path(root, installer), out, os,
+                     opts$timeout)
     tryCatch({
-      body(copy)
-      from <- start_as(copy, file.path(out, paste0(installer, ".out")), VERSION)
-      if (os == "mac" && opts$strategy == "bundled") {
-        wait_line(copy, from, "runtime_found: Found bundled R$")
-      }
-    }, finally = {
-      end_app(copy)
-      note("the app's log:\n", paste0("    ", app_log(copy$home), collapse = "\n"))
-      remove_app(copy)
+      explained(copy, install_app)
+      try_each(list(body, function(copy) {
+        mark <- start_as(copy, VERSION)
+        if (os == "mac" && opts$strategy == "bundled") {
+          wait_line(copy, mark, "runtime_found: Found bundled R$")
+        }
+        show_log(copy, mark)
+      }, function(copy) {
+        end_app(copy)
+        remove_app(copy)
+      }), function(step) explained(copy, step))
+    }, error = function(e) {
+      clear_app(copy)
+      stop(e)
     })
   }
 }
@@ -104,7 +129,7 @@ checks <- switch(os,
       signed(app)
       programs <- find_macho_files(app)$path
       note(length(programs), " programs and libraries in the app")
-      for (file in programs) signed(file)
+      try_each(programs, signed)
     },
     "the disk image holds the app" = function() {
       image <- dist_file(project, ".dmg")
@@ -113,7 +138,12 @@ checks <- switch(os,
       dir.create(place)
       run_tool("hdiutil", c("attach", "-nobrowse", "-readonly", "-mountpoint",
                             place, image))
-      on.exit(run_tool("hdiutil", c("detach", place)), add = TRUE)
+      # Something of the system can still read the new volume for a moment.
+      on.exit(wait_for("The disk image's end", function() {
+        ran <- processx::run("hdiutil", c("detach", place), error_on_status = FALSE)
+        if (ran$status != 0L) note("hdiutil detach: ", trimws(ran$stderr))
+        ran$status == 0L
+      }, 60), add = TRUE)
       stop_unless(identical(file_sums(file.path(place, paste0(TEST_NAME, ".app"))),
                             file_sums(dist_file(project, ".app"))),
                   "The app in the disk image is another one")
@@ -135,47 +165,51 @@ checks <- switch(os,
     "the deb says what it installs" = function() {
       deb <- dist_file(project, ".deb")
       field <- function(name) trimws(run_tool("dpkg-deb", c("--field", deb, name)))
-      must_equal(field("Package"), TEST_SLUG, "Package")
-      must_equal(field("Version"), VERSION, "Version")
-      must_equal(field("Architecture"), "amd64", "Architecture")
-      stop_unless(startsWith(field("Maintainer"), TEST_PUBLISHER),
-                  paste("Maintainer is", field("Maintainer")))
-      needs <- strsplit(field("Depends"), ", *")[[1]]
-      stop_unless(all(c("libwebkit2gtk-4.1-0", "libgtk-3-0") %in% sub(" .*$", "", needs)),
-                  paste("Depends is", field("Depends")))
-      # The path is the sixth column and may hold spaces.
-      listed <- tool_lines("dpkg-deb", c("--contents", deb))
-      must_list(sub("^([^ ]+ +){5}([.]?/)?", "/", listed), c(
-        file.path("/usr/bin", TEST_SLUG),
-        file.path("/usr/lib", TEST_NAME, "resources", "shinytauri.json")
-      ))
+      wanted <- list(Package = TEST_SLUG, Version = VERSION, Architecture = "amd64")
+      all_of(
+        function() must_match(lapply(stats::setNames(nm = names(wanted)), field), wanted),
+        function() stop_unless(startsWith(field("Maintainer"), TEST_PUBLISHER),
+                               paste("Maintainer is", field("Maintainer"))),
+        function() {
+          needs <- sub(" .*$", "", strsplit(field("Depends"), ", *")[[1]])
+          stop_unless(all(c("libwebkit2gtk-4.1-0", "libgtk-3-0") %in% needs),
+                      paste("Depends is", field("Depends")))
+        },
+        function() {
+          # The path is the sixth column and may hold spaces.
+          listed <- tool_lines("dpkg-deb", c("--contents", deb))
+          must_list(sub("^([^ ]+ +){5}([.]?/)?", "/", listed), installed_files)
+        }
+      )
     },
     "the deb installs, starts and goes away" = starts("deb", function(copy) {
       shown <- run_tool("dpkg-query", c("--show", "--showformat",
                                         "${Version} ${db:Status-Status}", TEST_SLUG))
       must_equal(shown, paste(VERSION, "installed"), "The package")
     }),
-    "the rpm says what it installs, and is signed" = function() {
+    "the rpm is signed" = function() signed(dist_file(project, ".rpm")),
+    "the rpm says what it installs" = function() {
       rpm <- dist_file(project, ".rpm")
-      signed(rpm)
       field <- function(name) {
         run_tool("rpm", c("--query", "--package", "--queryformat",
                           paste0("%{", name, "}"), rpm))
       }
-      must_equal(field("NAME"), TEST_SLUG, "Name")
-      must_equal(field("VERSION"), VERSION, "Version")
-      must_equal(field("RELEASE"), "1", "Release")
-      must_equal(field("ARCH"), "x86_64", "Architecture")
-      must_equal(field("URL"), "https://example.org/", "URL")
+      wanted <- list(NAME = TEST_SLUG, VERSION = VERSION, RELEASE = "1",
+                     ARCH = "x86_64", URL = "https://example.org/")
       # Tauri gets no licence for an rpm: the setting is for Windows.
       note("the rpm's License is '", field("LICENSE"), "'")
-      needs <- tool_lines("rpm", c("--query", "--package", "--requires", rpm))
-      stop_unless(any(grepl("webkit2gtk", needs)) && any(grepl("gtk3|libgtk-3", needs)),
-                  paste("The rpm requires", paste(needs, collapse = ", ")))
-      must_list(tool_lines("rpm", c("--query", "--package", "--list", rpm)), c(
-        file.path("/usr/bin", TEST_SLUG),
-        file.path("/usr/lib", TEST_NAME, "resources", "shinytauri.json")
-      ))
+      all_of(
+        function() must_match(lapply(stats::setNames(nm = names(wanted)), field), wanted),
+        function() {
+          needs <- tool_lines("rpm", c("--query", "--package", "--requires", rpm))
+          stop_unless(any(grepl("webkit2gtk", needs)) && any(grepl("gtk3|libgtk-3", needs)),
+                      paste("The rpm requires", paste(needs, collapse = ", ")))
+        },
+        function() {
+          must_list(tool_lines("rpm", c("--query", "--package", "--list", rpm)),
+                    installed_files)
+        }
+      )
     }
   ),
   win = list(
@@ -194,56 +228,52 @@ checks <- switch(os,
       })
       expect_signed(file, own, os)
     },
-    "the setup is signed, installs, starts and goes away" = function() {
-      signed(dist_file(project, "-setup.exe"))
-      starts("nsis", function(copy) {
-        signed(copy$program)
-        must_equal(windows_info("program", copy$program)$version, VERSION,
-                   "The program's version")
-        expect_installed(copy, "HKCU:\\Software")
-      })()
-      expect_gone()
-    },
+    "the setup is signed" = function() signed(dist_file(project, "-setup.exe")),
+    "the setup installs, starts and goes away" = starts("nsis", function(copy) {
+      all_of(
+        function() signed(copy$program),
+        function() signed(file.path(copy$path, "uninstall.exe", fsep = "\\")),
+        function() must_equal(windows_info("program", copy$program)$version, VERSION,
+                              "The program's version"),
+        function() expect_installed(copy, "HKCU:\\Software")
+      )
+    }),
+    "the msi is signed" = function() signed(dist_file(project, ".msi")),
     "the msi says what it installs" = function() {
       msi <- dist_file(project, ".msi")
-      signed(msi)
       shown <- windows_info("msi", normalizePath(msi))
       found <- shown$properties
-      must_equal(found$ProductName, TEST_NAME, "ProductName")
-      must_equal(found$ProductVersion, VERSION, "ProductVersion")
-      must_equal(found$Manufacturer, TEST_PUBLISHER, "Manufacturer")
-      must_equal(toupper(gsub("[{}]", "", found$UpgradeCode)),
-                 toupper(uuid_v5(IDENTIFIER)), "UpgradeCode")
-      stop_unless(grepl(license_rtf(TEST_LICENSE), shown$license, fixed = TRUE),
-                  paste("The license is", shown$license))
+      found$UpgradeCode <- toupper(gsub("[{}]", "", found$UpgradeCode))
+      all_of(
+        function() must_match(found, list(
+          ProductName = TEST_NAME, ProductVersion = VERSION,
+          Manufacturer = TEST_PUBLISHER, UpgradeCode = toupper(uuid_v5(IDENTIFIER))
+        )),
+        function() stop_unless(grepl(license_rtf(TEST_LICENSE), shown$license, fixed = TRUE),
+                               paste("The license is", shown$license))
+      )
     },
-    "the msi installs, starts and goes away" = function() {
-      starts("msi", function(copy) {
-        signed(copy$program)
-        expect_installed(copy, "HKLM:\\Software")
-      })()
-      expect_gone()
-    }
+    "the msi installs, starts and goes away" = starts("msi", function(copy) {
+      all_of(function() signed(copy$program),
+             function() expect_installed(copy, "HKLM:\\Software"))
+    })
   )
 )
+# Without a signature these have nothing to check.
+if (is.null(signer)) checks <- checks[!endsWith(names(checks), " signed")]
 
 # The app's one entry in the list of installed apps, under `place`.
 expect_installed <- function(copy, place) {
-  apps <- windows_info("installed", TEST_NAME)$apps
+  apps <- windows_info("installed", TEST_NAME, TEST_PUBLISHER)$apps
   stop_unless(is.data.frame(apps) && nrow(apps) == 1L,
               "The app is not in the list of installed apps once")
-  must_equal(apps$place, place, "The entry's place")
-  must_equal(apps$version, VERSION, "The entry's version")
-  must_equal(apps$publisher, TEST_PUBLISHER, "The entry's publisher")
-  must_equal(tolower(apps$folder), tolower(copy$path), "The entry's folder")
-}
-expect_gone <- function() {
-  stop_unless(length(windows_info("installed", TEST_NAME)$apps) == 0L,
-              "The app is still in the list of installed apps")
+  apps$folder <- tolower(apps$folder)
+  must_match(apps, list(place = place, version = VERSION, publisher = TEST_PUBLISHER,
+                        folder = tolower(copy$path)))
 }
 
 passed <- without_webkit_folders(os, function() {
   mapply(check, names(checks), checks)
 })
 unlink(root, recursive = TRUE)
-quit(status = if (all(passed)) 0L else 1L)
+quit(status = if (all(built$passed, passed)) 0L else 1L)
