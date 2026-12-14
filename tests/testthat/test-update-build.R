@@ -398,6 +398,12 @@ test_that("merge_latest_json joins the feeds of each system", {
   expect_equal(jsonlite::read_json(out), feed)
 })
 
+test_that("merge_latest_json needs the file to write, and writes nothing without it", {
+  withr::local_dir(withr::local_tempdir())
+  expect_error(merge_latest_json(local_feed("darwin-aarch64")), "path")
+  expect_equal(list.files(), character(0))
+})
+
 test_that("merge_latest_json stops for feeds that do not belong together", {
   out <- file.path(withr::local_tempdir(), "latest.json")
   a <- local_feed("darwin-aarch64")

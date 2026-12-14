@@ -170,9 +170,8 @@ alert_update_files <- function(config, version, dist) {
 #' publish them.
 #'
 #' @param files Character vector. The paths of the `latest.json` files.
-#' @param path Character string. The file to write, in a folder that exists. An
-#'   existing file is replaced. Default `"latest.json"` in the working
-#'   directory.
+#' @param path Character string. The file to write, such as
+#'   `"dist/latest.json"`, in a folder that exists. An existing file is replaced.
 #'
 #' @return `path`, invisibly. Stops with class
 #'   `shinytauri_update_feed_unreadable` when a file is not an update feed, with
@@ -197,7 +196,7 @@ alert_update_files <- function(config, version, dist) {
 #'
 #' @seealso [enable_auto_updates()]
 #' @export
-merge_latest_json <- function(files, path = "latest.json") {
+merge_latest_json <- function(files, path) {
   if (!is.character(files) || length(files) == 0 || anyNA(files)) {
     cli::cli_abort("{.arg files} must hold the path of at least one {.file latest.json}.",
                    class = "shinytauri_update_feed_unreadable")
