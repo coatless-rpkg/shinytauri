@@ -44,7 +44,7 @@ Links to other sites and `mailto:` addresses open in the user's browser or mail 
 
 ### Camera, microphone and location
 
-While the window shows your app, such a request goes to the system's own question, and the user decides. While it shows anything else, the request is refused.
+On macOS and Windows, the system asks the user about the camera and the microphone. On Linux such a request is refused without a question. Do not count on the location outside Windows. While the window shows anything other than your app, every request is refused.
 
 A page that you embed in an `<iframe>` gets only what the `allow` attribute of your frame names. Leave out what it does not need.
 
@@ -66,14 +66,14 @@ With every strategy, the window reads your app from a server on `127.0.0.1`. Oth
 
 ## Downloads
 
-shinytauri downloads R, Python, Rust and the Tauri CLI, and checks each file against the SHA-256 checksum that its publisher gives. A file that does not match is refused, and the message shows both checksums.
+shinytauri downloads R, Python, Rust and the Tauri CLI, and checks each file against its SHA-256 checksum. A file that does not match is refused, and the message shows both checksums.
 
 | Download | When | Without a published checksum |
 |----------|------|------------------------------|
 | Portable R and Python for a build | `bundled` | Warns and goes on |
 | Portable R and Python on the user's computer | First start of an `auto-download` app | The app notes it in its log and goes on |
 | The installer of Rust, `rustup-init` | `install_rust()` | Stops |
-| The Tauri CLI | The first build, or `install_tauri_cli()` | Stops |
+| The Tauri CLI | The first build, or `install_tauri_cli()` | Builds it from source with cargo |
 
 An `auto-download` app gets the checksum when you build it. If it could not be fetched then, the build warns: "Apps made from this build download R without checking it." Build again when the network is back.
 

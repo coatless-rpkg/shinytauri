@@ -204,7 +204,7 @@ With the default settings, that is all.
 Without a signature, the system warns them the first time. Your own copy opens without a warning, because you did not download it.
 
 - **Windows** shows "Windows protected your PC". They choose **More info**, then **Run anyway**.
-- **macOS** refuses to open the app, and may say that it is damaged. They copy the app to Applications, then remove the download mark in a terminal:
+- **macOS** refuses to open the app. They copy it to Applications, try to open it, then go to **System Settings > Privacy & Security** and choose **Open Anyway**. If macOS says that the app is damaged, they remove the download mark in a terminal:
 
   ```bash
   xattr -dr com.apple.quarantine "/Applications/My First App.app"

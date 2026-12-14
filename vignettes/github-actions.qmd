@@ -55,13 +55,16 @@ my-project/
     └── _shinytauri.yml
 ```
 
-`_shinytauri.yml` belongs inside the app's folder: shinytauri does not look for it anywhere else. Set at least the name and the version there, since the app is otherwise named after the folder:
+`_shinytauri.yml` belongs inside the app's folder: shinytauri does not look for it anywhere else. Set the name, the slug and the version there:
 
 ```yaml
 app:
   name: "My Dashboard"
+  slug: "my-dashboard"
   version: "1.0.0"
 ```
+
+The slug is how the system tells your app from others. Without it, it is the name of the folder, here `app`, and two apps made this way are taken for one. Keep it the same once people have the app.
 
 ## Use the bundled workflow
 
@@ -109,7 +112,7 @@ show_template()
       - run: pip install shiny shinylive
 ```
 
-The packages in `requirements.txt` need no step: `shinylive` and `auto-download` apps get them when they run, and a `bundled` build installs them itself.
+The packages in `requirements.txt` need no step. A `shinylive` export puts those that Pyodide has into the app, and the app downloads the others each time it starts. A `bundled` build installs them into the app. With the other strategies they are installed on the user's computer.
 
 ### What the matrix builds
 
@@ -171,6 +174,7 @@ Set them in `_shinytauri.yml`. `export()` reads that file on every runner:
 ```yaml
 app:
   name: "My Dashboard"
+  slug: "my-dashboard"
   version: "1.1.0"
 build:
   runtime_strategy: "bundled"
@@ -237,7 +241,15 @@ Some R packages need system libraries. `setup-r-dependencies` installs those tha
 
 ### The release job stops
 
-- `app.version is 1.0.0, so the tag must be v1.0.0`: correct `app.version`, commit it, and push a new tag.
+- `app.version is 1.0.0, so the tag must be v1.0.0`: the tag and the version differ. Often `app.version` was forgotten. Correct it, commit and push, then move the tag to that commit:
+
+  ```bash
+  git tag -d v1.1.0
+  git push origin :refs/tags/v1.1.0
+  git tag v1.1.0
+  git push origin v1.1.0
+  ```
+
 - `The apps look for updates in <a>, but this release goes to <b>`: `updates.github` and `RELEASE_REPOSITORY` name different repositories.
 - GitHub refuses to create the release in another repository: `RELEASE_TOKEN` is missing, or may not write there.
 

@@ -121,7 +121,7 @@ results$system$rust$version
 
 ### Missing R packages
 
-`✖ fs: Not installed` names a package that shinytauri needs: install it with `install.packages("fs")`. The shinylive package is needed only to export an R app with the `shinylive` strategy:
+`✖ fs: Not installed` names a package that shinytauri needs: install it with `install.packages("fs")`. An R app also needs the renv package, which finds the packages that your code uses, and with the `shinylive` strategy the shinylive package. Installing shinylive brings both:
 
 ```{r}
 #| eval: false
@@ -207,7 +207,7 @@ The reason is above this line, usually after the word `error`. Lines that start 
 
 ### Signing or updates stop the build
 
-Both are checked before anything is converted, and the message names the setting or the variable. See [Code Signing](code-signing.html#when-signing-fails) and [Automatic Updates](auto-updates.html#when-something-fails).
+The settings are checked before anything is converted, and the keys and passwords before anything is compiled. The message names the setting or the variable. See [Code Signing](code-signing.html#when-signing-fails) and [Automatic Updates](auto-updates.html#when-something-fails).
 
 ## When the app runs {#runtime-problems}
 

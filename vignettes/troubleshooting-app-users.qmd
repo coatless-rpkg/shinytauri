@@ -135,6 +135,8 @@ The app lists packages that it needs and that your computer lacks, and asks wher
 | **App-local library** | You do not use R, or you want to keep your own R as it is. Only this app uses that folder |
 | **Custom path...** | Someone told you which folder to use |
 
+An app that uses Python shows the same three choices. There, take the first one, whatever its name says: it is an environment that only this app uses.
+
 Click **Install**. With **Skip**, the app starts without them, and may stop with an error.
 
 On Linux, the screen may show a command that starts with `sudo`. Run it in a terminal before you click Install. It asks for an administrator's password.

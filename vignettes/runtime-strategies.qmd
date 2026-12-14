@@ -58,7 +58,7 @@ These were measured on macOS 27.2 with Apple silicon. "First plot" is the time f
 | Python, `bundled`, a small app | - | - | 68 MB |
 | `auto-download`, `container` | - | - | 5 MB |
 
-An R app under `shinylive` starts slower here than in shinyelectron. The app's window is macOS's own web view, which runs WebAssembly more slowly than the Chromium that Electron brings. If the start of an R app matters more than its size, use `bundled`.
+An R app under `shinylive` starts slower here than in shinyelectron. The app's window is macOS's own web view, which runs WebAssembly more slowly than the Chromium that Electron brings. With a real R the same app starts faster, as the row for `system` shows. A `bundled` app runs a real R too, but its start was not measured.
 
 ## Shinylive strategy
 
@@ -108,9 +108,9 @@ export("my-py-app", "output-py", runtime_strategy = "system")  # app.py
 ### The launch flow
 
 1. `export()` puts your app's files in the app, with the list of its packages. No R or Python goes with them.
-2. At launch the app looks for `Rscript`, or for `python3` or `python`, on the `PATH` and then in the usual places: `Program Files` on Windows, the R and Python frameworks and Homebrew on macOS, `/opt/R` and `/usr/local/bin` on Linux.
+2. At launch the app looks for `Rscript`, or for `python3` or `python`, on the `PATH` and then in the usual places: `Program Files` on Windows, the R and Python frameworks and Homebrew on macOS, `/opt/R`, `/usr/bin` and `/usr/local/bin` on Linux.
 3. It checks the version. R has to be 4.4.0 or newer, and Python 3.9 or newer. An older one ends the start with a message that names the version found and the version needed.
-4. It installs the app's packages that are missing: for R into R's default library, or the one that `dependencies.r.lib_path` names, and for Python into a virtual environment of the app's own, `~/.shinytauri/venvs/<slug>`. Python packages are installed from wheels only.
+4. It installs the app's packages that are missing: for R into R's default library, into the user's personal one where that is read-only, or into the one that `dependencies.r.lib_path` names, and for Python into a virtual environment of the app's own, `~/.shinytauri/venvs/<slug>`. Python packages are installed from wheels only.
 5. It starts your app on `127.0.0.1` and shows it in the window.
 
 The version limit is for your users. Your own computer, where you run `export()`, needs R 4.5.0 or newer, for a Python app too. The app never loads shinytauri.

@@ -63,7 +63,7 @@ Check the setup before a long build:
 app_check("my-app", sign = TRUE)
 ```
 
-`export()` makes the same checks before it converts anything. When a certificate is missing, it stops. It never makes an unsigned app in place of the signed one that you asked for.
+`export()` makes the same checks before it converts anything. On macOS and Windows it stops when a certificate is missing. It never makes an unsigned app in place of the signed one that you asked for. For Linux, see [below](#linux-optional-gpg-signing).
 
 ## macOS: sign and notarize
 

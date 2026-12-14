@@ -34,6 +34,10 @@ Install the development version from GitHub:
 pak::pak("coatless-rpkg/shinytauri")
 ```
 
+By default shinytauri converts your app with shinylive, so install that
+too: `install.packages("shinylive")` for R apps, `pip install shinylive`
+for Python apps.
+
 ## Quick start
 
 ``` r
@@ -72,7 +76,7 @@ to the end user:
 | `bundled` | Tauri + R/Python runtime | Works offline | Nothing | Offline distribution; predictable runtime |
 | `auto-download` | Tauri + downloader | Needs internet | Nothing | Public distribution; smaller download |
 | `system` | Tauri only | Finds R or Python | R or Python pre-installed | Internal tools for users who already have R or Python |
-| `container` | Tauri + container config | Needs Docker | Docker or Podman | Complex system deps; reproducibility |
+| `container` | Tauri + container config | Needs Docker or Podman | Docker or Podman | Complex system deps; reproducibility |
 
 `shinylive` is the default when `runtime_strategy` is not set. See the
 [Runtime Strategies
@@ -99,16 +103,14 @@ for `system`; Docker or Podman for `container`.
 - **R** (\>= 4.5.0)
 - **Rust** (\>= 1.94.0) and **Cargo**: `install_rust()` installs them
   without admin rights, or install them with [rustup](https://rustup.rs)
-- **Linux**: the WebKitGTK 4.1 development packages
-  (`libwebkit2gtk-4.1-dev` on Debian and Ubuntu)
 
 Platform build tools:
 
-| Platform | Requirement                      |
-|----------|----------------------------------|
-| macOS    | Xcode Command Line Tools         |
-| Windows  | Visual Studio Build Tools        |
-| Linux    | `build-essential` (a C compiler) |
+| Platform | Requirement |
+|----|----|
+| macOS | Xcode Command Line Tools |
+| Windows | Visual Studio Build Tools |
+| Linux | A C compiler, WebKitGTK 4.1 and a few libraries. [Getting Started](https://r-pkg.thecoatlessprofessor.com/shinytauri/articles/getting-started.html) has the `apt` and `dnf` commands |
 
 > [!TIP]
 >

@@ -26,11 +26,11 @@ This works for R and Python apps, with every [strategy](runtime-strategies.html)
 
 ## Quick start
 
-1. **Make a key pair**, once for each app:
+1. **Make a key pair**, once for each app. Choose a password first, and set it as the environment variable `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` outside your script, for example in `~/.Renviron`. This call and the build both read it there. Without it, the key has no password.
 
    ```{r}
    #| eval: false
-   key <- generate_update_keys("~/.tauri/my-app.key", password = "a good password")
+   key <- generate_update_keys("~/.tauri/my-app.key")
    ```
 
 2. **Turn updates on.** This writes the settings and the public key into `_shinytauri.yml`:
@@ -44,8 +44,7 @@ This works for R and Python apps, with every [strategy](runtime-strategies.html)
 
    ```{r}
    #| eval: false
-   Sys.setenv(TAURI_SIGNING_PRIVATE_KEY = "~/.tauri/my-app.key",
-              TAURI_SIGNING_PRIVATE_KEY_PASSWORD = "a good password")
+   Sys.setenv(TAURI_SIGNING_PRIVATE_KEY = "~/.tauri/my-app.key")
    export("my-app", "build")
    ```
 
@@ -197,7 +196,7 @@ updates:
 
 | Setting | Default | What it does |
 |---------|---------|--------------|
-| `check_on_startup` | `true` | Looks for an update when the app starts. With `false`, only Help > Check for Updates does |
+| `check_on_startup` | `true` | Looks for an update when the app starts. With `false`, only Help > Check for Updates does, so keep the menu on |
 | `auto_download` | `false` | Downloads an update without asking, then offers the restart |
 | `auto_install` | `false` | After **Later**, installs the downloaded update when the user quits the app. The password question of the table above then comes at that moment |
 
@@ -233,7 +232,7 @@ The app finds version 2.0.0 in a feed on your own computer. The feed offers no f
 
 You can also try the download and the install, with two real builds and a server on your own computer. If you sign your releases, sign both builds here too.
 
-1. Copy your app's folder, so that the test address does not end up in a release. Give the copy its own `app.name` in `_shinytauri.yml`, and its own `app.slug` and `installer.app_id` if you set those, so that it does not replace the real app. Then build version 1.0.0:
+1. Copy your app's folder, so that the test address does not end up in a release. Give the copy its own `app.name` in `_shinytauri.yml`, and its own `app.slug` and `installer.app_id` if you set those, so that it does not replace the real app. Set its `app.version` to `"1.0.0"`, set the two variables of the [quick start](#quick-start), and build:
 
    ```{r}
    #| eval: false
