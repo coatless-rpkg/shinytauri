@@ -35,4 +35,7 @@ follows it up to commit `f22d49e`. Settings live in `_shinytauri.yml`.
 * `sign = TRUE` signs apps on macOS, Windows and Linux, the bundled R or
   Python included, and notarizes macOS apps. Unsigned macOS apps get an ad-hoc
   signature.
-* Not supported yet: automatic updates.
+* `enable_auto_updates()` lets installed apps update from GitHub Releases or a
+  web server. `generate_update_keys()` makes the key pair that a build then
+  needs, and `run_tauri_app(update_version = "2.0.0")` tries the update check.
+* Not supported yet: updates from an S3 bucket or a private GitHub repository.
