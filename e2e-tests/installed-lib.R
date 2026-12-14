@@ -369,15 +369,18 @@ app_copy <- function(projects, installer, place, out, os, limit) {
 # Runs an installer and says how it ended. `accept` are the exit codes that
 # are fine, and `log` a file that the installer writes.
 run_installer <- function(command, args, accept = 0L, log = NULL, ...) {
-  ran <- processx::run(command, args, error_on_status = FALSE,
-                       timeout = INSTALL_LIMIT, ...)
+  # Through a file, as msiexec writes UTF-16, which processx cannot read.
+  output <- tempfile("installer-")
+  on.exit(unlink(output), add = TRUE)
+  ran <- processx::run(command, args, error_on_status = FALSE, stdout = output,
+                       stderr = "2>&1", timeout = INSTALL_LIMIT, ...)
   said <- sprintf("%s %s ended with status %s%s", basename(command),
                   paste(args, collapse = " "), ran$status,
                   if (isTRUE(ran$timeout)) ", stopped at its limit" else "")
   note(said)
   if (!is.null(log)) said <- c(said, log_extract(read_log(log)))
   stop_unless(ran$status %in% accept, paste(
-    c(said, strsplit(paste0(ran$stdout, ran$stderr), "\r?\n")[[1]]),
+    c(said, read_log(output)),
     collapse = "\n    "
   ))
   invisible(ran$status)

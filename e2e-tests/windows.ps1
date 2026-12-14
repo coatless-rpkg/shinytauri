@@ -41,10 +41,11 @@ function New-Certificate([string]$Pfx, [string]$Name) {
 
 function Get-Signature([string]$File) {
   $found = Get-AuthenticodeSignature -LiteralPath $File
+  # Without a certificate both are null.
   @{
     status = "$($found.Status)"
-    thumbprint = if ($found.SignerCertificate) { $found.SignerCertificate.Thumbprint }
-    timestamp = if ($found.TimeStamperCertificate) { $found.TimeStamperCertificate.Subject }
+    thumbprint = $found.SignerCertificate.Thumbprint
+    timestamp = $found.TimeStamperCertificate.Subject
   }
 }
 

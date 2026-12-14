@@ -147,6 +147,15 @@ test_that("an installer that fails says how, with the log that it wrote", {
   expect_output(expect_error(run_installer(script, "2", log = log), "INSTALLDIR = C:"))
 })
 
+test_that("an installer that writes UTF-16, as msiexec does, is run and read", {
+  skip_on_os("windows")
+  script <- withr::local_tempfile()
+  writeLines(c("#!/bin/sh", "printf 'N\\000o\\000t\\000 \\000h\\000e\\000r\\000e\\000'", "exit $1"), script)
+  Sys.chmod(script, "0755")
+  expect_output(expect_equal(run_installer(script, "69", accept = 69L), 69L))
+  expect_output(expect_error(run_installer(script, "2"), "status 2\n    Not here"))
+})
+
 test_that("read_log reads UTF-16 and UTF-8, and log_extract what matters", {
   file <- withr::local_tempfile()
   text <- "Error 1603\r\n\u00fcber\r\n"
