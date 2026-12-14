@@ -6,8 +6,8 @@ template:
   light-switch: true
   bslib:
     primary: "#2563eb"
-    base_font: {google: "Inter"}
-    code_font: {google: "JetBrains Mono"}
+    base_font: {google: {family: "Inter", wght: [400, 500, 700]}}
+    code_font: {google: {family: "JetBrains Mono", wght: [400, 700]}}
 
 navbar:
   structure:
