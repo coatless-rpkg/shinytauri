@@ -35,6 +35,7 @@ follows it up to commit `f22d49e`. Settings live in `_shinytauri.yml`.
 * From macOS 27 on, `shinylive` apps run R on the page's own thread, as a plot
   needs more stack than a worker has there. The window does not react while R
   computes, and `readline()`, `browser()` and `webr::eval_js(await = TRUE)` fail.
+  A UTF-16 text file that R downloads arrives there as UTF-8.
 * `build.formats` adds an `msi` on Windows and a `deb` or an `rpm` on Linux.
   `installer.per_machine` installs a Windows app for all users.
 * `sign = TRUE` signs apps on macOS, Windows and Linux, the bundled R or

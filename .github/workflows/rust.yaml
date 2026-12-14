@@ -148,11 +148,11 @@ jobs:
           for launch in $launches; do
             smoke --strategy shinylive --launch "$launch" --launches 2 --out "$SMOKE_OUT" || status=1
             # R's plot. From macOS 27 on R runs on the page's thread, and here
-            # the bare binary does so too, which webR's message channel shows.
+            # the bare binary does so too: a second frame beside the app's.
             # WebKitGTK here is an old one, which gets a setting.
             plot_checks=()
             if [ "$RUNNER_OS" = "macOS" ] && [ "$launch" = "run" ]; then
-              plot_checks=(--expect-line '1:\[renderer\] WebR is using .PostMessage. communication')
+              plot_checks=(--expect-line '1:\[renderer\] the page has 2 frames$')
             elif [ "$RUNNER_OS" = "Linux" ]; then
               plot_checks=(--page-env JSC_useConcurrentJIT=0)
             fi
