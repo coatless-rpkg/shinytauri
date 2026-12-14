@@ -10,7 +10,7 @@
 #' @param call Environment. The call to name in the errors.
 #' @return `NULL`, invisibly. Stops with class
 #'   * `shinytauri_invalid_update_version` unless `version` is one text of
-#'     three numbers, such as `"2.0.0"`;
+#'     three numbers, such as `"2.0.0"`, and newer than the app;
 #'   * `shinytauri_updates_not_exported` when the project was built without
 #'     updates, so that the app has no updater;
 #'   * `shinytauri_httpuv_missing` when httpuv, which serves the feed, is not
@@ -35,6 +35,13 @@ check_update_rehearsal <- function(app_dir, version, call = rlang::caller_env())
     ), class = "shinytauri_updates_not_exported", call = call)
   }
 
+  if (!is_newer_version(version, conf$version)) {
+    cli::cli_abort(c(
+      "{.arg update_version} must be newer than the app, which has version {.val {conf$version}}.",
+      "i" = "The app would say that it is up to date."
+    ), class = "shinytauri_invalid_update_version", call = call)
+  }
+
   if (!requireNamespace("httpuv", quietly = TRUE)) {
     cli::cli_abort(c(
       "{.arg update_version} needs the {.pkg httpuv} package, which serves the update feed.",
@@ -42,6 +49,16 @@ check_update_rehearsal <- function(app_dir, version, call = rlang::caller_env())
     ), class = "shinytauri_httpuv_missing", call = call)
   }
   invisible(NULL)
+}
+
+# Whether `version`, three numbers, is newer than the app's own version, which
+# can have a prerelease or build part. The order is the updater's.
+is_newer_version <- function(version, own) {
+  numbers <- function(x) as.numeric(strsplit(sub("[-+].*", "", x), ".", fixed = TRUE)[[1]])
+  steps <- numbers(version) - numbers(own)
+  steps <- steps[steps != 0]
+  # A release is newer than its own prereleases.
+  if (length(steps) == 0) grepl("^[0-9.]+-", own) else steps[[1]] > 0
 }
 
 #' Start a local update feed

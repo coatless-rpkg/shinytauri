@@ -425,6 +425,16 @@ test_that("merge_latest_json stops for a file that is not a feed", {
   }
 })
 
+test_that("merge_latest_json stops when it cannot write the result", {
+  feed <- local_feed("darwin-aarch64")
+  dir <- withr::local_tempdir()
+  for (path in list(file.path(dir, "release", "latest.json"), dir, "", NA_character_, 1, NULL)) {
+    expect_no_warning(expect_error(merge_latest_json(feed, path),
+                                   class = "shinytauri_update_feed_not_written"))
+  }
+  expect_equal(list.files(dir), character(0))
+})
+
 # --- The GitHub Actions template ---
 
 test_that("the workflow template builds with the keys and publishes one feed", {

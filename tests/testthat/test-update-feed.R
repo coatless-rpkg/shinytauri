@@ -122,6 +122,25 @@ test_that("update_version must be major.minor.patch", {
   }
 })
 
+test_that("update_version must be newer than the app", {
+  out <- local_update_project(c(update_settings(), list(app = list(version = "1.10.2"))))
+  local_mocked_bindings(tauri_app_command = function(...) stop("too late"))
+  for (old in c("1.10.2", "1.10.1", "1.9.9", "0.99.99")) {
+    err <- expect_error(run_tauri_app(out, verbose = FALSE, update_version = old),
+                        class = "shinytauri_invalid_update_version")
+    expect_match(conditionMessage(err), "1.10.2", fixed = TRUE)
+  }
+  for (new in c("1.10.3", "1.11.0", "2.0.0")) {
+    expect_no_error(check_update_rehearsal(out, new))
+  }
+  # As the updater orders them: a release is newer than its prereleases, and no
+  # newer than itself with build metadata.
+  expect_true(is_newer_version("1.2.0", "1.2.0-beta.1"))
+  expect_false(is_newer_version("1.2.0", "1.2.0+5"))
+  expect_false(is_newer_version("1.2.0", "1.2.0+a-b"))
+  expect_false(is_newer_version("1.2.0", "1.2.1-beta.1"))
+})
+
 test_that("update_version says when httpuv is missing", {
   out <- local_update_project()
   mockery::stub(check_update_rehearsal, "requireNamespace", FALSE)

@@ -17,7 +17,7 @@ check_update_rehearsal(app_dir, version, call = rlang::caller_env())
 \code{NULL}, invisibly. Stops with class
 \itemize{
 \item \code{shinytauri_invalid_update_version} unless \code{version} is one text of
-three numbers, such as \code{"2.0.0"};
+three numbers, such as \code{"2.0.0"}, and newer than the app;
 \item \code{shinytauri_updates_not_exported} when the project was built without
 updates, so that the app has no updater;
 \item \code{shinytauri_httpuv_missing} when httpuv, which serves the feed, is not

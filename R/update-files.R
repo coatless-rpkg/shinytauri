@@ -170,18 +170,20 @@ alert_update_files <- function(config, version, dist) {
 #' publish them.
 #'
 #' @param files Character vector. The paths of the `latest.json` files.
-#' @param path Character string. The file to write. An existing one is
-#'   replaced. Default `"latest.json"` in the working directory.
+#' @param path Character string. The file to write, in a folder that exists. An
+#'   existing file is replaced. Default `"latest.json"` in the working
+#'   directory.
 #'
 #' @return `path`, invisibly. Stops with class
-#'   `shinytauri_update_feed_unreadable` when a file is not an update feed, and
-#'   with class `shinytauri_update_feed_conflict` when the files are for
-#'   different versions, or when two of them have different update files for
-#'   the same system.
+#'   `shinytauri_update_feed_unreadable` when a file is not an update feed, with
+#'   class `shinytauri_update_feed_conflict` when the files are for different
+#'   versions, or when two of them have different update files for the same
+#'   system, and with class `shinytauri_update_feed_not_written` when `path`
+#'   cannot be written.
 #'
 #' @examplesIf interactive()
 #' feeds <- list.files("artifacts", "^latest[.]json$", recursive = TRUE, full.names = TRUE)
-#' merge_latest_json(feeds, "release/latest.json")
+#' merge_latest_json(feeds, "latest.json")
 #'
 #' @seealso [enable_auto_updates()]
 #' @export
@@ -189,6 +191,16 @@ merge_latest_json <- function(files, path = "latest.json") {
   if (!is.character(files) || length(files) == 0 || anyNA(files)) {
     cli::cli_abort("{.arg files} must hold the path of at least one {.file latest.json}.",
                    class = "shinytauri_update_feed_unreadable")
+  }
+  if (!is_nonempty_string(path)) {
+    cli::cli_abort("{.arg path} must be the file to write.",
+                   class = "shinytauri_update_feed_not_written")
+  }
+  if (!dir.exists(dirname(path.expand(path)))) {
+    cli::cli_abort(c(
+      "The folder of {.arg path}, {.path {dirname(path)}}, does not exist.",
+      "i" = "Create it first, or choose another {.arg path}."
+    ), class = "shinytauri_update_feed_not_written")
   }
   feeds <- lapply(files, read_latest_json, call = rlang::current_env())
   versions <- unique(vapply(feeds, `[[`, character(1), "version"))
@@ -214,9 +226,18 @@ merge_latest_json <- function(files, path = "latest.json") {
   }
   # The latest date, as each feed has the time of its own build.
   dates <- unlist(lapply(feeds, `[[`, "pub_date"))
-  write_latest_json(path, versions, platforms,
-                    pub_date = if (length(dates) > 0) max(dates),
-                    notes = unlist(lapply(feeds, `[[`, "notes"))[1])
+  call <- rlang::current_env()
+  tryCatch(
+    suppressWarnings(write_latest_json(
+      path, versions, platforms,
+      pub_date = if (length(dates) > 0) max(dates),
+      notes = unlist(lapply(feeds, `[[`, "notes"))[1]
+    )),
+    error = function(e) {
+      cli::cli_abort("Could not write {.file {path}}.", parent = e,
+                     class = "shinytauri_update_feed_not_written", call = call)
+    }
+  )
 }
 
 # The content of a feed, with an address and a signature for each target.

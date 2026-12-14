@@ -56,8 +56,9 @@
 #'   `src-tauri/tauri.conf.json` or no `resources/shinytauri.json`, and with
 #'   class `shinytauri_app_failed` when the app exits with another status
 #'   than 0. `update_version` stops with class
-#'   `shinytauri_invalid_update_version` unless it is three numbers, and with
-#'   class `shinytauri_updates_not_exported` for an app without updates.
+#'   `shinytauri_invalid_update_version` unless it is three numbers and newer
+#'   than the app's own version, and with class
+#'   `shinytauri_updates_not_exported` for an app without updates.
 #'
 #' @examplesIf interactive()
 #' # Run a previously exported Tauri app
