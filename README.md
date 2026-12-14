@@ -23,9 +23,8 @@ users double-click to open.
 > [Tauri](https://tauri.app/): single apps and multi-app suites, in R
 > and Python, build and run under all five runtime strategies, for the
 > system they are built on. Code signing and automatic updates are not
-> supported yet. So far it has been tested in full only on macOS with
-> Apple silicon, and the articles still describe shinyelectron’s
-> Electron wrapper.
+> supported yet. Every change is tested on macOS, Windows and Linux. The
+> articles still describe shinyelectron’s Electron wrapper.
 
 ## Install
 

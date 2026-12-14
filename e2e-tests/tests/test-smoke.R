@@ -284,13 +284,9 @@ test_that("--expect-line repeats and needs n:regex", {
   expect_error(smoke_args(c("--strategy", "system", "--expect-no-line", "0:x")),
                "--expect-no-line 0:x names launch 0; --launches is 1", fixed = TRUE)
 })
-test_that("probe-download waits for the files it names", {
-  run <- c("--strategy", "system", "--launch", "run")
-  expect_equal(smoke_args(c(run, "--probe-download", "link"))$probe_download, "link")
-  expect_null(smoke_args(run)$probe_download)
-  expect_error(smoke_args(c(run, "--probe-download", "other")),
-               "--probe-download must be both, report or link, not other", fixed = TRUE)
-  expect_equal(smoke_downloads_missing(character(), "link"), "link.csv")
+test_that("probe-download waits for both files", {
+  expect_true(smoke_args(c("--strategy", "system", "--launch", "run", "--probe-download"))$probe_download)
+  expect_false(smoke_args(c("--strategy", "system", "--launch", "run"))$probe_download)
   expect_equal(smoke_downloads_missing(character()), c("report.csv", "link.csv"))
   report <- "[2026-12-10T00:00:00.000Z] [INFO] Download finished: /Users/x/Downloads/report.csv"
   link <- "[2026-12-10T00:00:01.000Z] [INFO] Download finished: C:\\Users\\x\\Downloads\\link.csv"

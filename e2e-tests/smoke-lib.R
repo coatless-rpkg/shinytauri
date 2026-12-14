@@ -49,11 +49,11 @@ SMOKE_REPEATED <- c("expect_line", "expect_no_line", "expect_opened",
 SMOKE_LAUNCH_SPECS <- c("expect_line", "expect_no_line")
 
 # The options that take no value; each is TRUE when given.
-SMOKE_SWITCHES <- c("kill_container", "second_launch")
+SMOKE_SWITCHES <- c("kill_container", "probe_download", "second_launch")
 
 # The files the IPC probe downloads under --probe-download: its
 # downloadButton's and its downloadLink's.
-SMOKE_DOWNLOADS <- c(report = "report.csv", link = "link.csv")
+SMOKE_DOWNLOADS <- c("report.csv", "link.csv")
 
 # The seconds a --second-launch copy has to exit in.
 SECOND_LAUNCH_WAIT <- 10
@@ -69,7 +69,7 @@ smoke_args <- function(args, os = NULL) {
     expect_opened = NULL, expect_frame = NULL, click_at = NULL, key = NULL,
     home = NULL, answers = NULL, prefs = NULL,
     expect_line = NULL, expect_no_line = NULL, expect_log = NULL,
-    engine = "docker", kill_container = FALSE, probe_download = NULL,
+    engine = "docker", kill_container = FALSE, probe_download = FALSE,
     second_launch = FALSE,
     out = "smoke-out", timeout = 120
   )
@@ -109,7 +109,6 @@ smoke_args <- function(args, os = NULL) {
   one_of("--launch", opts$launch, c("bundle", "run"))
   one_of("--stop", opts$stop, c("close", "kill", "early"))
   one_of("--engine", opts$engine, c("docker", "podman"))
-  one_of("--probe-download", opts$probe_download, c("both", names(SMOKE_DOWNLOADS)))
   if (opts$kill_container && opts$stop != "close") {
     stop("--kill-container needs --stop close", call. = FALSE)
   }
@@ -271,17 +270,15 @@ smoke_opened <- function(lines) {
 }
 
 # The probe's downloads that no `Download finished: <path>` line names yet:
-# each of SMOKE_DOWNLOADS, or the one `which` names, that no such line ends
-# with as a file name, after a `/` or a `\`. A `Download failed: ` line
-# counts for none.
-smoke_downloads_missing <- function(lines, which = "both") {
-  files <- if (which == "both") SMOKE_DOWNLOADS else SMOKE_DOWNLOADS[which]
+# each of SMOKE_DOWNLOADS that no such line ends with as a file name, after
+# a `/` or a `\`. A `Download failed: ` line counts for none.
+smoke_downloads_missing <- function(lines) {
   finished <- grep("Download finished: ", lines, value = TRUE, fixed = TRUE)
-  seen <- vapply(files, function(name) {
+  seen <- vapply(SMOKE_DOWNLOADS, function(name) {
     any(endsWith(finished, paste0("/", name)) |
           endsWith(finished, paste0("\\", name)))
   }, logical(1))
-  unname(files[!seen])
+  unname(SMOKE_DOWNLOADS[!seen])
 }
 
 # Every log file the wrapper wrote in the home `home`: each
