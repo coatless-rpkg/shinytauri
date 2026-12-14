@@ -39,9 +39,10 @@ const CHECK_LIMIT: Duration = Duration::from_secs(30);
 
 /// The plugin settings of an app whose `updates` are on, given those that
 /// `tauri.conf.json` has: both must be there, or there is no updater. A local
-/// `feed` takes the place of the endpoints. Settings the plugin cannot use
-/// give the WARN text, and the app runs without updates; the plugin itself
-/// would keep it from starting.
+/// `feed` takes the place of the endpoints. A file must always name the
+/// version it was signed for, so that a feed cannot offer an older release as
+/// a newer one. Settings the plugin cannot use give the WARN text, and the app
+/// runs without updates; the plugin itself would keep it from starting.
 pub fn plugin_settings(
     updates: Option<UpdateSettings>,
     plugin: Option<&Value>,
@@ -54,9 +55,12 @@ pub fn plugin_settings(
         return Err(off("tauri.conf.json has no updater settings"));
     };
     let mut plugin = plugin.clone();
-    if let (Some(feed), Some(members)) = (feed, plugin.as_object_mut()) {
-        members.insert("endpoints".to_owned(), json!([feed]));
-        members.insert("dangerousInsecureTransportProtocol".to_owned(), json!(true));
+    if let Some(members) = plugin.as_object_mut() {
+        members.insert("requireSignedVersion".to_owned(), json!(true));
+        if let Some(feed) = feed {
+            members.insert("endpoints".to_owned(), json!([feed]));
+            members.insert("dangerousInsecureTransportProtocol".to_owned(), json!(true));
+        }
     }
     let settings = Config::deserialize(&plugin).map_err(|err| off(&err.to_string()))?;
     if settings.endpoints.is_empty() {
@@ -80,13 +84,16 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R, Config> {
 }
 
 /// Whether the binary `exe` runs from what an update replaces: on macOS an
-/// `.app`, and not one in a cargo output folder; on Linux an AppImage, mounted
-/// or unpacked at `appdir`, or a package of its own `bundle` type; on Windows
-/// any folder, as an update there is an installer. Elsewhere the plugin would
-/// replace the folder or file the binary happens to be in.
+/// `.app`, and not one in a cargo output folder, on a `read_only` volume,
+/// which a disk image is, or among the copies macOS runs of an app that was
+/// downloaded and not yet moved; on Linux an AppImage, mounted or unpacked at
+/// `appdir`, or a package of its own `bundle` type; on Windows any folder, as
+/// an update there is an installer. Elsewhere the plugin would replace the
+/// folder or file the binary happens to be in.
 pub fn packaged(
     os: Os,
     exe: &Path,
+    read_only: bool,
     appimage: bool,
     appdir: Option<&Path>,
     bundle: Option<&BundleType>,
@@ -100,6 +107,8 @@ pub fn packaged(
                 .is_some_and(|dir| dir.ends_with("Contents/MacOS"));
             inside
                 && app.is_some_and(|app| app.extension().is_some_and(|ext| ext == "app"))
+                && !read_only
+                && !exe.iter().any(|part| part == "AppTranslocation")
                 && !exe.ancestors().any(is_cargo_output_dir)
         }
         Os::Linux => {
@@ -118,10 +127,67 @@ pub fn runs_packaged() -> bool {
     packaged(
         Os::current(),
         &exe,
+        on_read_only_volume(&exe),
         std::env::var_os("APPIMAGE").is_some(),
         appdir.as_deref(),
         tauri::utils::platform::bundle_type().as_ref(),
     )
+}
+
+/// Whether `path` is on a volume mounted read-only, as a disk image is. Only
+/// macOS asks.
+#[cfg(target_os = "macos")]
+fn on_read_only_volume(path: &Path) -> bool {
+    use std::ffi::CString;
+    use std::mem::MaybeUninit;
+    use std::os::unix::ffi::OsStrExt;
+
+    let Ok(path) = CString::new(path.as_os_str().as_bytes()) else {
+        return false;
+    };
+    let mut volume = MaybeUninit::<libc::statfs>::uninit();
+    // SAFETY: a valid C string, and room for the one struct that the call
+    // fills when it gives 0.
+    let flags = unsafe {
+        if libc::statfs(path.as_ptr(), volume.as_mut_ptr()) != 0 {
+            return false;
+        }
+        volume.assume_init().f_flags
+    };
+    flags & libc::MNT_RDONLY.cast_unsigned() != 0
+}
+
+#[cfg(not(target_os = "macos"))]
+fn on_read_only_volume(_: &Path) -> bool {
+    false
+}
+
+/// Which file the app is on disk now, the AppImage or else the binary, as
+/// [`file_id`] gives it.
+fn own_file_id() -> Option<(u64, u64)> {
+    let package = tauri::utils::platform::bundle_type();
+    let package = matches!(package, Some(BundleType::Deb | BundleType::Rpm));
+    let appimage = std::env::var_os("APPIMAGE").filter(|_| Os::current() == Os::Linux && !package);
+    match appimage {
+        Some(file) => file_id(Path::new(&file)),
+        None => file_id(&tauri::utils::platform::current_exe().ok()?),
+    }
+}
+
+/// `file`'s volume and its number there, which no other file gets while the
+/// app runs from it; `None` when it is gone. Windows lets nothing replace a
+/// running binary, so it has none.
+fn file_id(file: &Path) -> Option<(u64, u64)> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        file.metadata().ok().map(|meta| (meta.dev(), meta.ino()))
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = file;
+        None
+    }
 }
 
 /// The updater that the feed, the download and the install go through. A
@@ -167,12 +233,12 @@ pub fn install(ready: &Ready<Update>) -> Result<(), String> {
 }
 
 /// Installs `ready` for an app that quits: on Windows with an installer that
-/// shows nothing and does not start the app again. The plugin sets both for
-/// an updater, not for an update, so `builder`'s updater takes the update
-/// over.
+/// does not start the app again and, if it can, shows nothing. The plugin
+/// sets both for an updater, not for an update, so `builder`'s updater takes
+/// the update over.
 pub fn install_quietly(builder: UpdaterBuilder, ready: &Ready<Update>) -> Result<(), String> {
     let updater = builder
-        .installer_arg(quiet_argument(&ready.bytes))
+        .installer_args(quiet_argument(&ready.bytes))
         .restart_after_install(false)
         .build()
         .map_err(text)?;
@@ -193,6 +259,8 @@ pub struct ThisApp {
     app: AppHandle,
     /// The suite's app that the last handover stopped.
     stopped: Mutex<Option<String>>,
+    /// The app on disk, as it was at the start.
+    on_disk: Option<(u64, u64)>,
 }
 
 impl ThisApp {
@@ -200,6 +268,7 @@ impl ThisApp {
         ThisApp {
             app,
             stopped: Mutex::new(None),
+            on_disk: own_file_id(),
         }
     }
 }
@@ -309,6 +378,10 @@ impl Outside for ThisApp {
             }
         }
     }
+
+    fn replaced(&self) -> bool {
+        own_file_id() != self.on_disk
+    }
 }
 
 /// `dialog` as rfd's, over the main window when the user can see it: a
@@ -358,8 +431,7 @@ mod tests {
     fn plugin() -> Value {
         json!({
             "pubkey": "a2V5",
-            "endpoints": ["https://example.org/app/latest.json"],
-            "requireSignedVersion": true
+            "endpoints": ["https://example.org/app/latest.json"]
         })
     }
 
@@ -379,7 +451,24 @@ mod tests {
             );
         }
         let both = plugin_settings(on(), Some(&plugin), None);
-        assert_eq!(both, Ok(Some(plugin.clone())));
+        assert!(both.unwrap().is_some());
+    }
+
+    /// Every update names the version it was signed for, whatever the
+    /// settings say of that.
+    #[test]
+    fn a_signed_version_is_always_required() {
+        for written in [None, Some(false), Some(true)] {
+            let mut plugin = plugin();
+            if let Some(written) = written {
+                plugin["requireSignedVersion"] = json!(written);
+            }
+            let settings = plugin_settings(on(), Some(&plugin), None);
+            let settings = settings.unwrap().expect("updates are on");
+            assert_eq!(settings["requireSignedVersion"], true, "{written:?}");
+            assert_eq!(settings["pubkey"], plugin["pubkey"]);
+            assert_eq!(settings["endpoints"], plugin["endpoints"]);
+        }
     }
 
     /// Settings the plugin would stop the app for only turn updates off.
@@ -429,7 +518,7 @@ mod tests {
 
     #[test]
     fn a_mac_app_updates_only_as_an_app() {
-        let mac = |exe: &str| packaged(Os::Mac, Path::new(exe), false, None, None);
+        let mac = |exe: &str| packaged(Os::Mac, Path::new(exe), false, false, None, None);
         assert!(mac("/Applications/Demo.app/Contents/MacOS/demo"));
         assert!(mac("/Users/me/My Apps/Demo App.app/Contents/MacOS/demo"));
         for exe in [
@@ -451,9 +540,52 @@ mod tests {
         let macos = output.join("bundle/macos/Demo.app/Contents/MacOS");
         std::fs::create_dir_all(&macos).unwrap();
         let exe = macos.join("demo");
-        assert!(packaged(Os::Mac, &exe, false, None, None));
+        assert!(packaged(Os::Mac, &exe, false, false, None, None));
         std::fs::write(output.join(".cargo-lock"), "").unwrap();
-        assert!(!packaged(Os::Mac, &exe, false, None, None));
+        assert!(!packaged(Os::Mac, &exe, false, false, None, None));
+    }
+
+    /// An app opened on its disk image, or downloaded and not yet moved.
+    #[test]
+    fn an_app_that_was_never_put_in_place_is_not_packaged() {
+        let mac = |exe, read_only| packaged(Os::Mac, Path::new(exe), read_only, false, None, None);
+        let image = "/Volumes/Demo/Demo.app/Contents/MacOS/demo";
+        assert!(!mac(image, true));
+        assert!(mac(image, false), "another disk may hold apps");
+        let copy = "/private/var/folders/a/b/T/AppTranslocation/C/d/Demo.app/Contents/MacOS/demo";
+        assert!(!mac(copy, true) && !mac(copy, false));
+    }
+
+    /// The system's own volume is read-only, and the temporary folder's is
+    /// not.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn a_read_only_volume_is_seen() {
+        assert!(on_read_only_volume(Path::new("/System/Library")));
+        let dir = tempfile::tempdir().unwrap();
+        assert!(!on_read_only_volume(dir.path()));
+        assert!(!on_read_only_volume(&dir.path().join("none")));
+    }
+
+    /// A package manager writes a new file beside the old one and moves it
+    /// over.
+    #[cfg(unix)]
+    #[test]
+    fn another_file_in_its_place_has_another_id() {
+        let dir = tempfile::tempdir().unwrap();
+        let (app, new) = (dir.path().join("app"), dir.path().join("new"));
+        std::fs::write(&app, "1.0.0").unwrap();
+        // As the running app holds it.
+        let _running = std::fs::File::open(&app).unwrap();
+        let at_start = file_id(&app);
+        assert!(at_start.is_some());
+        std::fs::write(&new, "1.3.0").unwrap();
+        assert_eq!(file_id(&app), at_start);
+        std::fs::rename(&new, &app).unwrap();
+        assert_ne!(file_id(&app), at_start);
+        std::fs::remove_file(&app).unwrap();
+        assert_eq!(file_id(&app), None);
+        assert_eq!(own_file_id(), own_file_id());
     }
 
     /// `APPIMAGE` also reaches an app started from inside another AppImage,
@@ -464,7 +596,7 @@ mod tests {
         let own = Some(Path::new("/tmp/.mount_Demo1"));
         let other = Some(Path::new("/tmp/.mount_Term2"));
         let linux = |appimage, appdir, bundle: Option<BundleType>| {
-            packaged(Os::Linux, exe, appimage, appdir, bundle.as_ref())
+            packaged(Os::Linux, exe, false, appimage, appdir, bundle.as_ref())
         };
         assert!(linux(true, own, None));
         assert!(linux(true, own, Some(BundleType::AppImage)));
@@ -475,7 +607,7 @@ mod tests {
         for bundle in [BundleType::Deb, BundleType::Rpm] {
             assert!(linux(false, None, Some(bundle)));
         }
-        assert!(packaged(Os::Windows, exe, false, None, None));
+        assert!(packaged(Os::Windows, exe, false, false, None, None));
     }
 
     /// Tests run from a cargo output folder, or from one beside it.

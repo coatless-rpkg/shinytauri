@@ -1064,8 +1064,6 @@ mod tests {
         assert!(!devtools_requested(None, true));
     }
 
-    /// A bundle ignores the variable, as it does every other test
-    /// variable.
     /// An installed app never takes a feed from its environment.
     #[test]
     fn the_feed_variable_counts_only_from_cargo_output() {
@@ -1083,6 +1081,8 @@ mod tests {
         }
     }
 
+    /// A bundle ignores the variable, as it does every other test
+    /// variable.
     #[test]
     fn the_theme_variable_counts_only_from_cargo_output() {
         assert_eq!(THEME_ENV, "SHINYTAURI_THEME");

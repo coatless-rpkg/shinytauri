@@ -65,7 +65,7 @@ impl Signer {
         ))
     }
 
-    /// minisign's line for `bytes`: the algorithm, the key's id, and they.
+    /// minisign's line for `bytes`: the algorithm, the key's id and `bytes`.
     fn line(&self, bytes: &[u8]) -> String {
         BASE64.encode([b"Ed", &self.id[..], bytes].concat())
     }
@@ -97,8 +97,7 @@ fn app(settings: Value) -> App<MockRuntime> {
 fn settings(server: &Server, key: &str) -> Value {
     let written = json!({
         "pubkey": key,
-        "endpoints": ["https://example.invalid/latest.json"],
-        "requireSignedVersion": true
+        "endpoints": ["https://example.invalid/latest.json"]
     });
     let feed = server.url("/latest.json").parse().unwrap();
     updater::plugin_settings(Some(UpdateSettings::default()), Some(&written), Some(&feed))
@@ -289,6 +288,10 @@ impl Outside for Rehearsal {
     }
 
     fn recover(&self) {}
+
+    fn replaced(&self) -> bool {
+        false
+    }
 }
 
 /// The whole rehearsal `SHINYTAURI_UPDATE_FEED` allows: everything up to the

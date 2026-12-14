@@ -32,6 +32,10 @@ pub const INSTALLING: &str = "Installing the update...";
 pub const IN_BUILD_FOLDER: &str =
     "This copy runs from a build folder, which an update would overwrite.";
 
+/// The line for an update that a quit leaves to the next start.
+const REPLACED: &str =
+    "Did not install the update: the app on disk has changed since this copy started";
+
 /// The title of every dialog that answers a check.
 const CHECK_TITLE: &str = "Check for Updates";
 
@@ -43,8 +47,8 @@ pub enum Running {
     /// A cargo output folder with a local feed: it checks and downloads, but
     /// installs nothing.
     Rehearsal,
-    /// A cargo output folder with no feed, or a binary outside its package:
-    /// it does nothing.
+    /// A cargo output folder with no feed, a binary outside its package, or
+    /// a Mac app still on its disk image: it does nothing.
     NotInstalled,
 }
 
@@ -243,13 +247,11 @@ impl Progress {
 }
 
 /// The argument that keeps the Windows installer in `installer` from showing
-/// anything: the NSIS one, or msiexec's for an msi.
-pub fn quiet_argument(installer: &[u8]) -> &'static str {
-    if installer.starts_with(b"MZ") {
-        "/S"
-    } else {
-        "/quiet"
-    }
+/// anything. Only the NSIS one takes it. An msi installs for the whole
+/// machine, so it has to ask for an administrator, which its quiet mode never
+/// does: it shows its progress bar instead.
+pub fn quiet_argument(installer: &[u8]) -> Option<&'static str> {
+    installer.starts_with(b"MZ").then_some("/S")
 }
 
 /// A downloaded update, whose signature has been checked.
@@ -293,6 +295,9 @@ pub trait Outside: Send + Sync + 'static {
 
     /// Starts what [`Outside::hand_over`] stopped, after it failed.
     fn recover(&self);
+
+    /// Whether the app on disk is no longer the one that runs.
+    fn replaced(&self) -> bool;
 }
 
 /// What the updates are doing. One thing at a time: a check, its dialogs, the
@@ -325,7 +330,9 @@ struct State<U> {
     /// Whether the user asked for the check, and so hears how it ends.
     asked: bool,
     ready: Option<Arc<Ready<U>>>,
-    /// Whether quitting leaves `ready` alone.
+    /// Whether `ready` could not be installed.
+    failed: bool,
+    /// Whether the app ends without installing. Nothing takes it back.
     held: bool,
 }
 
@@ -355,6 +362,7 @@ impl<O: Outside> Updates<O> {
                 step: Step::Idle,
                 asked: false,
                 ready: None,
+                failed: false,
                 held: false,
             }),
         }
@@ -389,20 +397,27 @@ impl<O: Outside> Updates<O> {
     }
 
     /// With `auto_install`, the downloaded update for an app that quits, whose
-    /// servers have stopped: once, and not one that failed to install or that
-    /// [`Updates::hold`] keeps back.
+    /// servers have stopped: once, and not one that failed to install, nor
+    /// after [`Updates::hold`], nor over an app that is no longer the running
+    /// one.
     pub fn take_for_quit(&self) -> Option<Arc<Ready<O::Update>>> {
         if !self.settings.auto_install || !self.running.may_install() {
             return None;
         }
         let mut state = self.state();
-        if state.held || state.step == Step::Installing {
+        if state.held || state.failed || state.step == Step::Installing {
             return None;
         }
-        state.ready.take()
+        let ready = state.ready.take()?;
+        if self.outside.replaced() {
+            debug::log(Level::Info, REPLACED);
+            return None;
+        }
+        Some(ready)
     }
 
-    /// Keeps the quit from installing.
+    /// Keeps the exit that follows from installing, also an update whose
+    /// download ends only now.
     pub fn hold(&self) {
         self.state().held = true;
     }
@@ -494,7 +509,7 @@ impl<O: Outside> Updates<O> {
         debug::log(Level::Info, "Update downloaded");
         let mut state = self.state();
         state.ready = Some(Arc::new(Ready { update, bytes }));
-        state.held = false;
+        state.failed = false;
         state.step = Step::Asking;
         Ok(())
     }
@@ -526,7 +541,7 @@ impl<O: Outside> Updates<O> {
                 {
                     let mut state = self.state();
                     state.step = Step::Asking;
-                    state.held = true;
+                    state.failed = true;
                 }
                 self.outside.ask(Dialog::install_failed(&error)).await;
                 self.outside.recover();
@@ -661,6 +676,8 @@ mod tests {
         slow_check: Option<Semaphore>,
         slow_download: Option<Semaphore>,
         slow_answer: Option<Semaphore>,
+        /// Whether something else has replaced the app.
+        replaced: bool,
     }
 
     impl Fake {
@@ -711,6 +728,10 @@ mod tests {
 
         fn recover(&self) {
             self.note("recover");
+        }
+
+        fn replaced(&self) -> bool {
+            self.replaced
         }
     }
 
@@ -909,9 +930,9 @@ mod tests {
     }
 
     #[test]
-    fn the_quiet_argument_is_the_installers_own() {
-        assert_eq!(quiet_argument(b"MZ\x90\0"), "/S");
-        assert_eq!(quiet_argument(b"\xd0\xcf\x11\xe0"), "/quiet");
+    fn only_the_nsis_installer_is_quiet() {
+        assert_eq!(quiet_argument(b"MZ\x90\0"), Some("/S"));
+        assert_eq!(quiet_argument(b"\xd0\xcf\x11\xe0"), None);
     }
 
     /// The check comes 3 s after the start, and an app that is up to date or
@@ -1194,6 +1215,23 @@ mod tests {
         }
     }
 
+    /// A package manager may have put a newer version in place meanwhile,
+    /// or the user may have removed the app.
+    #[tokio::test(start_paused = true)]
+    async fn the_quit_leaves_an_app_that_changed_on_disk() {
+        let fake = Fake {
+            replaced: true,
+            ..offering(&["1.1.0"])
+        };
+        lock(&fake.answers).push_back(false);
+        let updates = updates(fake, BY_ITSELF);
+        let log = debug::watch_log();
+        updates.check_at_start().await;
+        assert_eq!(updates.quit(), None);
+        let line = format!("INFO {REPLACED}");
+        assert!(log.lines().contains(&line));
+    }
+
     /// Closing the app with Update Ready open is the same quit, and a
     /// Restart that comes after it does nothing.
     #[tokio::test(start_paused = true)]
@@ -1221,6 +1259,42 @@ mod tests {
         updates.check_at_start().await;
         updates.hold();
         assert_eq!(updates.quit(), None);
+    }
+
+    /// A signal or a failure ends the app while the update still downloads, and
+    /// the download ends while the servers stop. The exit then installs
+    /// nothing all the same.
+    #[tokio::test(start_paused = true)]
+    async fn a_download_that_ends_during_the_stop_is_not_installed() {
+        let fake = Fake {
+            slow_download: Some(Semaphore::new(0)),
+            ..offering(&["1.1.0"])
+        };
+        lock(&fake.answers).push_back(false);
+        let updates = updates(fake, BY_ITSELF);
+        let first = Arc::clone(&updates);
+        let first = tokio::spawn(async move { first.check_at_start().await });
+        sleep(CHECK_DELAY * 2).await;
+        updates.hold();
+        let gate = updates.outside.slow_download.as_ref();
+        gate.unwrap().add_permits(1);
+        first.await.unwrap();
+        assert_eq!(updates.seen(), ["check", "download 1.1.0", READY]);
+        assert_eq!(updates.quit(), None);
+    }
+
+    /// A newer download is a fresh try after an install that failed.
+    #[tokio::test]
+    async fn a_newer_version_may_install_after_one_that_failed() {
+        let fake = offering(&["1.1.0", "1.2.0"]);
+        lock(&fake.handovers).push_back(Handover::Failed("no room".to_owned()));
+        // Downloading, Restart, Update Failed, Downloading, Later.
+        lock(&fake.answers).extend([true, true, true, true, false]);
+        let updates = updates(fake, BY_ITSELF);
+        updates.check_now().await;
+        assert_eq!(updates.quit(), None);
+        updates.check_now().await;
+        assert_eq!(updates.quit().as_deref(), Some("1.2.0"));
     }
 
     /// A copy in a build folder goes through every step but the install.
