@@ -35,6 +35,8 @@ navbar:
           href: articles/auto-updates.html
         - text: Building with GitHub Actions
           href: articles/github-actions.html
+        - text: Security Considerations
+          href: articles/security.html
         - text: "---"
         - text: "Advanced Topics"
         - text: Multi-App Suites
@@ -61,6 +63,7 @@ articles:
       - code-signing
       - auto-updates
       - github-actions
+      - security
 
   - title: "Advanced Topics"
     contents:
