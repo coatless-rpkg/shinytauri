@@ -1,0 +1,157 @@
+# Lets an installed app update itself on each system, and checks the
+# installers and their signatures with the system's own tools. The
+# certificates and keys are made during the run, and nothing is a secret.
+on:
+  push:
+    branches: [main]
+    paths: &covered
+      - "R/build*.R"
+      - "R/export.R"
+      - "R/installers.R"
+      - "R/sign*.R"
+      - "R/tauri-conf.R"
+      - "R/update*.R"
+      - "inst/tauri/**"
+      - "e2e-tests/installed-lib.R"
+      - "e2e-tests/installers.R"
+      - "e2e-tests/press-button.m"
+      - "e2e-tests/r-min/**"
+      - "e2e-tests/rpm-fedora.sh"
+      - "e2e-tests/smoke-lib.R"
+      - "e2e-tests/update-lib.R"
+      - "e2e-tests/update.R"
+      - "e2e-tests/windows.ps1"
+      - ".github/workflows/installers.yaml"
+  pull_request:
+    branches: [main]
+    paths: *covered
+  workflow_dispatch:
+
+name: installers.yaml
+
+permissions: read-all
+
+jobs:
+  installers:
+    name: installers (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: ${{ matrix.minutes }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            minutes: 60
+          # It compiles slowly, and updates from two installers.
+          - os: windows-latest
+            minutes: 90
+          - os: ubuntu-22.04
+            minutes: 60
+    defaults:
+      run:
+        shell: bash
+    env:
+      SMOKE_OUT: ${{ github.workspace }}/smoke-out
+      BUILDS: ${{ github.workspace }}/smoke-out/builds
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Linux packages
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev \
+            build-essential pkg-config file libayatana-appindicator3-dev \
+            librsvg2-dev libdbus-1-dev libgl1-mesa-dri xvfb patchelf xdotool \
+            gnupg rpm
+
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: "4.6.2"
+          use-public-rspm: true
+
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          extra-packages: any::pkgload, any::shiny, any::bslib
+          install-quarto: false
+
+      - name: Rust 1.100.1
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal
+          rustup default 1.100.1
+
+      - name: The Cargo target folder
+        run: |
+          ct="$(Rscript -e 'pkgload::load_all(quiet = TRUE); cat(cargo_target_dir("2.13.0", rust_target_triple()))')"
+          echo "CT=$ct" >> "$GITHUB_ENV"
+
+      # On macOS and Linux this is the cache of runtimes.yaml.
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ${{ env.CT }}
+            !${{ env.CT }}/*/release/bundle
+            !${{ env.CT }}/*/release/resources
+          key: cargo-target-${{ runner.os }}-${{ runner.arch }}-tauri-2.13.0-rust-1.100.1-${{ hashFiles('inst/tauri/wrapper/Cargo.lock') }}
+
+      # NSIS and WiX, or the tools that make an AppImage.
+      - uses: actions/cache@v6
+        if: runner.os != 'macOS'
+        with:
+          path: |
+            ~/.cache/tauri
+            ~/AppData/Local/tauri
+          key: tauri-tools-${{ runner.os }}-${{ runner.arch }}-tauri-2.13.0
+
+      # The app's R must find shiny, so this one needs the R of the runner.
+      - name: Update an installed app (macOS)
+        if: runner.os == 'macOS'
+        run: Rscript e2e-tests/update.R --out "$SMOKE_OUT"
+
+      # Built and signed under PowerShell 7, whose module path reaches the
+      # Windows PowerShell that signs.
+      - name: Update an installed app, signed (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Rscript e2e-tests/update.R --strategy shinylive --installers "nsis,msi" --sign --builds "$env:BUILDS" --out "$env:SMOKE_OUT"
+
+      - name: Update an installed app, signed (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          xvfb-run -a -s "-screen 0 1280x1024x24" Rscript e2e-tests/update.R \
+            --strategy shinylive --sign --builds "$BUILDS" --out "$SMOKE_OUT"
+
+      - name: Sign an app and its R, and check its disk image (macOS)
+        if: runner.os == 'macOS' && !cancelled()
+        run: Rscript e2e-tests/installers.R --out "$SMOKE_OUT"
+
+      - name: Check the installers of the first version (Windows)
+        if: runner.os == 'Windows' && !cancelled()
+        run: Rscript e2e-tests/installers.R --project "$BUILDS/1.0.0/tauri-app" --out "$SMOKE_OUT"
+
+      - name: Check the installers of the first version (Linux)
+        if: runner.os == 'Linux' && !cancelled()
+        run: |
+          xvfb-run -a -s "-screen 0 1280x1024x24" Rscript e2e-tests/installers.R \
+            --project "$BUILDS/1.0.0/tauri-app" --out "$SMOKE_OUT"
+
+      - name: Install the rpm on Fedora
+        if: runner.os == 'Linux' && !cancelled()
+        run: |
+          if docker run --rm --shm-size 1g -v "$PWD/e2e-tests:/e2e-tests:ro" \
+            -v "$BUILDS:/builds:ro" registry.fedoraproject.org/fedora:44 \
+            bash /e2e-tests/rpm-fedora.sh /builds/1.0.0/tauri-app/dist \
+            shinytauri-test-app 1.0.0 /builds/signer.pub; then
+            echo "SMOKE PASS rpm installs, starts and goes away on Fedora" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "SMOKE FAIL rpm on Fedora" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: installers-${{ runner.os }}
+          path: smoke-out/*.out
+          if-no-files-found: error
