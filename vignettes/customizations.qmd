@@ -28,21 +28,21 @@ This applies to every [runtime strategy](runtime-strategies.html). For native R 
 
 It moves through several phases. You configure the first two; the rest are driven automatically by what the runtime is doing.
 
-<figure><img class="only-light" src="../man/figures/lifecycle-phases.svg" alt="A line from the startup screen, with your logo and name, over the progress screen to your app, all in the same window. A side track holds a question if one is needed: install packages, or which R? A branch leads to the error screen, with Retry and Quit." style="width: 100%;" /><img class="only-dark" src="../man/figures/lifecycle-phases-dark.svg" alt="A line from the startup screen, with your logo and name, over the progress screen to your app, all in the same window. A side track holds a question if one is needed: install packages, or which R? A branch leads to the error screen, with Retry and Quit." style="width: 100%;" /><figcaption>The screens of one window, from the start to your app.</figcaption></figure>
+<figure><img class="only-light" src="../man/figures/lifecycle-phases.svg" alt="A line from the startup screen, with your logo and name, over the progress screen to your app, all in the same window. A side track holds a prompt if one is needed: install packages, or choose an R. A branch leads to the error screen, with Retry and Quit." style="width: 100%;" /><img class="only-dark" src="../man/figures/lifecycle-phases-dark.svg" alt="A line from the startup screen, with your logo and name, over the progress screen to your app, all in the same window. A side track holds a prompt if one is needed: install packages, or choose an R. A branch leads to the error screen, with Retry and Quit." style="width: 100%;" /><figcaption>The screens of one window, from the start to your app.</figcaption></figure>
 
-| Phase | Shown when | What you control |
+| Phase | Shown for | Settings |
 |-------|------------|------------------|
-| Splash | The app is starting up | Logo image, loading text, text colour |
-| Preloader | The runtime is downloading or starting | Headline message |
-| Dependency confirmation | Missing R or Python packages were found | (automatic UI) |
-| Runtime picker | Several R or Python runtimes are installed | (automatic UI) |
-| Error | Anything failed during startup | (automatic UI with Retry / Quit) |
+| Splash | The first moments of a start | Logo image, loading text, text colour |
+| Preloader | The download or start of the runtime | Headline message |
+| Dependency confirmation | Missing R or Python packages | (automatic UI) |
+| Runtime picker | Several installed R or Python runtimes | (automatic UI) |
+| Error | Any failure during startup | (automatic UI with Retry / Quit) |
 
 ### Splash
 
 The first thing the user sees. By default, the app's name above an animated pulse bar. The pieces you can change are the loading text, its colour, an optional logo image, and how long the splash lingers:
 
-<figure><img class="only-light" src="../man/figures/splash-anatomy.svg" alt="A startup screen with its settings: the logo comes from splash.image, the name from app.name, the text and its colour from splash.text and splash.text_color, and the background from splash.background." style="width: 100%;" /><img class="only-dark" src="../man/figures/splash-anatomy-dark.svg" alt="A startup screen with its settings: the logo comes from splash.image, the name from app.name, the text and its colour from splash.text and splash.text_color, and the background from splash.background." style="width: 100%;" /><figcaption>The parts of the startup screen, and the setting for each.</figcaption></figure>
+<figure><img class="only-light" src="../man/figures/splash-anatomy.svg" alt="A startup screen with its settings: the logo comes from splash.image, the name from app.name, the text and its color from splash.text and splash.text_color, and the background from splash.background." style="width: 100%;" /><img class="only-dark" src="../man/figures/splash-anatomy-dark.svg" alt="A startup screen with its settings: the logo comes from splash.image, the name from app.name, the text and its color from splash.text and splash.text_color, and the background from splash.background." style="width: 100%;" /><figcaption>The parts of the startup screen, and the setting for each.</figcaption></figure>
 
 ```yaml
 splash:
@@ -130,7 +130,7 @@ lifecycle:
 
 A `_brand.yml` next to your app sets the colours and font of the shell's own screens: the splash, the progress, error and closing screens, and a suite's launcher. shinytauri reads four values from it, using the [brand.yml](https://posit-dev.github.io/brand-yml/) format:
 
-| `_brand.yml` key | Where it shows |
+| `_brand.yml` key | Use |
 |------------------|----------------|
 | `color.background` | The page behind every screen |
 | `color.foreground` | Titles and text |
@@ -151,7 +151,7 @@ typography:
 
 Colours are hex values, such as `"#375a7f"`, or colour names, such as `darkslategray`. A key can also name a colour from `color.palette`. Anything else is ignored, so a `_brand.yml` cannot change the screens' layout.
 
-<figure><img class="only-light" src="../man/figures/brand-roles.svg" alt="A dark launcher with the brand values it uses: typography.base.family for the font, color.foreground for the text, color.primary for the app icons and color.background for the window." style="width: 100%;" /><img class="only-dark" src="../man/figures/brand-roles-dark.svg" alt="A dark launcher with the brand values it uses: typography.base.family for the font, color.foreground for the text, color.primary for the app icons and color.background for the window." style="width: 100%;" /><figcaption>Which value of <code>_brand.yml</code> goes where, on the launcher of a suite.</figcaption></figure>
+<figure><img class="only-light" src="../man/figures/brand-roles.svg" alt="A dark launcher with the brand values it uses: typography.base.family for the font, color.foreground for the text, color.primary for the app icons and color.background for the window." style="width: 100%;" /><img class="only-dark" src="../man/figures/brand-roles-dark.svg" alt="A dark launcher with the brand values it uses: typography.base.family for the font, color.foreground for the text, color.primary for the app icons and color.background for the window." style="width: 100%;" /><figcaption>The values of <code>_brand.yml</code> on the launcher of a suite.</figcaption></figure>
 
 ### Bootswatch themes
 
@@ -167,7 +167,7 @@ defaults:
 
 shinytauri reads the theme's colours and font from bslib when you export, so bslib must be installed on the machine that builds the app. Colours set under `color` win over the theme's. If bslib is not installed, or does not know the name, the export says so and leaves the theme out, so the screens use the colours under `color`, or the default colours when there are none.
 
-### Which setting wins
+### Order of precedence
 
 1. `splash.background`, `splash.text_color` and `preloader.background` in `_shinytauri.yml`.
 2. The colours and font in `_brand.yml`.
@@ -222,11 +222,11 @@ tray:
 | `tooltip` | Text shown when the user hovers the icon, until the app reports its first status. After that the tooltip reads `<name> - <status>`, such as `My Dashboard - Running` | App name |
 | `icon` | Path to a PNG tray icon, relative to the app directory. If the file is missing, the build warns and uses the app icon | App icon |
 
-### What the buttons do
+### Minimize and close buttons
 
 The two toggles route the window's minimize and close buttons:
 
-<figure><img class="only-light" src="../man/figures/tray-buttons.svg" alt="Where the window's buttons lead. Minimize goes to the tray with minimize_to_tray: true, the default, and to the taskbar or Dock with false. Close goes to the tray with close_to_tray: true, and quits the app with false, the default. In the tray the app goes on running." style="width: 100%;" /><img class="only-dark" src="../man/figures/tray-buttons-dark.svg" alt="Where the window's buttons lead. Minimize goes to the tray with minimize_to_tray: true, the default, and to the taskbar or Dock with false. Close goes to the tray with close_to_tray: true, and quits the app with false, the default. In the tray the app goes on running." style="width: 100%;" /><figcaption>Where the window goes when people minimize or close it.</figcaption></figure>
+<figure><img class="only-light" src="../man/figures/tray-buttons.svg" alt="The window's buttons and the tray. Minimize goes to the tray with minimize_to_tray: true, the default, and to the taskbar or Dock with false. Close goes to the tray with close_to_tray: true, and quits the app with false, the default. In the tray the app goes on running." style="width: 100%;" /><img class="only-dark" src="../man/figures/tray-buttons-dark.svg" alt="The window's buttons and the tray. Minimize goes to the tray with minimize_to_tray: true, the default, and to the taskbar or Dock with false. Close goes to the tray with close_to_tray: true, and quits the app with false, the default. In the tray the app goes on running." style="width: 100%;" /><figcaption>The Minimize and Close buttons, with and without the tray.</figcaption></figure>
 
 | `minimize_to_tray` | `close_to_tray` | Minimize button | Close button |
 |--------------------|-----------------|-----------------|--------------|
@@ -287,7 +287,7 @@ menu:
 
 Turning the menu off with `menu.enabled: false` also removes Help > Resource Usage, which is the only way to open that window, and Help > View Logs. On macOS the app keeps its app-name menu (About, Hide, Quit) and an Edit menu so that Cmd+Q, Cmd+C and Cmd+V keep working. On Windows and Linux the window has no menu bar. A suite keeps its Apps menu either way.
 
-### What each template includes
+### Template contents
 
 <figure><img class="only-light" src="../man/figures/menu-templates.svg" alt="Two lines past the menus App, File, Edit, View, Window and Help. The default template stops at all of them. The minimal template passes View and Window without a stop, and its Edit menu has only copy and paste commands. The App menu exists only on macOS." style="width: 100%;" /><img class="only-dark" src="../man/figures/menu-templates-dark.svg" alt="Two lines past the menus App, File, Edit, View, Window and Help. The default template stops at all of them. The minimal template passes View and Window without a stop, and its Edit menu has only copy and paste commands. The App menu exists only on macOS." style="width: 100%;" /><figcaption>The menus of the two templates.</figcaption></figure>
 

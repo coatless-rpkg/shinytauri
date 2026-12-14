@@ -22,7 +22,7 @@ This guide is for people who build apps with shinytauri. If someone gave you an 
 
 Problems come in three phases: before the build, during `export()`, and when the app runs.
 
-<figure><img class="only-light" src="../man/figures/troubleshooting-phases.svg" alt="Where to look for a problem. Before the build, sitrep_shinytauri() and app_check() find missing Rust, build tools, or R and Python packages. During export(), the last lines of the output say that packages were not installed or the Tauri build failed. When the app runs, Help, View Logs or run_tauri_app() shows why it does not start, crashes, or lacks a package." style="width: 100%;" /><img class="only-dark" src="../man/figures/troubleshooting-phases-dark.svg" alt="Where to look for a problem. Before the build, sitrep_shinytauri() and app_check() find missing Rust, build tools, or R and Python packages. During export(), the last lines of the output say that packages were not installed or the Tauri build failed. When the app runs, Help, View Logs or run_tauri_app() shows why it does not start, crashes, or lacks a package." style="width: 100%;" /><figcaption>Three moments when something can go wrong, and where to look.</figcaption></figure>
+<figure><img class="only-light" src="../man/figures/troubleshooting-phases.svg" alt="The place to look for a problem at each stage. Before the build, sitrep_shinytauri() and app_check() find missing Rust, build tools, or R and Python packages. During export(), the last lines of the output say that packages were not installed or the Tauri build failed. In the running app, Help, View Logs or run_tauri_app() shows the reason for a failed start, a crash or a missing package." style="width: 100%;" /><img class="only-dark" src="../man/figures/troubleshooting-phases-dark.svg" alt="The place to look for a problem at each stage. Before the build, sitrep_shinytauri() and app_check() find missing Rust, build tools, or R and Python packages. During export(), the last lines of the output say that packages were not installed or the Tauri build failed. In the running app, Help, View Logs or run_tauri_app() shows the reason for a failed start, a crash or a missing package." style="width: 100%;" /><figcaption>Three stages of an app, and the place to look for a problem in each.</figcaption></figure>
 
 ## Start with a full report
 
@@ -79,7 +79,7 @@ app_check("my-py-app")     # app.py
 
 Each part of the report is a function of its own.
 
-| Function | What it checks |
+| Function | Checks |
 |----------|----------------|
 | `sitrep_tauri_system()` | R, Rust, the Tauri CLI, Python with its `shinylive` and `shiny` packages, Docker and Podman, and what is in the cache |
 | `sitrep_tauri_dependencies()` | The R packages that shinytauri uses |
@@ -107,7 +107,7 @@ results$system$rust$version
 
 ## Before the build {#install-time-problems}
 
-| You see | What to do |
+| Message | Solution |
 |---------|------------|
 | `Rust is required but not found` | Run `install_rust()`. It needs no admin rights |
 | `Rust <version> is too old; 1.94.0 or newer is required` | Run `install_rust()`, or `rustup update` when you use rustup |
@@ -177,7 +177,7 @@ Tauri builds an app only for the system it runs on. Remove the other systems fro
 
 ### A package is missing
 
-| You see | The app | What to do |
+| Message | App | Solution |
 |---------|---------|------------|
 | `Cannot convert to shinylive: required packages are not installed.` | R, `shinylive` | Run the `install.packages()` call in the message. The packages have to be on your computer too |
 | `Failed to install bundled R packages: <names>` | R, `bundled` | Read R's own error below the message. A package from neither CRAN nor Bioconductor goes into `dependencies.r.repos` or [`local_packages`](configuration.html#local-r-packages) |
@@ -207,9 +207,9 @@ The reason is above this line, usually after the word `error`. Lines that start 
 
 ### Signing or updates stop the build
 
-The settings are checked before anything is converted, and the keys and passwords before anything is compiled. The message names the setting or the variable. See [Code Signing](code-signing.html#when-signing-fails) and [Automatic Updates](auto-updates.html#when-something-fails).
+The settings are checked before anything is converted, and the keys and passwords before anything is compiled. The message names the setting or the variable. See [Code Signing](code-signing.html#signing-errors) and [Automatic Updates](auto-updates.html#troubleshooting).
 
-## When the app runs {#runtime-problems}
+## In the running app {#runtime-problems}
 
 Two places show what an app does:
 

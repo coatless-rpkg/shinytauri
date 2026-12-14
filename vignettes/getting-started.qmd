@@ -20,7 +20,7 @@ library(shinytauri)
 
 shinytauri turns a Shiny app, written in R or Python, into a desktop app. You get a file to give to other people. They open it like any other program, and your app runs in its own window. They need no server and no browser. With the default settings they need no R or Python either.
 
-<figure><img class="only-light" src="../man/figures/pipeline-overview.svg" alt="The way of a Shiny app to the desktop. A file app.R or app.py goes through export(). What comes out is the same app, in a window of its own, on three computers: from a .dmg on macOS, from an .exe on Windows and from an .AppImage on Linux." style="width: 100%;" /><img class="only-dark" src="../man/figures/pipeline-overview-dark.svg" alt="The way of a Shiny app to the desktop. A file app.R or app.py goes through export(). What comes out is the same app, in a window of its own, on three computers: from a .dmg on macOS, from an .exe on Windows and from an .AppImage on Linux." style="width: 100%;" /><figcaption>One call to <code>export()</code> makes an app file for the system that you are on.</figcaption></figure>
+<figure><img class="only-light" src="../man/figures/pipeline-overview.svg" alt="The path of a Shiny app to the desktop. A file app.R or app.py goes through export(). The result is the same app, in a window of its own, on three computers: from a .dmg on macOS, from an .exe on Windows and from an .AppImage on Linux." style="width: 100%;" /><img class="only-dark" src="../man/figures/pipeline-overview-dark.svg" alt="The path of a Shiny app to the desktop. A file app.R or app.py goes through export(). The result is the same app, in a window of its own, on three computers: from a .dmg on macOS, from an .exe on Windows and from an .AppImage on Linux." style="width: 100%;" /><figcaption>One call to <code>export()</code> makes an app file for the system that you are on.</figcaption></figure>
 
 The window comes from [Tauri](https://tauri.app/), which is written in Rust. You do not write any Rust. You do need Rust on your computer, because each app is compiled there.
 
@@ -56,13 +56,13 @@ pip install shinylive
 
 You need these on the computer where you build. The people who open your app do not.
 
-<figure><img class="only-light" src="../man/figures/two-computers.svg" alt="Two shelves. On yours, where you build: R, and Python for a Python app; the build tools of your system; Rust, from install_rust(); and the Tauri CLI, from install_tauri_cli(). On theirs, where the app runs: only your app. There is so much room left that a cat sleeps beside it." style="width: 100%;" /><img class="only-dark" src="../man/figures/two-computers-dark.svg" alt="Two shelves. On yours, where you build: R, and Python for a Python app; the build tools of your system; Rust, from install_rust(); and the Tauri CLI, from install_tauri_cli(). On theirs, where the app runs: only your app. There is so much room left that a cat sleeps beside it." style="width: 100%;" /><figcaption>What your computer needs to build an app, and what another computer needs to run it with the default settings.</figcaption></figure>
+<figure><img class="only-light" src="../man/figures/two-computers.svg" alt="Two shelves. On yours, for the build: R, and Python for a Python app; the build tools of your system; Rust, from install_rust(); and the Tauri CLI, from install_tauri_cli(). On theirs, to run the app: only your app. There is so much room left that a cat sleeps beside it." style="width: 100%;" /><img class="only-dark" src="../man/figures/two-computers-dark.svg" alt="Two shelves. On yours, for the build: R, and Python for a Python app; the build tools of your system; Rust, from install_rust(); and the Tauri CLI, from install_tauri_cli(). On theirs, to run the app: only your app. There is so much room left that a cat sleeps beside it." style="width: 100%;" /><figcaption>The tools on your computer for the build. With the default settings, another computer needs only the app.</figcaption></figure>
 
 ### 1. The tools of your system
 
 These may ask for an administrator's password.
 
-| System | What to install |
+| System | Tools to install |
 |--------|-----------------|
 | macOS | The Xcode Command Line Tools. Run `xcode-select --install` in a terminal. |
 | Windows | The [Build Tools for Visual Studio](https://visualstudio.microsoft.com/downloads/), with the "Desktop development with C++" workload. Windows on ARM also needs clang. |
@@ -177,7 +177,7 @@ What `dist` holds depends on your system:
 
 <figure><img class="only-light" src="../man/figures/dist-folder.svg" alt="The folder dist as each system shows it. In the Finder on macOS: My First App, and the disk image My First App_1.0.0_aarch64.dmg, which is the one to send. In the Explorer on Windows: the installer My First App_1.0.0_x64-setup.exe. In Files on Linux: My First App_1.0.0_amd64.AppImage, the app in one file." style="width: 100%;" /><img class="only-dark" src="../man/figures/dist-folder-dark.svg" alt="The folder dist as each system shows it. In the Finder on macOS: My First App, and the disk image My First App_1.0.0_aarch64.dmg, which is the one to send. In the Explorer on Windows: the installer My First App_1.0.0_x64-setup.exe. In Files on Linux: My First App_1.0.0_amd64.AppImage, the app in one file." style="width: 100%;" /><figcaption>The folder <code>dist</code> after an export on each system.</figcaption></figure>
 
-| System | File | What it is |
+| System | File | Description |
 |--------|------|------------|
 | macOS | `My First App.app` | The app. Double-click it. |
 | macOS | `My First App_1.0.0_aarch64.dmg` | A disk image that holds the app. Give this one to other people. |
@@ -209,7 +209,7 @@ With the default settings, that is all.
 
 Without a signature, macOS and Windows warn them the first time. Linux does not. Your own copy opens without a warning, because you did not download it.
 
-<figure><img class="only-light" src="../man/figures/os-block-dialogs.svg" alt="How to open an app that is not signed. macOS says that Apple could not verify the app: click Done, then in System Settings, under Privacy and Security, click Open Anyway. Windows says Windows protected your PC: click More info, check the name of the app, and click Run anyway." style="width: 100%;" /><img class="only-dark" src="../man/figures/os-block-dialogs-dark.svg" alt="How to open an app that is not signed. macOS says that Apple could not verify the app: click Done, then in System Settings, under Privacy and Security, click Open Anyway. Windows says Windows protected your PC: click More info, check the name of the app, and click Run anyway." style="width: 100%;" /><figcaption>The way past the warning for an app that is not signed.</figcaption></figure>
+<figure><img class="only-light" src="../man/figures/os-block-dialogs.svg" alt="The way to open an app that is not signed. macOS says that Apple could not verify the app: click Done, then in System Settings, under Privacy and Security, click Open Anyway. Windows says Windows protected your PC: click More info, check the name of the app, and click Run anyway." style="width: 100%;" /><img class="only-dark" src="../man/figures/os-block-dialogs-dark.svg" alt="The way to open an app that is not signed. macOS says that Apple could not verify the app: click Done, then in System Settings, under Privacy and Security, click Open Anyway. Windows says Windows protected your PC: click More info, check the name of the app, and click Run anyway." style="width: 100%;" /><figcaption>The way past the warning for an app that is not signed.</figcaption></figure>
 
 - **macOS** refuses to open the app. They copy it to Applications, try to open it, and click **Done**. Then they go to **System Settings > Privacy & Security** and choose **Open Anyway**. If macOS says that the app is damaged, they remove the download mark in a terminal:
 
@@ -232,13 +232,13 @@ export("my-app", "my-app-desktop", sign = TRUE)
 
 On a Mac, that also sends the app to Apple to be notarized, when you set the credentials for it. The [Code Signing](code-signing.html) article has the details:
 
-| Question | Where to look |
-|----------|---------------|
-| Do I need a signature? | [When signing matters](code-signing.html#when-signing-matters) |
-| What do I need, and what do I set? | [macOS](code-signing.html#macos-sign-and-notarize), [Windows](code-signing.html#windows-sign-with-a-code-signing-certificate), [Linux](code-signing.html#linux-optional-gpg-signing) |
-| How do I sign on GitHub? | [Signing in CI](code-signing.html#signing-in-ci) |
-| Why does it fail? | [When signing fails](code-signing.html#when-signing-fails) |
-| What if I have no certificate? | [Without a certificate](code-signing.html#without-a-certificate), or share the app with Apptrope |
+| Topic | Section |
+|-------|---------|
+| Signed or unsigned | [The need for signing](code-signing.html#the-need-for-signing) |
+| Certificates and settings | [macOS](code-signing.html#macos-sign-and-notarize), [Windows](code-signing.html#windows-sign-with-a-code-signing-certificate), [Linux](code-signing.html#linux-optional-gpg-signing) |
+| Signing on GitHub | [Signing in CI](code-signing.html#signing-in-ci) |
+| Failed signing | [Signing errors](code-signing.html#signing-errors) |
+| No certificate | [Without a certificate](code-signing.html#without-a-certificate), or share the app with Apptrope |
 
 ### Send out new versions
 
@@ -297,17 +297,17 @@ icon: "icon.png"
 
 `export()` reads the file by itself. An argument in the call wins over the file. The [Configuration Guide](configuration.html) lists every setting.
 
-## When something fails
+## Troubleshooting
 
 **Before the build.** Run `app_check("my-app")` for one app, or `sitrep_shinytauri()` for a report on your whole computer. Both name what is missing.
 
 **During the build.** Read the last lines. An error from shinytauri says what went wrong and, where it can, the command that fixes it. A failed `export()` deletes the folder it was writing, so you can fix the problem and run the same call again. If the compiled files themselves seem broken, `cache_clear("cargo-target")` removes them, and the next export compiles everything again.
 
-**When the app runs.** Choose **Help > View Logs** in the app to open its log folder. The logs are in `~/.shinytauri/apps/<slug>/logs/`, one file for each day. Or run the app with `run_tauri_app()` and read the log in the console.
+**In the running app.** Choose **Help > View Logs** in the app to open its log folder. The logs are in `~/.shinytauri/apps/<slug>/logs/`, one file for each day. Or run the app with `run_tauri_app()` and read the log in the console.
 
 The [Troubleshooting Guide](troubleshooting.html) covers more errors. If yours is not there, [open an issue](https://github.com/coatless-rpkg/shinytauri/issues) with the output of `sitrep_shinytauri()`. Remove anything private from it first, such as folder names.
 
-## Where to go next
+## Next steps
 
 - [Configuration Guide](configuration.html): every setting in `_shinytauri.yml`
 - [Runtime Strategies](runtime-strategies.html): how R or Python reaches the people who use your app

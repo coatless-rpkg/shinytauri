@@ -412,6 +412,34 @@ test_that("run_tauri_cli packs a failed AppImage once more, showing why it faile
   expect_length(run(0L, first = "error: could not compile `app`")$args, 1L)
 })
 
+test_that("run_tauri_cli makes a failed disk image once more", {
+  busy <- paste0("Error failed to bundle project: error running bundle_dmg.sh: ",
+                 "`failed to run bundle_dmg.sh: hdiutil: couldn't eject \"disk4\" - Resource busy`")
+  run <- function(second_status, args = c("build", "--bundles", "app,dmg", "--", "--locked")) {
+    rec <- new.env()
+    rec$args <- list()
+    mockery::stub(run_tauri_cli, "processx::run", function(cli, args, ...) {
+      rec$args <- c(rec$args, list(args))
+      list(status = if (length(rec$args) == 1L) 1L else second_status, stdout = "", stderr = busy)
+    })
+    rec$value <- tryCatch(
+      run_tauri_cli("cargo-tauri", args, withr::local_tempdir(), verbose = FALSE),
+      shinytauri_tauri_cli_failed = function(cnd) cnd
+    )
+    rec
+  }
+
+  works <- run(0L)
+  expect_equal(works$value$status, 0L)
+  # The message is complete without --verbose.
+  expect_equal(works$args[[2]], works$args[[1]])
+
+  fails <- run(1L)
+  expect_length(fails$args, 2L)
+  expect_s3_class(fails$value, "shinytauri_tauri_cli_failed")
+  expect_match(cli::ansi_strip(conditionMessage(fails$value)), "Resource busy", fixed = TRUE)
+})
+
 test_that("run_tauri_cli shows only the last 20 lines of stderr, and none when it echoed them", {
   stderr <- paste(sprintf("err-%02d {x}", 1:25), collapse = "\n")
   mockery::stub(run_tauri_cli, "processx::run", function(...) {

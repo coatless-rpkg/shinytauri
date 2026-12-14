@@ -31,7 +31,7 @@ Tauri builds an app only for the system it runs on: a disk image on macOS, an `.
 
 <figure><img class="only-light" src="../man/figures/ci-build-matrix.svg" alt="One git push starts four builds at once: macos-latest makes a .dmg for Macs with Apple silicon, macos-15-intel a .dmg for Intel Macs, windows-latest an .exe, and ubuntu-22.04 an .AppImage. For a tag such as v1.1.0 they come together as a GitHub release." style="width: 100%;" /><img class="only-dark" src="../man/figures/ci-build-matrix-dark.svg" alt="One git push starts four builds at once: macos-latest makes a .dmg for Macs with Apple silicon, macos-15-intel a .dmg for Intel Macs, windows-latest an .exe, and ubuntu-22.04 an .AppImage. For a tag such as v1.1.0 they come together as a GitHub release." style="width: 100%;" /><figcaption>One push builds the app on each system. A version tag also makes a release.</figcaption></figure>
 
-## Why automate
+## Benefits
 
 | Without it | With the workflow |
 |------------|-------------------|
@@ -114,7 +114,7 @@ show_template()
 
 The packages in `requirements.txt` need no step. A `shinylive` export puts those that Pyodide has into the app, and the app downloads the others each time it starts. A `bundled` build installs them into the app. With the other strategies they are installed on the user's computer.
 
-### What the matrix builds
+### Builds in the matrix
 
 | Name | Runner | Builds |
 |------|--------|--------|
@@ -214,7 +214,7 @@ The workflow installs the newest shinytauri from GitHub. To stay with one, add a
 
 Add the secrets under **Settings > Secrets and variables > Actions** in your repository, and set `signing.sign: true` in `_shinytauri.yml`. The workflow passes these on to the build:
 
-| Secret | What it holds |
+| Secret | Content |
 |--------|---------------|
 | `CSC_LINK`, `CSC_KEY_PASSWORD` | The macOS certificate, a `.p12` file as base64 text, and its password |
 | `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID` | The account for notarization |

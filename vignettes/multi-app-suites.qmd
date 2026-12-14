@@ -39,7 +39,7 @@ print_demo_file <- function(rel_path, lang = "") {
 
 One repo, many apps, one launcher. A suite bundles several Shiny apps, R or Python, into one desktop app. Users open the launcher, pick an app, and switch whenever they like through the **Apps** menu.
 
-<figure><img class="only-light" src="../man/figures/multi-app-routing.svg" alt="Three lines leave the launcher, one for each app of a suite, and Apps > Back to Launcher returns there. Sales, bundled, has its own R or Python, stopped when you go back. Forecasts, container, has its own container, stopped when you go back. Glossary, shinylive, runs in the window." /><img class="only-dark" src="../man/figures/multi-app-routing-dark.svg" alt="Three lines leave the launcher, one for each app of a suite, and Apps > Back to Launcher returns there. Sales, bundled, has its own R or Python, stopped when you go back. Forecasts, container, has its own container, stopped when you go back. Glossary, shinylive, runs in the window." /><figcaption>One app of a suite is open at a time, and each can have its own strategy.</figcaption></figure>
+<figure><img class="only-light" src="../man/figures/multi-app-routing.svg" alt="Three lines leave the launcher, one for each app of a suite, and Apps > Back to Launcher returns there. Sales, bundled, has its own R or Python, until you go back. Forecasts, container, has its own container, until you go back. Glossary, shinylive, runs in the window." /><img class="only-dark" src="../man/figures/multi-app-routing-dark.svg" alt="Three lines leave the launcher, one for each app of a suite, and Apps > Back to Launcher returns there. Sales, bundled, has its own R or Python, until you go back. Forecasts, container, has its own container, until you go back. Glossary, shinylive, runs in the window." /><figcaption>One app of a suite is open at a time, and each can have its own strategy.</figcaption></figure>
 
 ## Layout
 
@@ -134,7 +134,7 @@ apps:
 
 Per-app `runtime_strategy:` overrides the suite default for just that app. The other apps keep inheriting the default. There is one rule on mixing: within a single language, all native apps (`system`, `bundled`, `auto-download`) must use the same strategy. `shinylive` and `container` apps use their own backends and combine freely with anything. So a suite can hold a shinylive R app, a bundled R app, and a system Python app, but it cannot hold both a bundled R app and an auto-download R app, or a bundled R app and a system R app, because that is two native strategies for the same language. Export aborts with a message naming the conflicting apps if you cross that line. The usual platform caveats still apply (for example, bundled R needs a portable R build for the target OS).
 
-## How dependencies are handled
+## Dependencies
 
 R apps can be scanned for dependencies; Python apps cannot. R lets you skip declaration entirely and rely on the source. Python always asks you to write a list, just in one of two files. Both languages can also use `_shinytauri.yml` for explicit declarations, and lists from any source merge into one install plan.
 

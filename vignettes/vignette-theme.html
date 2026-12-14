@@ -1,65 +1,43 @@
 <!--
-  Dark theme for the standalone vignettes (CRAN, vignette()). The light theme
-  keeps the vignette stylesheet's colors. Auto follows the system setting with
-  CSS alone. The script adds an Auto / Light / Dark control and records a
-  choice as data-theme on <html>. The pkgdown site drops the style block and
-  the script does nothing there.
+  The look of the vignettes when they are opened on their own (CRAN,
+  vignette()). The colors are those of the site, from pkgdown/_brand.yml. The
+  fonts are the reader's own, so nothing is downloaded. Auto follows the
+  system setting with CSS alone. The script adds an Auto / Light / Dark
+  control and records a choice as data-theme on <html>. The pkgdown site drops
+  the style block and the script does nothing there.
 -->
 <style>
-/* Light values repeat the vignette stylesheet so light pages look the same. */
 :root {
   color-scheme: light;
   --se-bg: #ffffff;
-  --se-fg: CanvasText;
-  --se-link: #0033dd;
-  --se-link-hover: #6666ff;
-  --se-link-visited: #800080;
-  --se-link-visited-hover: #bb00bb;
-  --se-code-bg: #f7f7f7;
-  --se-code-fg: #333333;
-  --se-rule: #f7f7f7;
-  --se-rule-strong: #cccccc;
-  --se-hr: #777777;
-  --se-table-border: #dddddd;
-  --se-cell-border: currentColor;
-  --se-stripe: #f7f7f7;
-  --se-quote-bg: #f6f6f6;
-  --se-img-bg: #ffffff;
-  --se-img-border: #cccccc;
-  --se-btn-bg: #ffffff;
-  --se-btn-hover: #eef2f7;
-  --se-btn-border: #64748b;
-  --se-accent: #2563eb;
+  --se-fg: #10223f;
+  --se-soft: #4e6280;
+  --se-link: #0069a8;
+  --se-link-hover: #0b3d66;
+  --se-panel: #eaf4fc;
+  --se-line: #c9ddee;
+  --se-btn-border: #6f8cab;
+  --se-accent: #0070b3;
   --se-accent-fg: #ffffff;
-  --se-focus: #2563eb;
+  --se-note: #fff4da;
+  --se-gold: #ffb000;
 }
 
 @media screen and (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --se-bg: #0f172a;
-    --se-fg: #e2e8f0;
-    --se-link: #60a5fa;
-    --se-link-hover: #93c5fd;
-    --se-link-visited: #c4b5fd;
-    --se-link-visited-hover: #ddd6fe;
-    --se-code-bg: #1e293b;
-    --se-code-fg: #e2e8f0;
-    --se-rule: #1e293b;
-    --se-rule-strong: #334155;
-    --se-hr: #475569;
-    --se-table-border: #334155;
-    --se-cell-border: #475569;
-    --se-stripe: #1e293b;
-    --se-quote-bg: #1e293b;
-    --se-img-bg: transparent;
-    --se-img-border: #334155;
-    --se-btn-bg: #1e293b;
-    --se-btn-hover: #334155;
-    --se-btn-border: #64748b;
-    --se-accent: #60a5fa;
-    --se-accent-fg: #0f172a;
-    --se-focus: #93c5fd;
+    --se-bg: #0a142b;
+    --se-fg: #e6effb;
+    --se-soft: #a9bcd8;
+    --se-link: #5bb8f8;
+    --se-link-hover: #9ed5ff;
+    --se-panel: #122349;
+    --se-line: #2a3f6e;
+    --se-btn-border: #6f8cbd;
+    --se-accent: #5bb8f8;
+    --se-accent-fg: #0a142b;
+    --se-note: #2b2a2c;
+    --se-gold: #ffc93c;
   }
   :root:not([data-theme="light"]) .only-light { display: none; }
   :root:not([data-theme="light"]) .only-dark { display: inline; }
@@ -68,29 +46,18 @@
 @media screen {
   :root[data-theme="dark"] {
     color-scheme: dark;
-    --se-bg: #0f172a;
-    --se-fg: #e2e8f0;
-    --se-link: #60a5fa;
-    --se-link-hover: #93c5fd;
-    --se-link-visited: #c4b5fd;
-    --se-link-visited-hover: #ddd6fe;
-    --se-code-bg: #1e293b;
-    --se-code-fg: #e2e8f0;
-    --se-rule: #1e293b;
-    --se-rule-strong: #334155;
-    --se-hr: #475569;
-    --se-table-border: #334155;
-    --se-cell-border: #475569;
-    --se-stripe: #1e293b;
-    --se-quote-bg: #1e293b;
-    --se-img-bg: transparent;
-    --se-img-border: #334155;
-    --se-btn-bg: #1e293b;
-    --se-btn-hover: #334155;
-    --se-btn-border: #64748b;
-    --se-accent: #60a5fa;
-    --se-accent-fg: #0f172a;
-    --se-focus: #93c5fd;
+    --se-bg: #0a142b;
+    --se-fg: #e6effb;
+    --se-soft: #a9bcd8;
+    --se-link: #5bb8f8;
+    --se-link-hover: #9ed5ff;
+    --se-panel: #122349;
+    --se-line: #2a3f6e;
+    --se-btn-border: #6f8cbd;
+    --se-accent: #5bb8f8;
+    --se-accent-fg: #0a142b;
+    --se-note: #2b2a2c;
+    --se-gold: #ffc93c;
   }
   :root[data-theme="dark"] .only-light { display: none; }
   :root[data-theme="dark"] .only-dark { display: inline; }
@@ -100,35 +67,93 @@
 :root .only-dark { display: none; }
 
 /* The :root prefix outranks the vignette stylesheet loaded after this one. */
-:root,
+:root { background-color: var(--se-bg); }
 :root body {
-  background-color: var(--se-bg);
+  max-width: 46rem;
+  margin: 0 auto;
+  padding: 2rem 1.5rem 4rem;
   color: var(--se-fg);
+  background-color: var(--se-bg);
+  font-family: Figtree, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-size: 1.0625rem;
+  line-height: 1.6;
 }
-:root h2, :root h3, :root h4 { border-bottom-color: var(--se-rule); }
-:root h5, :root h6 { border-bottom-color: var(--se-rule-strong); }
-:root a { color: var(--se-link); }
+:root p { margin: 0 0 1rem; }
+:root h1,
+:root h2,
+:root h3,
+:root h4 {
+  margin-left: 0;
+  padding: 0;
+  border: 0;
+  font-weight: 800;
+  letter-spacing: -0.015em;
+  line-height: 1.2;
+}
+:root h1 { margin: 0 0 1.5rem; font-size: 2.4rem; }
+:root h2 { margin: 3rem 0 0.9rem; font-size: 1.7rem; }
+:root h3 { margin: 2.2rem 0 0.7rem; font-size: 1.28rem; }
+:root h4 { margin: 1.8rem 0 0.6rem; font-size: 1.08rem; }
+:root h5,
+:root h6 { border: 0; }
+:root a,
+:root a:visited {
+  color: var(--se-link);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.15em;
+}
 :root a:hover { color: var(--se-link-hover); }
-:root a:visited { color: var(--se-link-visited); }
-:root a:visited:hover { color: var(--se-link-visited-hover); }
+:root ul li { list-style-type: disc; }
+:root li { margin-bottom: 0.35rem; }
 :root pre,
 :root code,
 :root pre:not([class]) {
-  background-color: var(--se-code-bg);
-  color: var(--se-code-fg);
+  color: var(--se-fg);
+  background-color: var(--se-panel);
+  font-family: "JetBrains Mono", ui-monospace, Menlo, Consolas, "Liberation Mono", monospace;
 }
-:root table { border-color: var(--se-table-border); }
-:root table th,
-:root table td { border-color: var(--se-cell-border); }
+:root pre {
+  margin: 0 0 1.2rem;
+  padding: 1rem 1.15rem;
+  border-radius: 12px;
+  font-size: 0.9rem;
+  line-height: 1.55;
+}
+:root div.sourceCode { margin: 0; }
+:root code { padding: 0.1em 0.35em; border-radius: 6px; font-size: 0.875em; }
+:root pre code { padding: 0; font-size: inherit; }
+:root table { width: 100%; margin: 0 0 1.5rem; border: 0; }
 :root table thead,
-:root table tr.even { background-color: var(--se-stripe); }
-:root blockquote { background-color: var(--se-quote-bg); }
-:root hr { border-top-color: var(--se-hr); }
-:root figcaption { margin-top: 0.6rem; font-size: 0.9em; opacity: 0.8; }
-:root img {
-  background-color: var(--se-img-bg);
-  border-color: var(--se-img-border);
+:root table tr.even { background-color: transparent; }
+:root table th,
+:root table td {
+  padding: 0.6rem 0.75rem 0.6rem 0;
+  border: 0;
+  border-bottom: 1px solid var(--se-line);
+  line-height: 1.45;
+  text-align: left;
+  vertical-align: top;
 }
+:root table th { border-bottom: 2px solid var(--se-accent); }
+:root blockquote {
+  margin: 0 0 1.5rem;
+  padding: 1rem 1.25rem;
+  background-color: var(--se-note);
+  border-left: 4px solid var(--se-gold);
+  border-radius: 0 12px 12px 0;
+}
+:root blockquote > :last-child { margin-bottom: 0; }
+:root hr { border-top-color: var(--se-line); }
+:root img {
+  margin: 0;
+  padding: 0;
+  background-color: transparent;
+  border: 0;
+  border-radius: 0;
+}
+:root figure { margin: 2rem 0; }
+:root figcaption { margin-top: 0.7rem; color: var(--se-soft); font-size: 0.95rem; }
 
 /* Theme control. The script sets se-has-control on <html> before the body
    is parsed, so the space is there at first paint and nothing moves when the
@@ -136,13 +161,13 @@
 @media screen {
   :root.se-has-control body {
     position: relative;
-    padding-top: 40px;
+    padding-top: 5rem;
   }
 }
 .se-theme-bar {
   position: absolute;
-  top: 0;
-  right: 2em; /* the body's side padding */
+  top: 1.25rem;
+  right: 1.5rem; /* the body's side padding */
 }
 .se-theme { display: inline-flex; }
 .se-theme button {
@@ -153,15 +178,15 @@
   font-size: 13px;
   line-height: 1;
   color: var(--se-fg);
-  background-color: var(--se-btn-bg);
+  background-color: var(--se-bg);
   border: 1px solid var(--se-btn-border);
   border-radius: 0;
   cursor: pointer;
 }
 .se-theme button + button { margin-left: -1px; }
-.se-theme button:first-child { border-radius: 6px 0 0 6px; }
-.se-theme button:last-child { border-radius: 0 6px 6px 0; }
-.se-theme button:hover { background-color: var(--se-btn-hover); }
+.se-theme button:first-child { border-radius: 8px 0 0 8px; }
+.se-theme button:last-child { border-radius: 0 8px 8px 0; }
+.se-theme button:hover { background-color: var(--se-panel); }
 .se-theme button[aria-pressed="true"] {
   position: relative;
   color: var(--se-accent-fg);
@@ -171,7 +196,7 @@
 .se-theme button:focus-visible {
   position: relative;
   z-index: 1;
-  outline: 2px solid var(--se-focus);
+  outline: 2px solid var(--se-gold);
   outline-offset: 2px;
 }
 @media (forced-colors: active) {

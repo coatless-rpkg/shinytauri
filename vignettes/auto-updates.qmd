@@ -22,7 +22,7 @@ An app can look for a newer version of itself, download it, and install it. You 
 
 This works for R and Python apps, with every [strategy](runtime-strategies.html), on macOS, Windows and Linux.
 
-<figure><img class="only-light" src="../man/figures/update-flow.svg" alt="Two lines that meet. You build version 1.1.0, signed with your private key, and publish it on GitHub or a web server as latest.json and the update files. Your user's app, version 1.0.0, finds them, asks, downloads the update, checks it with the public key in the app, and restarts as 1.1.0." style="width: 100%;" /><img class="only-dark" src="../man/figures/update-flow-dark.svg" alt="Two lines that meet. You build version 1.1.0, signed with your private key, and publish it on GitHub or a web server as latest.json and the update files. Your user's app, version 1.0.0, finds them, asks, downloads the update, checks it with the public key in the app, and restarts as 1.1.0." style="width: 100%;" /><figcaption>How a new version reaches the people who have the old one.</figcaption></figure>
+<figure><img class="only-light" src="../man/figures/update-flow.svg" alt="Two lines that meet. You build version 1.1.0, signed with your private key, and publish it on GitHub or a web server as latest.json and the update files. Your user's app, version 1.0.0, finds them, asks, downloads the update, checks it with the public key in the app, and restarts as 1.1.0." style="width: 100%;" /><img class="only-dark" src="../man/figures/update-flow-dark.svg" alt="Two lines that meet. You build version 1.1.0, signed with your private key, and publish it on GitHub or a web server as latest.json and the update files. Your user's app, version 1.0.0, finds them, asks, downloads the update, checks it with the public key in the app, and restarts as 1.1.0." style="width: 100%;" /><figcaption>The path of a new version to the installed apps.</figcaption></figure>
 
 ## Quick start
 
@@ -73,18 +73,18 @@ This key is not a code signing certificate. It tells an installed app that an up
 
 ## Pick a publish host
 
-| Provider | Where the files are | What it needs |
+| Provider | Location of the files | Requirement |
 |----------|---------------------|---------------|
 | `"github"` | The releases of a GitHub repository | The repository must be public |
 | `"generic"` | A folder on any web server | An `https://` address |
 
 An S3 bucket and a private GitHub repository are not supported, and stop the build. An app would need a token to read a private repository, and everyone who has the app could take that token out. If your code is private, publish the releases in a second, public repository, or use `"generic"`.
 
-## What a build makes
+## Build output
 
 With updates on, `dist` holds three more kinds of files beside the installers:
 
-| File | What it is |
+| File | Description |
 |------|------------|
 | `my-app_1.1.0_darwin-aarch64.app.tar.gz`<br>`my-app_1.1.0_windows-x86_64-setup.exe`<br>`my-app_1.1.0_linux-x86_64.AppImage` | The update file of the system that you built on |
 | The same names with `.sig` | Its signature |
@@ -147,7 +147,7 @@ Upload the update files to that folder, and `latest.json` last, so that no app r
 
 The address is that of a folder, without `?` or `#`, and without a backslash or a space. An `http://` address gives a warning, unless the host is `localhost` or `127.0.0.1`. The address goes into the app, so people who have the app go on asking there: do not give it up.
 
-## What the user sees
+## The user's view
 
 1. Three seconds after the window opens, the app looks for an update. It says nothing unless it finds one.
 2. **Version 1.1.0 is available**, with **Download** and **Later**.
@@ -159,7 +159,7 @@ Help > Check for Updates looks at any time, and always answers, also when the ap
 
 If an update cannot be installed, the app says so and goes on with the version that it has.
 
-### When the system asks for a password
+### Updates that need a password
 
 Most installs update without one. These ask for an administrator:
 
@@ -171,7 +171,7 @@ Most installs update without one. These ask for an administrator:
 | Linux AppImage | Never: the app replaces its own file and keeps the file's name, so the user must be able to write to that folder |
 | Linux `deb` or `rpm` | Always |
 
-### Which copies update
+### Copies that can update
 
 On macOS the app must be a copy that the user moved out of the disk image, into Applications or another folder. On Linux it must be an AppImage or an installed `deb` or `rpm`. In any other copy, and in one that runs from a build folder, Help > Check for Updates says **Updates work only in the installed app**.
 
@@ -194,7 +194,7 @@ updates:
     url: "https://updates.example.com/my-app/"
 ```
 
-| Setting | Default | What it does |
+| Setting | Default | Description |
 |---------|---------|--------------|
 | `check_on_startup` | `true` | Looks for an update when the app starts. With `false`, only Help > Check for Updates does, so keep the menu on |
 | `auto_download` | `false` | Downloads an update without asking, then offers the restart |
@@ -278,11 +278,11 @@ disable_auto_updates("my-app")
 
 This is for the next build. Copies that people have go on looking for updates.
 
-## When something fails
+## Troubleshooting
 
 ### The build stops
 
-| You see | What to do |
+| Message | Solution |
 |---------|------------|
 | `Automatic updates need a key pair that signs them, and updates.pubkey is not set.` | Make the keys, and set the public one |
 | `Automatic updates need the private key that signs them.` | Set `TAURI_SIGNING_PRIVATE_KEY` |

@@ -2,7 +2,7 @@
 
 <!-- README.md is generated from README.qmd. Please edit that file -->
 
-# shinytauri
+# shinytauri <a href="https://r-pkg.thecoatlessprofessor.com/shinytauri/"><picture><source media="(prefers-color-scheme: dark)" srcset="man/figures/logo-dark.svg"><img src="man/figures/logo.svg" align="right" width="170" alt="The logo of shinytauri: the words Shiny and tauri in the window of an app, with a star on each i."/></picture></a>
 
 <!-- badges: start -->
 
@@ -15,6 +15,19 @@
 Python, into a desktop application for macOS, Windows, and Linux. No web
 server, no browser tab, no deployment infrastructure. Just an `.app`,
 `.exe`, or AppImage your users double-click to open.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="man/figures/pipeline-overview-dark.svg"><img src="man/figures/pipeline-overview.svg" width="100%" alt="The path of a Shiny app to the desktop. A file app.R or app.py goes through export(). The result is the same app, in a window of its own, on three computers: from a .dmg on macOS, from an .exe on Windows and from an .AppImage on Linux."/></picture>
+
+> **Developer certificates:** without one, macOS blocks your app until
+> the user allows it, and Windows warns about it. [Code
+> Signing](https://r-pkg.thecoatlessprofessor.com/shinytauri/articles/code-signing.html)
+> covers the certificates and the setup.
+> [Apptrope](https://apptrope.caffeinatedmath.com) needs no certificate
+> from you: you send one file, and people open it in Apptrope, a free
+> desktop app for macOS, Windows and Linux that runs Shiny apps in R and
+> Python. Its
+> [documentation](https://apptrope.caffeinatedmath.com/docs/index.html)
+> has the steps.
 
 > **shinytauri is experimental.** It brings
 > [shinyelectron](https://github.com/coatless-rpkg/shinyelectron) to
@@ -57,7 +70,7 @@ Tauri, builds a distributable, and launches it. The first export
 compiles the desktop shell and can take several minutes; later exports
 reuse it.
 
-## What you can export
+## Supported apps
 
 shinytauri supports two app types, autodetected from the contents of
 your `appdir`:
@@ -87,15 +100,6 @@ for the full decision matrix.
 > `shinylive`, `system` (the user has R installed), or `container`
 > (Docker or Podman). Python apps work with all strategies on Linux via
 > [python-build-standalone](https://github.com/astral-sh/python-build-standalone).
-
-> **No developer certificate?** macOS blocks an unsigned app until the
-> user allows it, and Windows warns about it.
-> [Apptrope](https://apptrope.caffeinatedmath.com) is another way to
-> share a Shiny app, in R or Python, and needs no certificate from you.
-> You send one file, and people open it in Apptrope, a free desktop app
-> for macOS, Windows and Linux. Its
-> [documentation](https://apptrope.caffeinatedmath.com/docs/index.html)
-> shows how.
 
 ## Prerequisites
 

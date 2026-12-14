@@ -1,0 +1,49 @@
+# The colors and type of shinytauri. The site reads this file (_pkgdown.yml).
+# vignettes/vignette-theme.html repeats the colors for vignettes that are
+# opened on their own, and pkgdown/extra.scss has the dark side.
+meta:
+  name: shinytauri
+  link: https://r-pkg.thecoatlessprofessor.com/shinytauri/
+
+color:
+  palette:
+    blue: "#0070B3"
+    gold: "#FFB000"
+    teal: "#0B8FA3"
+    coral: "#E4512F"
+    plum: "#7556C8"
+    ink: "#10223F"
+    slate: "#4E6280"
+    sky: "#EAF4FC"
+    white: "#FFFFFF"
+    night: "#0A142B"
+    deep: "#122349"
+    light-blue: "#5BB8F8"
+  foreground: ink
+  background: white
+  primary: blue
+  secondary: slate
+  success: teal
+  info: blue
+  warning: gold
+  danger: coral
+
+typography:
+  fonts:
+    - family: Figtree
+      source: google
+      weight: [400, 500, 600, 700, 800]
+      style: normal
+    - family: JetBrains Mono
+      source: google
+      weight: [400, 700]
+      style: normal
+  base:
+    family: Figtree
+    line-height: 1.65
+  headings:
+    family: Figtree
+    weight: 800
+    line-height: 1.2
+    color: ink
+  monospace: JetBrains Mono
