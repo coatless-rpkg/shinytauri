@@ -10,6 +10,16 @@ local_no_repo_check <- function(env = parent.frame()) {
   )
 }
 
+# Turn off the lookup of the system libraries that an app's R packages need,
+# which asks Posit's package manager over the network, for tests about something
+# else.
+local_no_sysreqs_lookup <- function(env = parent.frame()) {
+  testthat::local_mocked_bindings(
+    query_sysreqs = function(...) character(0),
+    .env = env
+  )
+}
+
 # A CRAN-like repository on disk whose source index lists `packages`, given
 # as a file:// URL. `fields` adds lines to the named packages' entries.
 local_cran_repo <- function(packages, fields = character(), env = parent.frame()) {

@@ -370,6 +370,7 @@ test_that("export warns with a class when the build machine has no engine", {
   local_no_r_lookup()
   skip_if_not_installed("renv")
   local_no_repo_check()
+  local_no_sysreqs_lookup()
   local_mocked_bindings(validate_container_available = function(...) cli::cli_abort("none"))
   app <- local_stub_app()
   dest <- file.path(withr::local_tempdir(), "export")

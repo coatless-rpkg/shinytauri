@@ -13,6 +13,7 @@ test_that("export validates Python app structure for py-shiny type", {
 
 test_that("export copies app source for py-shiny without conversion", {
   local_no_tauri_lookup()
+  local_python_ok()
   tmpdir <- tempfile()
   dir.create(tmpdir)
   writeLines("from shiny import App, ui\napp = App(ui.page_fluid(), None)",
@@ -22,7 +23,6 @@ test_that("export copies app source for py-shiny without conversion", {
   on.exit(unlink(c(tmpdir, outdir), recursive = TRUE), add = TRUE)
 
   mockery::stub(export, "build_tauri_app", function(...) tempdir())
-  mockery::stub(export, "validate_python_available", function() invisible(TRUE))
 
   result <- export(appdir = tmpdir, destdir = outdir, app_type = "py-shiny",
                    runtime_strategy = "system", build = TRUE, verbose = FALSE)
@@ -55,6 +55,7 @@ test_that("export defaults runtime_strategy to shinylive for py-shiny when NULL"
 
 test_that("export passes system strategy for py-shiny", {
   local_no_tauri_lookup()
+  local_python_ok()
   tmpdir <- tempfile()
   dir.create(tmpdir)
   writeLines("from shiny import App", file.path(tmpdir, "app.py"))
@@ -66,7 +67,6 @@ test_that("export passes system strategy for py-shiny", {
     build_rec(...)
     tempdir()
   })
-  mockery::stub(export, "validate_python_available", function() invisible(TRUE))
 
   # Warns about missing requirements.txt -- expected since we only test strategy passthrough
   expect_warning(

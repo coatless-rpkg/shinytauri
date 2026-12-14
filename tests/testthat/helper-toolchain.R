@@ -96,3 +96,13 @@ local_tauri_toolchain_ok <- function(env = parent.frame()) {
     .env = env
   )
 }
+
+# Report a working Python with shinylive, for tests about something else, so
+# that they do not start this machine's Python.
+local_python_ok <- function(env = parent.frame()) {
+  testthat::local_mocked_bindings(
+    validate_python_available = function() invisible("python3"),
+    validate_python_shinylive_installed = function() invisible("0.10.12"),
+    .env = env
+  )
+}

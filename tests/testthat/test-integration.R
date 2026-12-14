@@ -83,6 +83,7 @@ test_that("e2e: r-shiny system export copies app and writes dependencies", {
   local_no_tauri_lookup()
   skip_if_not_installed("renv")
   local_no_repo_check()
+  local_no_sysreqs_lookup()
   d <- tempfile(); dir.create(d); o <- tempfile()
   on.exit(unlink(c(d, o), TRUE), add = TRUE)
   writeLines(c("library(shiny)", "library(ggplot2)"), file.path(d, "app.R"))
@@ -99,12 +100,14 @@ test_that("e2e: r-shiny system export copies app and writes dependencies", {
 test_that("e2e: r-shiny auto-download writes runtime manifest", {
   local_no_tauri_lookup()
   local_no_repo_check()
+  local_no_sysreqs_lookup()
   # auto-download is unavailable on Linux (no portable-r builds).
   skip_on_os("linux")
   skip_if_not_installed("renv")
   d <- tempfile(); dir.create(d); o <- tempfile()
   on.exit(unlink(c(d, o), TRUE), add = TRUE)
   writeLines("library(shiny)\nshinyApp(ui=fluidPage(), server=function(i,o){})", file.path(d, "app.R"))
+  local_mocked_bindings(fetch_published_sha256 = function(...) NULL)
   # Pin R version via config so the test doesn't depend on r_latest_version()
   yaml::write_yaml(list(dependencies = list(r = list(version = "4.4.1"))),
                    file.path(d, "_shinytauri.yml"))
@@ -122,6 +125,7 @@ test_that("e2e: r-shiny container export warns but succeeds", {
   local_no_r_lookup()
   skip_if_not_installed("renv")
   local_no_repo_check()
+  local_no_sysreqs_lookup()
   d <- tempfile(); dir.create(d); o <- tempfile()
   on.exit(unlink(c(d, o), TRUE), add = TRUE)
   writeLines("library(shiny)\nshinyApp(ui=fluidPage(), server=function(i,o){})", file.path(d, "app.R"))
@@ -166,6 +170,7 @@ test_that("e2e: py-shiny auto-download writes Python runtime manifest", {
   # Avoid network access: return pin release for any version
   local_mocked_bindings(
     python_resolve_pbs = function(v) list(version = v, release = "20250101"),
+    fetch_published_sha256 = function(...) NULL,
     .package = "shinytauri"
   )
   r <- export(d, o, app_type = "py-shiny", runtime_strategy = "auto-download",
@@ -178,6 +183,7 @@ test_that("e2e: py-shiny auto-download writes Python runtime manifest", {
 
 test_that("e2e: py-shiny system export copies app and writes dependencies", {
   local_no_tauri_lookup()
+  local_python_ok()
   d <- tempfile(); dir.create(d); o <- tempfile()
   on.exit(unlink(c(d, o), TRUE), add = TRUE)
   writeLines("from shiny import App, ui\napp=App(ui.page_fluid(),None)", file.path(d, "app.py"))

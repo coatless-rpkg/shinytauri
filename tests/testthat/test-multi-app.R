@@ -112,6 +112,7 @@ test_that("export_multi_app emits serve descriptors for native and container app
   local_mocked_bindings(validate_container_available = function(...) "docker")
   skip_if_not_installed("renv")
   local_no_repo_check()
+  local_no_sysreqs_lookup()
 
   appdir <- withr::local_tempdir()
   dir.create(file.path(appdir, "apps", "dash"), recursive = TRUE)
@@ -167,6 +168,7 @@ test_that("export_multi_app: runtime_strategy argument overrides the suite confi
   local_mocked_bindings(validate_container_available = function(...) "docker")
   skip_if_not_installed("renv")
   local_no_repo_check()
+  local_no_sysreqs_lookup()
 
   appdir <- withr::local_tempdir()
   dir.create(file.path(appdir, "apps", "dash"), recursive = TRUE)
@@ -202,6 +204,7 @@ test_that("export detects multi-app and copies all apps", {
   local_no_tauri_lookup()
   skip_if_not_installed("renv")
   local_no_repo_check()
+  local_no_sysreqs_lookup()
   tmpdir <- tempfile(); dir.create(tmpdir)
   dir.create(file.path(tmpdir, "apps", "dash"), recursive = TRUE)
   dir.create(file.path(tmpdir, "apps", "admin"), recursive = TRUE)
@@ -240,6 +243,7 @@ test_that("export_multi_app keeps build output when run_after fails", {
   local_no_tauri_lookup()
   skip_if_not_installed("mockery")
   local_no_repo_check()
+  local_no_sysreqs_lookup()
 
   # Build a minimal multi-app fixture that passes validate_multi_app_config.
   appdir <- withr::local_tempdir()
@@ -660,6 +664,7 @@ test_that("build_multi_app passes the target platforms to process_templates", {
 
 test_that("build_multi_app writes runtime-manifest.json into each auto-download app dir", {
   local_no_r_lookup()
+  local_mocked_bindings(fetch_published_sha256 = function(...) NULL)
   skip_if_not_installed("mockery")
   local_host("mac")
   local_suite_build_ok()
