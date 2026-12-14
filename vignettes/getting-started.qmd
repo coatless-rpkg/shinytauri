@@ -27,7 +27,7 @@ The window comes from [Tauri](https://tauri.app/), which is written in Rust. You
 Two limits to know before you start:
 
 - **An app is built for the system you build it on.** Build on a Mac for macOS, on Windows for Windows, and on Linux for Linux.
-- **Builds are unsigned for now.** macOS and Windows warn people who open a copy they downloaded. See [Give the app to someone else](#give-the-app-to-someone-else).
+- **An app is not signed unless you ask for it.** macOS and Windows warn people who open a copy they downloaded. See [Give the app to someone else](#give-the-app-to-someone-else).
 
 ## Install the package
 
@@ -105,10 +105,11 @@ Rust's installer ends by telling you to add Cargo to your `PATH`. You do not hav
 
 ```{r}
 #| eval: false
-app_check(example_app("r"))
+app_check(example_app("r"))        # an R app
+app_check(example_app("python"))   # a Python app
 ```
 
-Part of what it prints on a Mac:
+Part of what it prints for the R demo on a Mac:
 
 ```
 ✔ App structure: 'app.R' found
@@ -142,7 +143,18 @@ export(
 
 The first export is the slow one. It downloads shinylive's files and compiles Tauri. Later exports reuse both. On an Apple silicon Mac, the first took about two minutes and the next 40 seconds. Other computers can take several minutes.
 
-For a Python demo, use `example_app("python")`. `available_examples()` lists every demo.
+For the Python demo, change one line:
+
+```{r}
+#| eval: false
+export(
+  appdir = example_app("python"),
+  destdir = "my-first-python-app",
+  app_name = "My First Python App"
+)
+```
+
+`available_examples()` lists every demo.
 
 ## Find the app and open it
 
@@ -166,7 +178,7 @@ What `dist` holds depends on your system:
 | Windows | `My First App_1.0.0_x64-setup.exe` | An installer. Run it, then open the app from the Start menu. |
 | Linux | `My First App_1.0.0_amd64.AppImage` | The app in one file. Make it executable with `chmod +x`, then run it. |
 
-The file name holds the app's name, its version and the type of processor. The demo's disk image is about 60 MB. Most of that is WebR, the copy of R that runs inside the window.
+The file name holds the app's name, its version and the type of processor. The R demo's disk image is about 60 MB, and the Python one's 35 MB. Most of that is WebR or Pyodide, the copy of R or Python that runs inside the window. The app takes some seconds to open, since R or Python starts in the window each time.
 
 While you work on an app, you can also run it from R:
 
@@ -175,7 +187,7 @@ While you work on an app, you can also run it from R:
 run_tauri_app("my-first-app/tauri-app")
 ```
 
-This prints the app's log in the console and opens the developer tools. It returns when you close the window. The first run compiles Tauri once more, with the developer tools in it. Use `open_devtools = FALSE` to run without them.
+This prints the app's log in the console, with the messages of your R or Python code, and opens the developer tools. It returns when you close the window. The first run compiles Tauri once more, with the developer tools in it. Use `open_devtools = FALSE` to run without them.
 
 ## Give the app to someone else
 
@@ -187,7 +199,9 @@ Send the `.dmg`, the `-setup.exe` or the `.AppImage`. The other person needs:
 
 With the default settings, that is all.
 
-Because the build is unsigned, the system warns them the first time. Your own copy opens without a warning, because you did not download it.
+### Unsigned apps
+
+Without a signature, the system warns them the first time. Your own copy opens without a warning, because you did not download it.
 
 - **Windows** shows "Windows protected your PC". They choose **More info**, then **Run anyway**.
 - **macOS** refuses to open the app, and may say that it is damaged. They copy the app to Applications, then remove the download mark in a terminal:
@@ -196,7 +210,22 @@ Because the build is unsigned, the system warns them the first time. Your own co
   xattr -dr com.apple.quarantine "/Applications/My First App.app"
   ```
 
-These steps turn off a safety check for that app. People should only follow them for an app from someone they trust.
+These steps turn off a safety check for that app. People should only follow them for an app from someone they trust. [Troubleshooting for App Users](troubleshooting-app-users.html) is a page that you can send them.
+
+### Sign the app
+
+For an app that you give to the public, get a certificate and sign it:
+
+```{r}
+#| eval: false
+export("my-app", "my-app-desktop", sign = TRUE)
+```
+
+On a Mac, that also sends the app to Apple to be notarized, when you set the credentials for it. [Code Signing](code-signing.html) says what you need on each system.
+
+### Send out new versions
+
+An app can update itself from GitHub Releases or from a web server. Turn this on before you give out the first version, since an app that was built without it has to be replaced by hand. [Automatic Updates](auto-updates.html) shows how.
 
 ## Export your own app
 
@@ -208,11 +237,15 @@ app_check("my-app")
 export(appdir = "my-app", destdir = "my-app-desktop")
 ```
 
-Without `app_name`, the app takes the name of its folder. If `destdir` already exists, `export()` stops. Add `overwrite = TRUE` to delete that folder and build again.
+A Python app lists its packages in a `requirements.txt` beside `app.py`. shinytauri finds the packages of an R app in its code.
+
+Without `app_name`, the app takes the name of its folder. The name is also the window's title. With a strategy that runs a Shiny server, the title of your page takes its place. If `destdir` already exists, `export()` stops. Add `overwrite = TRUE` to delete that folder and build again.
 
 ## Choose a strategy
 
 The default strategy, `shinylive`, runs R or Python inside the window, so it only works when your packages exist for WebR or Pyodide. If yours do not, set `runtime_strategy` to `"bundled"` (R or Python goes inside the app), `"auto-download"` (the app fetches it at first start), `"system"` (the app uses the copy on the other person's computer) or `"container"` (the app runs in Docker or Podman). R apps cannot use `"bundled"` or `"auto-download"` on Linux. [Runtime Strategies](runtime-strategies.html) helps you choose.
+
+On macOS 27 and newer, `shinylive` has some limits for R apps. The window does not react while R computes, and `readline()`, `browser()` and `webr::eval_js(await = TRUE)` fail. A text file in UTF-16 that R downloads arrives as UTF-8. If your R app computes for long, choose another strategy. Python apps do not have these limits.
 
 ## Keep your settings in a file
 
@@ -249,7 +282,7 @@ icon: "icon.png"
 
 ## When something fails
 
-**Before the build.** Run `app_check("my-app")` for one app, or `sitrep_shinytauri()` for a report on your whole computer. Both name what is missing. The report also looks for an exported app in the working directory. If there is none, it counts that as an issue, which you can ignore.
+**Before the build.** Run `app_check("my-app")` for one app, or `sitrep_shinytauri()` for a report on your whole computer. Both name what is missing.
 
 **During the build.** Read the last lines. An error from shinytauri says what went wrong and, where it can, the command that fixes it. A failed `export()` deletes the folder it was writing, so you can fix the problem and run the same call again. If the compiled files themselves seem broken, `cache_clear("cargo-target")` removes them, and the next export compiles everything again.
 
@@ -261,6 +294,10 @@ The [Troubleshooting Guide](troubleshooting.html) covers more errors. If yours i
 
 - [Configuration Guide](configuration.html): every setting in `_shinytauri.yml`
 - [Runtime Strategies](runtime-strategies.html): how R or Python reaches the people who use your app
+- [Code Signing](code-signing.html): apps that open without a warning
+- [Automatic Updates](auto-updates.html): new versions for the people who have your app
+- [Building with GitHub Actions](github-actions.html): one push, and an app for each system
+- [Security Considerations](security.html): what the app may do, and where passwords belong
 - [Multi-App Suites](multi-app-suites.html): several apps in one window
 - [Customizations](customizations.html): colours, menus and startup screens
 - [Troubleshooting](troubleshooting.html): common errors and how to fix them
