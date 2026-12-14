@@ -332,21 +332,22 @@ test_that("smoke_log_files finds each app's log files and nothing else", {
   expect_equal(normalizePath(smoke_log_files(home)), normalizePath(c(a, b)))
   expect_equal(smoke_log_files(withr::local_tempdir()), character(0))
 })
-test_that("--same-window-size compares two or more launches, and --gtk-csd is for Linux", {
+test_that("--same-window-size compares two or more launches, and --wayland is for Linux", {
   run <- c("--strategy", "system", "--launch", "run")
   expect_false(smoke_args(run)$same_window_size)
-  expect_false(smoke_args(run)$gtk_csd)
+  expect_false(smoke_args(run)$wayland)
   expect_true(smoke_args(c(run, "--launches", "2", "--same-window-size"))$same_window_size)
   # One launch would pass with nothing compared, and a bundle keeps the real home.
   expect_error(smoke_args(c(run, "--same-window-size")), "--same-window-size needs --launches 2 or more", fixed = TRUE)
   expect_error(smoke_args(c("--strategy", "system", "--launches", "2", "--same-window-size")),
-               "--same-window-size and --gtk-csd need --launch run", fixed = TRUE)
-  csd <- c(run, "--gtk-csd", "--expect-title", "^ready$")
-  expect_true(smoke_args(csd, "linux")$gtk_csd)
-  expect_error(smoke_args(csd, "mac"), "--gtk-csd works on Linux only", fixed = TRUE)
-  expect_error(smoke_args(c(run, "--gtk-csd"), "linux"), "--gtk-csd needs --expect-title", fixed = TRUE)
-  expect_error(smoke_args(c("--strategy", "system", "--gtk-csd", "--expect-title", "x"), "linux"),
-               "--same-window-size and --gtk-csd need --launch run", fixed = TRUE)
+               "--same-window-size and --wayland need --launch run", fixed = TRUE)
+  wayland <- c(run, "--wayland")
+  expect_true(smoke_args(wayland, "linux")$wayland)
+  expect_error(smoke_args(wayland, "mac"), "--wayland works on Linux only", fixed = TRUE)
+  expect_error(smoke_args(c(wayland, "--expect-title", "x", "--click-at", "1,1"), "linux"),
+               "--wayland takes no --click-at or --key", fixed = TRUE)
+  expect_error(smoke_args(c("--strategy", "system", "--wayland"), "linux"),
+               "--same-window-size and --wayland need --launch run", fixed = TRUE)
 })
 test_that("smoke_window_size reads the size the app saved", {
   home <- withr::local_tempdir()
@@ -371,12 +372,26 @@ test_that("a window that grows or shrinks between launches fails", {
 })
 test_that("GTK's own title bar must be on the display and not in the saved size", {
   saved <- c(width = 1200, height = 800)
-  expect_equal(smoke_gtk_csd_failures(c(width = 1200, height = 846), saved), character(0))
+  expect_equal(smoke_wayland_failures(c(width = 1200, height = 846), saved), character(0))
   # No title bar was drawn, or the app saved the whole window's size.
   for (size in list(saved, c(width = 1200, height = 846))) {
-    expect_match(smoke_gtk_csd_failures(size, size), "the saved size counts GTK's title bar, or GTK drew none", fixed = TRUE)
+    expect_match(smoke_wayland_failures(size, size), "the saved size counts GTK's title bar, or GTK drew none", fixed = TRUE)
   }
-  expect_equal(smoke_gtk_csd_failures(saved, NULL), character(0))
+  expect_equal(smoke_wayland_failures(saved, NULL), character(0))
+  expect_equal(smoke_wayland_failures(NULL, saved),
+               "the app's window said no size to the Wayland display")
+})
+test_that("smoke_wayland_size reads the window's last size from libwayland's lines", {
+  lines <- c(
+    "[1234567.890]  -> xdg_wm_base@9.get_xdg_surface(new id xdg_surface@33, wl_surface@32)",
+    "[1234568.001]  -> xdg_surface@33.set_window_geometry(26, 23, 1200, 837)",
+    "[shinytauri] title set_window_geometry",
+    "[1234599.120]  -> xdg_surface@33.set_window_geometry(0, 0, 1200, 847)"
+  )
+  expect_equal(smoke_wayland_size(lines), c(width = 1200, height = 847))
+  expect_null(smoke_wayland_size(lines[c(1, 3)]))
+  expect_equal(smoke_is_wayland_line(lines), c(TRUE, TRUE, FALSE, TRUE))
+  expect_false(any(smoke_is_wayland_line(c("[2026-12-14T04:39:36.439Z] [INFO] App starting", "[ 12.5] x"))))
 })
 test_that("smoke_log_failures names each pattern no line of the log matches", {
   dir <- withr::local_tempdir()
@@ -973,30 +988,6 @@ test_that("smoke_real_click finds the window, then moves there and clicks with a
   click <- smoke_real_click("no window has this title 7f3a", c(x = 1, y = 1), wait = 1)
   expect_match(click$error, "no visible window titled 'no window has this title 7f3a' within 1 s", fixed = TRUE)
   expect_lt(as.numeric(difftime(Sys.time(), began, units = "secs")), 5)
-})
-test_that("smoke_shown_size reads the window's size on the display", {
-  works <- list(
-    search = answer("4194307\n"),
-    getwindowgeometry = answer("Window 4194307\n  Position: 0,0 (screen: 0)\n  Geometry: 1200x846\n")
-  )
-  x <- fake_xdotool(works)
-  shown <- smoke_shown_size("R Shiny System", wait = 3, run = x$run)
-  expect_null(shown$error)
-  expect_equal(shown$size, c(width = 1200, height = 846))
-  expect_equal(x$seen$calls, list(
-    c("search", "--sync", "--onlyvisible", "--name", "^R Shiny System$"),
-    c("getwindowgeometry", "4194307")
-  ))
-
-  x <- fake_xdotool(modifyList(works, list(search = answer(status = -9L, timeout = TRUE))))
-  shown <- smoke_shown_size("R Shiny System", wait = 3, run = x$run)
-  expect_null(shown$size)
-  expect_equal(shown$error, "no visible window titled 'R Shiny System' within 3 s")
-
-  x <- fake_xdotool(modifyList(works, list(getwindowgeometry = answer(status = 1L, stderr = "BadWindow\n"))))
-  shown <- smoke_shown_size("R Shiny System", wait = 3, run = x$run)
-  expect_null(shown$size)
-  expect_equal(shown$error, "xdotool gave no size for window 4194307 (exit 1): BadWindow")
 })
 test_that("the real key focuses the window, then presses", {
   works <- list(search = answer("4194307\n"), windowfocus = answer(), key = answer())

@@ -50,7 +50,7 @@ SMOKE_LAUNCH_SPECS <- c("expect_line", "expect_no_line")
 
 # The options that take no value; each is TRUE when given.
 SMOKE_SWITCHES <- c("kill_container", "probe_download", "second_launch",
-                    "same_window_size", "gtk_csd")
+                    "same_window_size", "wayland")
 
 # The files the IPC probe downloads under --probe-download: its
 # downloadButton's and its downloadLink's.
@@ -71,7 +71,7 @@ smoke_args <- function(args, os = NULL) {
     home = NULL, answers = NULL, prefs = NULL,
     expect_line = NULL, expect_no_line = NULL, expect_log = NULL,
     engine = "docker", kill_container = FALSE, probe_download = FALSE,
-    second_launch = FALSE, same_window_size = FALSE, gtk_csd = FALSE,
+    second_launch = FALSE, same_window_size = FALSE, wayland = FALSE,
     out = "smoke-out", timeout = 120
   )
   i <- 1L
@@ -136,19 +136,19 @@ smoke_args <- function(args, os = NULL) {
            "that matches it", call. = FALSE)
     }
   }
-  if ((opts$same_window_size || opts$gtk_csd) && opts$launch != "run") {
+  if ((opts$same_window_size || opts$wayland) && opts$launch != "run") {
     # A bundle saves the window's size in the real home.
-    stop("--same-window-size and --gtk-csd need --launch run", call. = FALSE)
+    stop("--same-window-size and --wayland need --launch run", call. = FALSE)
   }
   if (opts$same_window_size && opts$launches < 2) {
     stop("--same-window-size needs --launches 2 or more", call. = FALSE)
   }
-  if (opts$gtk_csd && !identical(os, "linux")) {
-    stop("--gtk-csd works on Linux only", call. = FALSE)
+  if (opts$wayland && !identical(os, "linux")) {
+    stop("--wayland works on Linux only", call. = FALSE)
   }
-  if (opts$gtk_csd && is.null(opts$expect_title)) {
-    stop("--gtk-csd needs --expect-title: it finds the window by its title",
-         call. = FALSE)
+  if (opts$wayland && (!is.null(opts$click_at) || !is.null(opts$key))) {
+    # xdotool reaches X windows only.
+    stop("--wayland takes no --click-at or --key", call. = FALSE)
   }
   if (!is.null(opts$key)) {
     # xdotool sends the key, as it does the click.
@@ -348,12 +348,34 @@ smoke_window_size_failures <- function(size, first) {
           paste(size, collapse = "x"), paste(first, collapse = "x"))
 }
 
-# Why a --gtk-csd launch fails: the window on the display, `shown`, must be
-# taller than the size the app saved, `saved`, by GTK's title bar. Either is
-# NULL when it could not be read, which fails the launch elsewhere.
-smoke_gtk_csd_failures <- function(shown, saved) {
-  if (is.null(shown) || is.null(saved) ||
-      shown[["height"]] > saved[["height"]]) {
+# The pattern of the line that libwayland prints under WAYLAND_DEBUG when the
+# window says which part of it is not shadow: x, y, width and height.
+WAYLAND_GEOMETRY <- "set_window_geometry\\((-?[0-9]+), (-?[0-9]+), ([0-9]+), ([0-9]+)\\)"
+
+# Whether each line is one of libwayland's under WAYLAND_DEBUG, such as
+# `[1234567.890]  -> wl_surface@33.commit()`.
+smoke_is_wayland_line <- function(lines) {
+  grepl("^\\[ *[0-9]+\\.[0-9]+\\] +(-> )?[a-z0-9_]+@[0-9]+\\.", lines, perl = TRUE)
+}
+
+# The window's last size on a Wayland display, with the title bar that GTK
+# draws and without its shadow, or NULL when no line gives one.
+smoke_wayland_size <- function(lines) {
+  hits <- regmatches(lines, regexec(WAYLAND_GEOMETRY, lines))
+  hits <- hits[lengths(hits) > 0L]
+  if (length(hits) == 0L) return(NULL)
+  last <- as.numeric(hits[[length(hits)]][4:5])
+  c(width = last[[1]], height = last[[2]])
+}
+
+# Why a --wayland launch fails: the window on the display, `shown`, must be
+# taller than the size the app saved, `saved`, by GTK's title bar. `saved` is
+# NULL when there is none, which fails the launch elsewhere.
+smoke_wayland_failures <- function(shown, saved) {
+  if (is.null(shown)) {
+    return("the app's window said no size to the Wayland display")
+  }
+  if (is.null(saved) || shown[["height"]] > saved[["height"]]) {
     return(character(0))
   }
   sprintf(paste("the window is %s on the display and its saved size is %s:",
@@ -575,29 +597,6 @@ smoke_find_window <- function(xdotool, title, wait) {
     }
   }
   list(ids = ids, why = why)
-}
-
-# The size on the X display of the visible window titled `title`, with the
-# title bar when GTK draws it: `size`, or NULL, and `error`, why there is
-# none, or NULL. `run` is processx::run; tests replace it.
-smoke_shown_size <- function(title, wait = CLICK_WAIT, run = processx::run) {
-  xdotool <- smoke_xdotool(run, wait)
-  found <- smoke_find_window(xdotool, title, wait)
-  if (!is.null(found$why)) {
-    return(list(size = NULL, error = found$why))
-  }
-  window <- found$ids[[1]]
-  got <- xdotool("getwindowgeometry", window)
-  size <- regmatches(got$stdout,
-                     regexec("Geometry: ([0-9]+)x([0-9]+)", got$stdout))[[1]]
-  if (length(size) == 0L) {
-    return(list(size = NULL, error = sprintf(
-      "xdotool gave no size for window %s (exit %s): %s", window, got$status,
-      smoke_one_line(got$stderr)
-    )))
-  }
-  list(size = c(width = as.numeric(size[[2]]), height = as.numeric(size[[3]])),
-       error = NULL)
 }
 
 # Click once at `point` (x and y in pixels from the window's top-left

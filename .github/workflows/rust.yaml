@@ -92,7 +92,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev \
             build-essential pkg-config file libayatana-appindicator3-dev \
-            librsvg2-dev libdbus-1-dev libgl1-mesa-dri xvfb patchelf xdotool
+            librsvg2-dev libdbus-1-dev libgl1-mesa-dri xvfb patchelf xdotool weston
 
       - uses: r-lib/actions/setup-r@v2
         with:
@@ -171,12 +171,12 @@ jobs:
           # large.
           smoke --strategy system --launch run --launches 2 --same-window-size --out "$SMOKE_OUT" \
             --expect-line '2:\[shinytauri\] window state: restored$' || status=1
-          # On Linux also where GTK draws the title bar itself, as on GNOME
-          # under Wayland: a saved size that counted it would make the
-          # window grow at each launch.
+          # On Linux also under Wayland, where GTK draws the title bar itself:
+          # a saved size that counted it would make the window grow at each
+          # launch.
           if [ "$RUNNER_OS" = "Linux" ]; then
             smoke --strategy system --launch run --launches 3 --same-window-size --out "$SMOKE_OUT" \
-              --gtk-csd --expect-title '^shinytauri R Shiny System$' \
+              --wayland \
               --expect-line '3:\[shinytauri\] window state: restored$' || status=1
           fi
           # The line comes only from a tray that was built.
