@@ -9,207 +9,198 @@ format:
     include-in-header: vignette-theme.html
 ---
 
-::: {.callout-warning title="Not yet updated for Tauri"}
-shinytauri is forked from shinyelectron, and this article still describes shinyelectron's Electron wrapper. The function names and settings are shinytauri's, but details such as Node.js, npm and electron-builder do not apply. All five strategies work in shinytauri, on the system the app is built on. The article will be rewritten for Tauri.
-:::
-
 ```{r}
 #| include: false
 library(shinytauri)
 ```
 
-The runtime strategy decides how your Shiny app actually runs inside the Electron shell. Five options, five tradeoffs. The right one depends on your audience, your package dependencies, and whether you can assume internet access on first launch.
+The runtime strategy decides what runs your Shiny app behind the window, and how it reaches the user's computer. There are five. The right one depends on your users, on the packages your app needs, and on whether there is a network the first time the app opens.
 
-All five strategies work with both `r-shiny` and `py-shiny`. `shinylive` is the default when you do not set one explicitly.
+All five work for R and Python apps, with one exception: R apps cannot use `bundled` or `auto-download` on Linux. `shinylive` is the default when you set none.
 
-Set the strategy either as the `runtime_strategy` argument to `export()` or as `build.runtime_strategy` in `_shinytauri.yml`. Function arguments override the config file, so passing `runtime_strategy = "bundled"` wins even if the config says something else.
+Set the strategy with the `runtime_strategy` argument of `export()`, or with `build.runtime_strategy` in `_shinytauri.yml`. The argument wins, so `runtime_strategy = "bundled"` applies whatever the file says.
 
-In a multi-app suite, each app may set its own `runtime_strategy`, subject to one rule: each language uses a single native strategy across the suite. See the [Multi-App Suites](multi-app-suites.html) guide.
+In a multi-app suite each app may set its own `runtime_strategy`, with one rule: each language uses a single native strategy across the suite. See the [Multi-App Suites](multi-app-suites.html) guide.
 
 ## Picking a strategy
 
-The matrix below lays out what each strategy includes in the exported bundle, what happens on first launch, and how the pieces fit together once the app is running. Start here if you want the shape of each option at a glance.
+Start with what each strategy puts in the app and what happens at the first launch.
 
-<figure><img class="only-light" src="../man/figures/strategy-comparison.svg" alt="Five-row matrix comparing the shinylive, bundled, auto-download, system, and container runtime strategies across three columns: what the exported package includes, what happens on first launch, and the running architecture. Shinylive includes an Electron plus WASM bundle, opens offline, and runs the app in the browser. Bundled includes Electron plus a portable R or Python runtime, opens offline, and starts the bundled runtime. Auto-download includes Electron plus a small downloader, fetches and caches the runtime on first launch, and then starts the cached runtime. System includes Electron only, finds Rscript or python3 on PATH at first launch, and starts the system runtime. Container includes Electron plus container config, pulls the configured image or builds the app's own and starts a container on first launch, and then talks to the containerized app over localhost." style="width: 100%;" /><img class="only-dark" src="../man/figures/strategy-comparison-dark.svg" alt="Five-row matrix comparing the shinylive, bundled, auto-download, system, and container runtime strategies across three columns: what the exported package includes, what happens on first launch, and the running architecture. Shinylive includes an Electron plus WASM bundle, opens offline, and runs the app in the browser. Bundled includes Electron plus a portable R or Python runtime, opens offline, and starts the bundled runtime. Auto-download includes Electron plus a small downloader, fetches and caches the runtime on first launch, and then starts the cached runtime. System includes Electron only, finds Rscript or python3 on PATH at first launch, and starts the system runtime. Container includes Electron plus container config, pulls the configured image or builds the app's own and starts a container on first launch, and then talks to the containerized app over localhost." style="width: 100%;" /><figcaption>The five runtime strategies side by side: what each one includes in the exported bundle, what happens on first launch, and how the pieces fit together at steady state.</figcaption></figure>
+<figure><img class="only-light" src="../man/figures/strategy-comparison.svg" alt="The shinylive, bundled, auto-download, system and container strategies side by side, with what each one puts in the app, what happens at the first launch, and what runs the app. Shinylive holds WebR or Pyodide, starts from its own files, and runs in the window. Bundled holds R or Python with the app's packages, starts from its own files, and runs that R or Python. Auto-download holds only the app, downloads R or Python at the first launch, and runs the downloaded copy. System holds only the app, finds the R or Python on the computer, and runs it. Container holds the app and its container settings, pulls or builds an image at the first launch, and runs the app in a container." style="width: 100%;" /><img class="only-dark" src="../man/figures/strategy-comparison-dark.svg" alt="The shinylive, bundled, auto-download, system and container strategies side by side, with what each one puts in the app, what happens at the first launch, and what runs the app. Shinylive holds WebR or Pyodide, starts from its own files, and runs in the window. Bundled holds R or Python with the app's packages, starts from its own files, and runs that R or Python. Auto-download holds only the app, downloads R or Python at the first launch, and runs the downloaded copy. System holds only the app, finds the R or Python on the computer, and runs it. Container holds the app and its container settings, pulls or builds an image at the first launch, and runs the app in a container." style="width: 100%;" /><figcaption>The five strategies side by side: what is in the app, what happens at the first launch, and what runs the app after that.</figcaption></figure>
 
-If you want to be walked through the choice one question at a time (packages, audience, system dependencies, internet access), follow the decision tree below. Each branch ends at the strategy that fits.
+The decision tree asks one question at a time: packages, users, system libraries, network.
 
-<figure><img class="only-light" src="../man/figures/runtime-decision.svg" alt="Flowchart with branching decisions. Top node asks if packages run in WebR or Pyodide; yes leads to Shinylive. No leads to whether the user has R or Python installed; yes leads to the system strategy. No leads to whether the app has complex system dependencies; yes leads to container. No leads to whether the user has internet on first launch; yes leads to auto-download, no leads to bundled." style="width: 100%;" /><img class="only-dark" src="../man/figures/runtime-decision-dark.svg" alt="Flowchart with branching decisions. Top node asks if packages run in WebR or Pyodide; yes leads to Shinylive. No leads to whether the user has R or Python installed; yes leads to the system strategy. No leads to whether the app has complex system dependencies; yes leads to container. No leads to whether the user has internet on first launch; yes leads to auto-download, no leads to bundled." style="width: 100%;" /><figcaption>Decision tree for picking a shinytauri runtime strategy. Start by asking whether your packages compile to WebAssembly; if not, walk through audience, system dependencies, and internet access to reach a strategy.</figcaption></figure>
+<figure><img class="only-light" src="../man/figures/runtime-decision.svg" alt="Decision tree with four questions. Do your packages run in WebR or Pyodide? Yes leads to shinylive. No leads to: do your users have R or Python? Yes leads to system. No leads to: does the app need system libraries that are hard to bundle? Yes leads to container. No leads to: are your users online at the first launch? Yes leads to auto-download, no leads to bundled." style="width: 100%;" /><img class="only-dark" src="../man/figures/runtime-decision-dark.svg" alt="Decision tree with four questions. Do your packages run in WebR or Pyodide? Yes leads to shinylive. No leads to: do your users have R or Python? Yes leads to system. No leads to: does the app need system libraries that are hard to bundle? Yes leads to container. No leads to: are your users online at the first launch? Yes leads to auto-download, no leads to bundled." style="width: 100%;" /><figcaption>Four questions that lead to a strategy. An R app on Linux cannot use <code>bundled</code> or <code>auto-download</code>.</figcaption></figure>
 
-Once you have narrowed it down, the table below compares the five strategies on the dimensions that usually drive the final call: how large the app is, what the first launch costs, and what the end user needs on their machine.
+The table compares the strategies on what usually decides.
 
-| | Shinylive | System | Bundled | Auto-download | Container |
+| | `shinylive` | `system` | `bundled` | `auto-download` | `container` |
 |--|-----------|--------|---------|---------------|-----------|
-| **App size** | 50 to 100 MB | ~5 MB | 150 to 300 MB | ~5 MB | ~5 MB |
-| **First launch** | Fast | Fast | Fast | Slow (downloads runtime) | Medium (pulls or builds image) |
-| **Offline support** | Full | Full | Full | First launch needs internet | First launch needs internet |
-| **User requirements** | None | R or Python installed | None | Internet on first run | Docker or Podman |
-| **Dependency isolation** | WebR/Pyodide sandbox | None | Full | Full | Full |
-| **Package compatibility** | Limited (WebR/Pyodide) | Complete | Complete | Complete | Complete |
-| **Linux support** | Yes | Yes | R: No; Python: Yes | R: No; Python: Yes | Yes |
+| **The user needs** | Nothing | R or Python | Nothing | A network at the first launch | Docker or Podman |
+| **First launch** | Nothing to download | Installs missing packages | Nothing to download | Downloads R or Python, installs packages | Pulls or builds an image |
+| **Works offline** | Yes | Once the packages are there | Yes | After the first launch | Once the image is there |
+| **R packages** | Those that WebR has | Any that installs on the user's computer | Any that installs at the build | Any that installs on the user's computer | Any that installs in the image |
+| **Python packages** | Those that Pyodide has, and pure Python ones | Those with a wheel | Those with a wheel | Those with a wheel | Any that installs in the image |
+| **Where packages go** | In the app | R: R's default library. Python: a virtual environment per app | In the app | As for `system` | In the image, or the container |
+| **R apps on Linux** | Yes | Yes | No | No | Yes |
+| **Python apps on Linux** | Yes | Yes | Yes | Yes | Yes |
+
+### Size, start and memory
+
+These were measured on macOS 27.2 with Apple silicon. "First plot" is the time from opening the app until its first plot shows, the median of 5 cold starts. The number in parentheses is shinyelectron's, which wraps apps in Electron. A dash means not measured. Windows and Linux were not measured.
+
+| App | First plot | Memory | Installer |
+|-----|-----------|--------|-----------|
+| R, `shinylive` | 7.7 s (5.4 s) | 538 MB (774 MB) | 60 MB (174 MB) |
+| Python, `shinylive` | 4.4 s (4.9 s) | 520 MB (628 MB) | 35 MB (150 MB) |
+| R, `system` | 1.9 s (2.0 s) | 334 MB (355 MB) | 5 MB (120 MB) |
+| R, `bundled` | - | - | 107 MB (227 MB) |
+| Python, `bundled`, a small app | - | - | 68 MB |
+| `auto-download`, `container` | - | - | 5 MB |
+
+An R app under `shinylive` starts slower here than in shinyelectron. The app's window is macOS's own web view, which runs WebAssembly more slowly than the Chromium that Electron brings. If the start of an R app matters more than its size, use `bundled`.
 
 ## Shinylive strategy
 
-Shinylive compiles your app to WebAssembly and runs it entirely in the browser. WebR handles R. Pyodide handles Python. Either way, no server-side process ever starts: the browser runs inside Electron and the whole thing runs without a real R or Python runtime.
+Shinylive runs your app as WebAssembly inside the window: WebR for R, Pyodide for Python. No R or Python process starts, and the user installs nothing.
 
-<figure><img class="only-light" src="../man/figures/strategy-shinylive.svg" alt="Three-column diagram for the shinylive strategy. Includes column shows the Electron shell containing a WebAssembly bundle (WebR or Pyodide) and static app assets. First launch column shows a green check badge labeled opens instantly, with notes that there is no download and no process to start. Running column shows the Electron window running Chromium with WebR or Pyodide executing the app client-side and no R or Python process behind it." style="width: 100%;" /><img class="only-dark" src="../man/figures/strategy-shinylive-dark.svg" alt="Three-column diagram for the shinylive strategy. Includes column shows the Electron shell containing a WebAssembly bundle (WebR or Pyodide) and static app assets. First launch column shows a green check badge labeled opens instantly, with notes that there is no download and no process to start. Running column shows the Electron window running Chromium with WebR or Pyodide executing the app client-side and no R or Python process behind it." style="width: 100%;" /><figcaption>Shinylive includes an Electron shell with a WebAssembly bundle and static app assets, opens instantly offline, and runs the app client-side inside the browser window with no server process.</figcaption></figure>
+<figure><img class="only-light" src="../man/figures/strategy-shinylive.svg" alt="The shinylive strategy in three parts. In the app: WebR or Pyodide, and your app as static files. At the first launch: no download and no server process. While it runs: the app's window runs your code in WebR or Pyodide, and a small file server inside the app gives it the files." style="width: 100%;" /><img class="only-dark" src="../man/figures/strategy-shinylive-dark.svg" alt="The shinylive strategy in three parts. In the app: WebR or Pyodide, and your app as static files. At the first launch: no download and no server process. While it runs: the app's window runs your code in WebR or Pyodide, and a small file server inside the app gives it the files." style="width: 100%;" /><figcaption>A shinylive app holds WebR or Pyodide and your app's files, and runs your code inside its own window.</figcaption></figure>
 
-`shinylive` is the default strategy, so a bare call with no explicit strategy picks it automatically.
+`shinylive` is the default, so a call without a strategy uses it.
 
 ```{r}
 #| eval: false
-# Language autodetected from files in appdir; shinylive is the default strategy
-export(
-  appdir = "my-app",
-  destdir = "output"
-)
+# my-app holds app.R, my-py-app holds app.py
+export("my-app", "output")
+export("my-py-app", "output-py")
 
-# Equivalent, fully explicit
-export(
-  appdir = "my-app",
-  destdir = "output",
-  app_type = "r-shiny",
-  runtime_strategy = "shinylive"
-)
-
-# Python
-export(
-  appdir = "my-py-app",
-  destdir = "output",
-  app_type = "py-shiny",
-  runtime_strategy = "shinylive"
-)
+# The same, with everything named
+export("my-app", "output", app_type = "r-shiny", runtime_strategy = "shinylive")
+export("my-py-app", "output-py", app_type = "py-shiny", runtime_strategy = "shinylive")
 ```
 
 ### The export flow
 
-1. `export()` calls the `{shinylive}` R package (for R) or the `shinylive` CLI (for Python) to convert your app to static assets.
-2. The Electron app serves those assets over a local Express server with COOP and COEP headers. Those headers enable the `SharedArrayBuffer` that WebR needs.
-3. WebR or Pyodide boots inside the browser and runs your code.
+1. `export()` converts your app to static files: with the shinylive R package for an R app, and with the `shinylive` command of the Python package for a Python app. The packages that an R app uses must be installed on your computer.
+2. The app holds those files. While it runs, a small file server inside it offers them on `127.0.0.1`, at a port the system picks, with the headers (COOP and COEP) that a browser wants before a page may share memory between threads.
+3. WebR or Pyodide starts in the window and runs your code.
 
 ### Tradeoffs
 
-You pay for zero runtime management in app size (around 50 to 100 MB on disk for R, a bit less for Python) and in a slower first paint while WebR or Pyodide boots. Package compatibility is the real catch: anything with C or Fortran needs a WebR-compatible build, and Python packages must exist in Pyodide. In exchange, the end user installs nothing, the same build runs identically on Windows, macOS, and Linux, and there is no native child process to crash or clean up.
+WebR or Pyodide has to load at every launch, 4 to 8 seconds in the table above. Packages are the other limit. An R package needs a WebAssembly build in WebR's repository. A Python package has to be part of Pyodide, or be pure Python: one that `requirements.txt` names and Pyodide lacks is downloaded from PyPI at every launch, so that app needs a network.
 
-Start here whenever your dependencies allow it. Only move to a native strategy when a package actually fails to load in the browser.
+In exchange there is nothing to install, no process to clean up, and the app works the same way on all three systems apart from the web view. From macOS 27 on, R apps have limits of their own: the window does not react while R computes, and `readline()`, `browser()` and `webr::eval_js(await = TRUE)` fail. Python apps have none of these limits.
+
+Start here when your packages allow it, and move to another strategy when one of them does not run in WebR or Pyodide.
 
 ## System strategy
 
-The system strategy assumes R or Python is already installed. The Electron app starts `Rscript` or `python3` from the user's `PATH`.
+The system strategy uses the R or Python that is already on the user's computer.
 
-<figure><img class="only-light" src="../man/figures/strategy-system.svg" alt="Three-column diagram for the system strategy. Includes column shows the Electron shell with app source and an amber dashed box noting no runtime is embedded. First launch column shows two outcomes: Found, which starts the runtime and continues, or Missing, which raises a clear error with install instructions. Running column shows the Electron window connecting over localhost to the user's own Rscript or python3 started from PATH." style="width: 100%;" /><img class="only-dark" src="../man/figures/strategy-system-dark.svg" alt="Three-column diagram for the system strategy. Includes column shows the Electron shell with app source and an amber dashed box noting no runtime is embedded. First launch column shows two outcomes: Found, which starts the runtime and continues, or Missing, which raises a clear error with install instructions. Running column shows the Electron window connecting over localhost to the user's own Rscript or python3 started from PATH." style="width: 100%;" /><figcaption>System includes only the Electron shell and app source, locates Rscript or python3 on PATH at launch (failing with a clear message if missing), and starts the user's own runtime to serve Shiny over localhost.</figcaption></figure>
+<figure><img class="only-light" src="../man/figures/strategy-system.svg" alt="The system strategy in three parts. In the app: your app's files, and no R or Python. At the first launch: the app finds R or Python and starts it, or shows an error screen that says what is missing. While it runs: the window shows the Shiny server that the computer's own R or Python runs on 127.0.0.1." style="width: 100%;" /><img class="only-dark" src="../man/figures/strategy-system-dark.svg" alt="The system strategy in three parts. In the app: your app's files, and no R or Python. At the first launch: the app finds R or Python and starts it, or shows an error screen that says what is missing. While it runs: the window shows the Shiny server that the computer's own R or Python runs on 127.0.0.1." style="width: 100%;" /><figcaption>A system app holds only your app's files, and starts the R or Python that is on the user's computer.</figcaption></figure>
 
 ```{r}
 #| eval: false
-export(
-  appdir = "my-app",
-  destdir = "output",
-  runtime_strategy = "system"
-)
+export("my-app", "output", runtime_strategy = "system")        # app.R
+export("my-py-app", "output-py", runtime_strategy = "system")  # app.py
 ```
 
 ### The launch flow
 
-1. `export()` packages your app files into the Electron project. No runtime is embedded.
-2. At launch, the Electron backend (`native-r.js` or `native-py.js`) starts `Rscript` or `python3` as a child process.
-3. That child starts the Shiny server. Electron connects to it.
+1. `export()` puts your app's files in the app, with the list of its packages. No R or Python goes with them.
+2. At launch the app looks for `Rscript`, or for `python3` or `python`, on the `PATH` and then in the usual places: `Program Files` on Windows, the R and Python frameworks and Homebrew on macOS, `/opt/R` and `/usr/local/bin` on Linux.
+3. It checks the version. R has to be 4.4.0 or newer, and Python 3.9 or newer. An older one ends the start with a message that names the version found and the version needed.
+4. It installs the app's packages that are missing: for R into R's default library, or the one that `dependencies.r.lib_path` names, and for Python into a virtual environment of the app's own, `~/.shinytauri/venvs/<slug>`. Python packages are installed from wheels only.
+5. It starts your app on `127.0.0.1` and shows it in the window.
 
-Before starting it, the backend checks the resolved runtime version. On the end user's machine, the system strategy requires R 4.4.0 or newer for R apps, or Python 3.9 or newer for Python apps. If the user's runtime is older, the app stops at launch with a clear message naming the version found and the version required, instead of failing later with an opaque error. This end-user floor is lower than the R 4.5.0 or newer that shinytauri itself needs on the build machine where you run `export()`. The packaged app never loads shinytauri, so it does not pass that requirement on to end users.
+The version limit is for your users. Your own computer, where you run `export()`, needs R 4.5.0 or newer, for a Python app too. The app never loads shinytauri.
+
+With `lifecycle.prompt_before_install` the app asks before it installs packages, and with `lifecycle.prompt_runtime_version` it lets the user choose among several R or Python versions. See [Customizations](customizations.html).
 
 ### Tradeoffs
 
-System gives you the smallest possible build: the Electron shell, your app, and nothing else. There is no download, no container engine, no runtime embedding. Whatever R or Python the user has already installed is what runs.
+The installer is as small as it gets, and the app uses the R or Python that its user maintains.
 
-The cost is that the end user must have a working R or Python on `PATH`, and different users may be running different versions of your package dependencies. Reach for `system` for internal tools distributed to developers or data scientists who already have the language installed, or for your own local development loop.
+The user must have one, and each user may have another version of R, Python and your packages. Use `system` for colleagues who already work in R or Python, and to try your app while you write it.
 
 ## Bundled strategy
 
-Bundled embeds a complete portable R or Python runtime inside the Electron app at build time. The user needs nothing beyond the app itself.
+A bundled app holds a portable R or Python with all the app's packages. The user needs nothing else, and no network.
 
-Think of it as a laptop that comes with the OS pre-installed: heavy download, then everything works offline. Auto-download (the next section) is the other extreme: a setup script that fetches the OS on first boot.
-
-<figure><img class="only-light" src="../man/figures/strategy-bundled.svg" alt="Three-column diagram for the bundled strategy. Includes column shows the Electron shell containing a portable runtime under runtime/ with a private package library, plus the app source. First launch column shows a green check badge noting the app opens instantly with no download because the runtime is already on disk. Running column shows the Electron window connecting over localhost to a bundled Rscript or python3 started as a child process from the packaged runtime/ directory." style="width: 100%;" /><img class="only-dark" src="../man/figures/strategy-bundled-dark.svg" alt="Three-column diagram for the bundled strategy. Includes column shows the Electron shell containing a portable runtime under runtime/ with a private package library, plus the app source. First launch column shows a green check badge noting the app opens instantly with no download because the runtime is already on disk. Running column shows the Electron window connecting over localhost to a bundled Rscript or python3 started as a child process from the packaged runtime/ directory." style="width: 100%;" /><figcaption>Bundled includes the Electron shell together with a portable R or Python runtime and the app source, opens instantly offline, and runs by starting the bundled Rscript or python3 from the packaged runtime/ directory.</figcaption></figure>
+<figure><img class="only-light" src="../man/figures/strategy-bundled.svg" alt="The bundled strategy in three parts. In the app: a portable R or Python with the app's packages, and your app's files. At the first launch: no download and nothing to install. While it runs: the window shows the Shiny server that the bundled R or Python runs on 127.0.0.1." style="width: 100%;" /><img class="only-dark" src="../man/figures/strategy-bundled-dark.svg" alt="The bundled strategy in three parts. In the app: a portable R or Python with the app's packages, and your app's files. At the first launch: no download and nothing to install. While it runs: the window shows the Shiny server that the bundled R or Python runs on 127.0.0.1." style="width: 100%;" /><figcaption>A bundled app holds a portable R or Python, its packages and your app's files, and runs the app with them.</figcaption></figure>
 
 ```{r}
 #| eval: false
-export(
-  appdir = "my-app",
-  destdir = "output",
-  runtime_strategy = "bundled"
-)
+export("my-app", "output", runtime_strategy = "bundled")        # app.R
+export("my-py-app", "output-py", runtime_strategy = "bundled")  # app.py
 ```
 
 ### The build flow
 
-1. During `export()`, shinytauri downloads a portable runtime and writes it into the Electron project's `runtime/` directory.
-2. Your app dependencies are installed into that runtime's library.
-3. For R, package test suites and R's own tests, manuals, and news are then removed to keep the installer smaller. Set `dependencies.r.prune: false` in `_shinytauri.yml` to keep them; see [Pruning the bundled R runtime](configuration.html#pruning-the-bundled-r-runtime).
-4. At launch, the Electron backend uses the bundled `Rscript` or `python3` instead of anything on the user's system.
+1. `export()` downloads a portable R or Python, or takes it from shinytauri's cache, and copies it into the app.
+2. It installs your app's packages into that copy. Python packages are installed from wheels only, so a package that PyPI offers only as source code stops the build.
+3. For R it then removes the packages' tests and R's own tests, manuals and news, to make the installer smaller. `dependencies.r.prune: false` keeps them. See [Pruning the bundled R runtime](configuration.html#pruning-the-bundled-r-runtime).
+4. At launch the app starts its own R or Python and no other.
 
 ### Local R packages
 
-An R app that needs packages from outside a repository, such as your own in-house packages, can list their source folders or `.tar.gz` source tarballs under `dependencies.r.local_packages` in `_shinytauri.yml`. Only the bundled strategy supports this. Relative paths resolve against the app directory. In a multi-app suite they resolve against the suite root, and only the root `_shinytauri.yml` is read. Each source folder is first built into a tarball with the bundled R's `R CMD build`. The packages then install into the bundled library after the repository packages, in dependency order among themselves, and each must load in a fresh R session or the build stops. `Remotes:` fields are not read. The [Configuration Guide](configuration.html#local-r-packages) covers the details.
+An R app can use packages that are in no repository, such as your own. List their source folders or `.tar.gz` files under `dependencies.r.local_packages`. Only the bundled strategy supports this. See [Local R packages](configuration.html#local-r-packages) for the rules.
+
+There is no such setting for Python apps.
 
 ### Tradeoffs
 
-Bundled gets you full native package compatibility with zero dependencies on the end user's machine, and the app works offline from the very first launch. The price is a much larger installer (150 to 300 MB depending on runtime and packages) and a longer build because the runtime has to be downloaded and populated with packages during `export()`.
+The app works offline from the first launch with every package that can be installed for it, and each user runs the versions that you tested. The installer is larger, and `export()` takes longer, as it downloads the runtime and installs the packages.
 
-The one platform hole is Linux. Portable R is unavailable there today, so an R app targeting Linux has to fall back to `system` or `container`. Python apps can bundle on every platform.
+Portable R has no Linux build, so an R app for Linux uses `shinylive`, `system` or `container`. Python apps can be bundled on all three systems.
 
-Choose bundled for public-facing apps when you cannot assume internet on first launch and the end user probably does not have R or Python installed.
+Use `bundled` for an app that you give to the public, or wherever you cannot count on a network at the first launch.
 
 ## Auto-download strategy
 
-Auto-download is the compromise between `system` and `bundled`. The installer stays small because the app includes no runtime, and the end user needs nothing pre-installed because the runtime arrives on first launch. After that, every launch uses a cached copy on disk.
+An auto-download app holds no R or Python, but the address of one. It downloads it at the first launch and keeps it.
 
-<figure><img class="only-light" src="../man/figures/strategy-auto-download.svg" alt="Three-column diagram for the auto-download strategy. Includes column shows the Electron shell with app source and a downloader module (runtime-downloader.js), with no runtime embedded. First launch column shows three numbered steps: check cache directory, download portable runtime, extract and install packages, with the cache path noted as tilde slash dot shinytauri slash runtimes. Running column shows the Electron window connecting over localhost to a cached Rscript or python3 started from the runtimes directory that is shared across all shinytauri apps." style="width: 100%;" /><img class="only-dark" src="../man/figures/strategy-auto-download-dark.svg" alt="Three-column diagram for the auto-download strategy. Includes column shows the Electron shell with app source and a downloader module (runtime-downloader.js), with no runtime embedded. First launch column shows three numbered steps: check cache directory, download portable runtime, extract and install packages, with the cache path noted as tilde slash dot shinytauri slash runtimes. Running column shows the Electron window connecting over localhost to a cached Rscript or python3 started from the runtimes directory that is shared across all shinytauri apps." style="width: 100%;" /><figcaption>Auto-download includes the Electron shell, the app source, and a downloader module but no runtime; on first launch it checks the local cache, downloads a portable runtime, and installs packages, then later launches start the cached runtime shared across shinytauri apps.</figcaption></figure>
+<figure><img class="only-light" src="../man/figures/strategy-auto-download.svg" alt="The auto-download strategy in three parts. In the app: your app's files, and the address of the R or Python to download. At the first launch: download R or Python, check and unpack it, then install the app's packages. While it runs: the window shows the Shiny server that the downloaded R or Python runs on 127.0.0.1, from the folder ~/.shinytauri/runtimes." style="width: 100%;" /><img class="only-dark" src="../man/figures/strategy-auto-download-dark.svg" alt="The auto-download strategy in three parts. In the app: your app's files, and the address of the R or Python to download. At the first launch: download R or Python, check and unpack it, then install the app's packages. While it runs: the window shows the Shiny server that the downloaded R or Python runs on 127.0.0.1, from the folder ~/.shinytauri/runtimes." style="width: 100%;" /><figcaption>An auto-download app fetches R or Python at its first launch and keeps it in <code>~/.shinytauri/runtimes/</code>, where later launches find it.</figcaption></figure>
 
 ```{r}
 #| eval: false
-export(
-  appdir = "my-app",
-  destdir = "output",
-  runtime_strategy = "auto-download"
-)
+export("my-app", "output", runtime_strategy = "auto-download")        # app.R
+export("my-py-app", "output-py", runtime_strategy = "auto-download")  # app.py
 ```
 
 ### The launch flow
 
-1. `export()` packages the app without a runtime and includes the `runtime-downloader.js` backend.
-2. On first launch, the downloader checks a local cache directory. If it finds no runtime, it downloads a portable build, verifies it against the SHA-256 checksum recorded in the runtime manifest at build time, and extracts it.
-3. The runtime is cached per-user at `~/.shinytauri/runtimes/` on all platforms.
-4. Subsequent launches skip the download and reuse the cached runtime.
+1. `export()` writes the address of the portable R or Python into the app, with its SHA-256 checksum when the publisher gives one.
+2. At the first launch the app looks for that version in `~/.shinytauri/runtimes/`. If it is not there, the app downloads it, compares the checksum and unpacks it. The startup screen shows the progress.
+3. It installs the app's packages, as the system strategy does: for R into R's default library, or the one that `dependencies.r.lib_path` names, and for Python into a virtual environment of the app's own.
+4. Later launches use what is there.
 
-The download sources are the same ones bundled uses: portable-r for R, python-build-standalone for Python. Downloads are SHA-256 verified before extraction; see [Security Considerations](security.html) for details.
+Portable R comes from the portable-r project and portable Python from python-build-standalone, the same builds that `bundled` uses. See [Security Considerations](security.html#downloads) for how a download is checked.
 
 ### Tradeoffs
 
-Auto-download wins on download size (essentially the Electron shell plus your app) and on package compatibility, since the user ends up with a real R or Python behind the window. The cached runtime is shared across every shinytauri app installed on the same machine, so the cost amortizes after the first install.
+The installer stays small, the app runs on a real R or Python, and the user installs nothing. Apps that use the same version of R or Python share one download.
 
-The price lands on first-launch UX. The user sees a progress screen while the runtime downloads, and offline first-runs do not work at all. Same Linux limitation as bundled: no portable R there today.
+The price is the first launch, which needs a network and waits for the download and the packages. Without a network the app says so and stops. R apps have the same limit on Linux as with `bundled`.
 
-This is the middle ground when download size matters (a GitHub release, a landing-page link) and you can reasonably assume the user has internet the first time they open the app.
+Use it when the size of the download matters and your users are online the first time they open the app.
 
 ## Container strategy
 
-The container strategy runs your Shiny app inside a Docker or Podman container. The Electron shell talks to the containerized app over a local port.
+A container app runs inside Docker or Podman, and the window shows the Shiny server in the container.
 
-<figure><img class="only-light" src="../man/figures/strategy-container.svg" alt="Three-column diagram for the container strategy. Includes column shows the Electron shell with the app source and container configuration (engine, image, tag from _shinytauri.yml plus container.js), with the container image pulled or built later rather than included. First launch column shows three numbered steps: detect Docker or Podman, pull the configured image if pull_on_start is true or build the app's own image, and start container with a mapped port, plus a note that Docker or Podman is required. Running column shows the Electron window connecting over localhost on a mapped host port into a Docker or Podman container holding R or Python with system dependencies, which is stopped on window close." style="width: 100%;" /><img class="only-dark" src="../man/figures/strategy-container-dark.svg" alt="Three-column diagram for the container strategy. Includes column shows the Electron shell with the app source and container configuration (engine, image, tag from _shinytauri.yml plus container.js), with the container image pulled or built later rather than included. First launch column shows three numbered steps: detect Docker or Podman, pull the configured image if pull_on_start is true or build the app's own image, and start container with a mapped port, plus a note that Docker or Podman is required. Running column shows the Electron window connecting over localhost on a mapped host port into a Docker or Podman container holding R or Python with system dependencies, which is stopped on window close." style="width: 100%;" /><figcaption>Container includes the Electron shell with the app source and container config; on first launch it detects Docker or Podman, pulls the configured image or builds the app's own, and starts a container. At steady state, Electron talks to the containerized Shiny app over a mapped localhost port and stops the container when the window closes.</figcaption></figure>
+<figure><img class="only-light" src="../man/figures/strategy-container.svg" alt="The container strategy in three parts. In the app: your app's files and the container settings. At the first launch: find Docker or Podman, pull or build the image, then start the container. While it runs: the window shows the Shiny server inside the container, through a port on 127.0.0.1, and quitting the app stops and removes the container." style="width: 100%;" /><img class="only-dark" src="../man/figures/strategy-container-dark.svg" alt="The container strategy in three parts. In the app: your app's files and the container settings. At the first launch: find Docker or Podman, pull or build the image, then start the container. While it runs: the window shows the Shiny server inside the container, through a port on 127.0.0.1, and quitting the app stops and removes the container." style="width: 100%;" /><figcaption>A container app pulls or builds its image at the first launch, then shows the Shiny server that runs in the container.</figcaption></figure>
 
 ```{r}
 #| eval: false
-export(
-  appdir = "my-app",
-  destdir = "output",
-  runtime_strategy = "container"
-)
+export("my-app", "output", runtime_strategy = "container")        # app.R
+export("my-py-app", "output-py", runtime_strategy = "container")  # app.py
 ```
 
-Configure the engine and image in `_shinytauri.yml`:
+Without further settings the app builds its own image at the first launch. To use an image that you publish, name it in `_shinytauri.yml`:
 
 ```yaml
 build:
-  type: "r-shiny"
   runtime_strategy: "container"
 
 container:
@@ -221,40 +212,38 @@ container:
 
 ### The launch flow
 
-1. `export()` packages the app and includes the `container.js` backend.
-2. At launch, Electron detects Docker or Podman.
-3. It pulls the configured image if `pull_on_start` is true, or, for an app without `container.image`, builds the app's own image from the Dockerfile inside it. Then it starts a container with the app directory mounted.
-4. The Shiny server runs inside the container. Electron connects to the exposed port.
-5. When the Electron window closes, the container is stopped and removed.
+1. `export()` puts your app's files in the app, with the container settings and, without `container.image`, a Dockerfile.
+2. At launch the app finds the engine that `container.engine` names, and checks that it answers.
+3. It pulls your image, or builds the app's own image the first time.
+4. It starts a container with a copy of the app's files in it, and shows the server in the window.
+5. When the app quits, it stops and removes the container. The image stays.
+
+The [Container Strategy](container-strategy.html) guide has the details.
 
 ### Tradeoffs
 
-Containers buy you OS-level isolation rather than just package-level, which is the right answer for apps with complex system dependencies (C libraries, database drivers, geospatial tools) that are awkward or impossible to bundle portably. Reproducibility is exact across machines.
+A container brings a whole system along, so it suits apps that need system libraries which are hard to bundle: database drivers, geospatial tools, C libraries. Every user runs the same image.
 
-In return, the end user must have Docker or Podman installed and running, first launch can be slow while the image is pulled or built, and images tend to be large. Docker Desktop also requires a commercial license at larger organizations.
-
-Reach for containers when the dependencies demand it, or when your team already distributes software this way.
+The user has to install Docker or Podman and have it running, the first launch waits for the image, and images take 1 to 2 GB each. Docker Desktop needs a paid subscription in larger organizations.
 
 ## Platform considerations
 
-Most strategy choices are platform-neutral, but a few constraints are worth calling out before you commit to a build target.
-
 ### Portable runtime coverage
 
-Portable R comes from the [portable-r](https://github.com/portable-r) project. It covers Windows (x64 and aarch64) and macOS (arm64 and x86_64), and includes Rtools on Windows so the user does not install R separately. There is no portable-r Linux build today, which is why `bundled` and `auto-download` are unavailable for R apps on Linux. Use `system` or `container` for Linux R targets.
-
-Portable Python comes from [python-build-standalone](https://github.com/astral-sh/python-build-standalone) by Astral and covers all three platforms. Python apps can use every strategy everywhere.
+Portable R comes from the [portable-r](https://github.com/portable-r) project, with builds for macOS and Windows, on x64 and arm64. Portable Python comes from [python-build-standalone](https://github.com/astral-sh/python-build-standalone), with builds for macOS, Windows and Linux.
 
 ### Cross-platform builds
 
-The `bundled` and `auto-download` strategies each embed a single platform-specific runtime (or a manifest pointing to one) at export time and abort when more than one platform or architecture is requested. To build installers for Windows, macOS, and Linux from one machine, use `system`, `container`, or `shinylive` on a Mac, since macOS apps build only on macOS, or build each platform separately. The [GitHub Actions](github-actions.html) vignette shows how to fan out per-platform builds across matrix runners in CI.
+Tauri builds an app only for the system it runs on, whatever the strategy. A Mac builds macOS apps, a Windows computer Windows apps, and a Linux computer Linux apps. `export()` stops when `platform` names another system. To release for several systems, build on each: the [GitHub Actions](github-actions.html) article shows how to do that without owning the computers.
+
+On one system you can build for more than one architecture, except with `bundled` and `auto-download`, which hold or name the R or Python of one architecture. Export those once for each.
 
 ### macOS code signing
 
-`bundled` and `auto-download` embed or download a runtime that may need re-signing for macOS notarization. Pass `sign = TRUE` to `export()` and set up your signing credentials; see the [Code Signing](code-signing.html) vignette for specifics.
+Apple wants every program and library inside a signed app to be signed. With `sign = TRUE` and the `bundled` strategy, shinytauri signs the bundled R or Python too. An `auto-download` app fetches its R or Python after the signing, so that copy keeps the signatures of its publisher. See [Code Signing](code-signing.html).
 
 ## Next steps
 
-- **[Container Strategy](container-strategy.html)**: Docker and Podman setup, custom Dockerfiles, platform-specific issues.
-- **[Code Signing and Distribution](code-signing.html)**: macOS notarization, Windows SmartScreen, signing credentials.
-- **[Security Considerations](security.html)**: Electron's security model, secure defaults, common pitfalls.
+- **[Container Strategy](container-strategy.html)**: Docker and Podman setup, your own Dockerfiles, problems per system.
+- **[Code Signing and Distribution](code-signing.html)**: certificates, notarization, and what your users see.
+- **[Security Considerations](security.html)**: what the app's page may do, how downloads are checked, where secrets belong.
