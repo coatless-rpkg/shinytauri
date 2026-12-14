@@ -456,7 +456,8 @@ abort_signing_tool <- function(tool, hint, call = rlang::caller_env()) {
 #' the session's temporary folder. On macOS the certificate goes into a
 #' temporary keychain there ([create_signing_keychain()]), so that both R and
 #' Tauri find its identity. Call [close_signing()] when the build ends,
-#' however it ends.
+#' however it ends. A build that was killed could not, so on macOS this first
+#' removes what such a build left ([remove_leftover_keychains()]).
 #'
 #' @param signing List from [resolve_signing()], or `NULL` for an unsigned
 #'   build.
@@ -468,9 +469,12 @@ open_signing <- function(signing, verbose = TRUE) {
   if (is.null(signing)) {
     return(NULL)
   }
+  if (signing$platform == "mac") {
+    remove_leftover_keychains()
+  }
   if (!is.null(signing$certificate)) {
     opened <- FALSE
-    signing$dir <- tempfile("shinytauri-signing-")
+    signing$dir <- tempfile(sprintf("shinytauri-signing-%d-", Sys.getpid()))
     on.exit(if (!opened) close_signing(signing), add = TRUE)
     dir.create(signing$dir, mode = "0700")
     if (!is.null(signing$certificate$bytes)) {
@@ -522,7 +526,7 @@ close_signing <- function(signing) {
     remove_signing_keychain(signing$keychain)
   }
   if (!is.null(signing$dir)) {
-    unlink(signing$dir, recursive = TRUE)
+    unlink(signing$dir, recursive = TRUE, expand = FALSE)
   }
   invisible(NULL)
 }

@@ -530,10 +530,10 @@ test_that("a signed Windows build copies the script and keeps the certificate ou
   expect_true(file.exists(file.path(out, "src-tauri", "sign-windows.ps1")))
   call <- build_call(rec)
   expect_equal(call$env[["SHINYTAURI_SIGN_PASSWORD"]], "hunter2-win")
+  expect_equal(call$env[["SHINYTAURI_SIGN_DESCRIPTION"]], "Demo App")
   expect_equal(call$env[["TAURI_CLI_VERBOSITY"]], "0")
   expect_false("WIN_CSC_LINK" %in% names(call$env))
   # The decoded certificate is gone once the build ends.
-  expect_equal(call$env[["SHINYTAURI_SIGN_DESCRIPTION"]], "Demo App")
   expect_false(file.exists(call$env[["SHINYTAURI_SIGN_CERTIFICATE"]]))
 
   expect_no_secret(all_text(out, c(messages = paste(texts, collapse = ""),

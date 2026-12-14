@@ -10,7 +10,9 @@ find_macho_files(dir)
 \item{dir}{Character. The folder, searched with its subfolders.}
 }
 \value{
-\code{list(libraries, programs)}, the paths of each, the deepest first.
+Data frame with \code{path}, \code{depth}, the number of folders above, and
+\code{program}, which is \code{FALSE} for a library. The deepest come first, and at
+each depth the libraries.
 }
 \description{
 Links are left out, since the file that each one points to is found too.
