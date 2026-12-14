@@ -5,23 +5,40 @@
 //
 // webR starts R with `new Worker('.../webr-worker.js')`. This gives it an
 // object that behaves like that worker and runs the script in a hidden frame
-// of the page. A page may not wait for a message, so webR has to use its
-// message channel, which it does when the page is not cross-origin isolated.
-// Every other worker, Pyodide's too, stays as it is. While R computes, the
-// page does not react.
+// of the page. Every other worker, Pyodide's too, stays as it is.
+//
+// It has two costs. While R computes, the page does not react. And a page may
+// not wait for a message, so webR has to use its message channel, which
+// shinylive chooses when the page is not cross-origin isolated. There R cannot
+// wait for the page or be interrupted: `webr::eval_js(await = TRUE)`,
+// `readline()` and `browser()` are errors.
 (function () {
   'use strict';
   if (window.top !== window || !window.Worker) return;
   var SCRIPT = /\/webr-worker\.js$/;
   var NativeWorker = window.Worker;
 
-  // A page may read a synchronous answer only as text. Asked for bytes, this
-  // reads text with one character for each byte.
-  function requestFor(Native) {
-    return class extends Native {
+  // The bytes of an answer that was read as text with one character for each.
+  // WebKit obeys a byte order mark all the same and drops it. UTF-8 text gets
+  // both back, unless it is all ASCII, which needs no mark. UTF-16 text comes
+  // out as UTF-8.
+  function bytesOf(text, frame) {
+    if (/[^\0-\x7f\uf780-\uf7ff]/.test(text)) {
+      return new frame.Uint8Array(new TextEncoder().encode('\ufeff' + text)).buffer;
+    }
+    var bytes = new frame.Uint8Array(text.length);
+    for (var i = 0; i < text.length; i++) bytes[i] = text.charCodeAt(i) & 0xff;
+    return bytes.buffer;
+  }
+
+  // A page may read a synchronous answer only as text, so this does when it
+  // is asked for bytes.
+  function requestFor(frame) {
+    return class extends frame.XMLHttpRequest {
       open(method, url, async = true, ...rest) {
         this.sync = async === false;
         this.bytes = false;
+        this.answer = null;
         super.open(method, url, async, ...rest);
       }
       get responseType() {
@@ -37,25 +54,24 @@
       }
       get response() {
         if (!this.bytes) return super.response;
-        var text = super.responseText;
-        var bytes = new Uint8Array(text.length);
-        for (var i = 0; i < text.length; i++) bytes[i] = text.charCodeAt(i) & 0xff;
-        return bytes.buffer;
+        if (!this.answer) this.answer = bytesOf(super.responseText, frame);
+        return this.answer;
       }
     };
   }
 
-  // The FileReaderSync that only workers have, for the one method R uses.
+  // The FileReaderSync that only workers have, for the one method R uses. The
+  // byte in front keeps WebKit from seeing a byte order mark.
   function readerFor(frame) {
     return class {
       readAsArrayBuffer(blob) {
-        var url = URL.createObjectURL(blob);
+        var url = URL.createObjectURL(new Blob(['x', blob]));
         try {
           var request = new frame.XMLHttpRequest();
           request.open('GET', url, false);
           request.responseType = 'arraybuffer';
           request.send();
-          return request.response;
+          return request.response.slice(1);
         } finally {
           URL.revokeObjectURL(url);
         }
@@ -83,13 +99,13 @@
         if (this.onmessage) this.onmessage(copy);
         this.dispatchEvent(copy);
       };
-      frame.postMessage = (data) => toPage.port2.postMessage(data);
+      frame.postMessage = (data, transfer) => toPage.port2.postMessage(data, transfer);
 
       frame.console = console;
       frame.addEventListener('error', (event) => console.error(event.error || event.message));
       frame.addEventListener('unhandledrejection', (event) => console.error(event.reason));
 
-      frame.XMLHttpRequest = requestFor(frame.XMLHttpRequest);
+      frame.XMLHttpRequest = requestFor(frame);
       frame.FileReaderSync = readerFor(frame);
       // R's loader reads files synchronously only where this exists.
       frame.WorkerGlobalScope = function () {};
@@ -99,8 +115,10 @@
       frame.document.head.appendChild(base);
       var script = frame.document.createElement('script');
       script.src = url;
-      // What was sent before this waits in the port.
+      // What was sent before this waits in the port. A script that stopped on
+      // an error listens to nothing.
       script.onload = () => {
+        if (typeof frame.onmessage !== 'function') return script.onerror();
         toR.port2.onmessage = (event) => frame.onmessage({ data: event.data });
       };
       script.onerror = () => {
@@ -110,8 +128,8 @@
       };
       frame.document.head.appendChild(script);
     }
-    postMessage(data) {
-      this.port.postMessage(data);
+    postMessage(data, transfer) {
+      this.port.postMessage(data, transfer);
     }
     terminate() {
       this.element.remove();
@@ -119,12 +137,12 @@
   }
 
   window.Worker = new Proxy(NativeWorker, {
-    construct(Native, args) {
+    construct(Native, args, target) {
       var url = new URL(args[0], document.baseURI);
       if (url.origin === location.origin && SCRIPT.test(url.pathname)) {
         return new PageWorker(url.href);
       }
-      return Reflect.construct(Native, args);
+      return Reflect.construct(Native, args, target);
     }
   });
 
