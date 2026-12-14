@@ -236,6 +236,11 @@ write_cargo_toml <- function(output_dir, tauri_version) {
 #' Packing can fail by chance, and Tauri gives the messages of `linuxdeploy`,
 #' the tool that packs, only with that option.
 #'
+#' A build whose disk image could not be made runs once more too. macOS can
+#' keep a new disk image busy, for example while it scans it, for longer than
+#' Tauri's script waits. The second run uses another name and another place
+#' to mount, so the image that the first one left does not matter.
+#'
 #' @param cli Character. Path to `cargo-tauri`, from [ensure_tauri_cli()].
 #' @param args Character vector. The arguments.
 #' @param project_dir Character. The generated Tauri project directory.
@@ -256,15 +261,21 @@ run_tauri_cli <- function(cli, args, project_dir, env = "current",
                   env = env, echo = verbose, error_on_status = FALSE)
   }
   result <- run(args)
-  if (!isTRUE(result$status == 0) && args[1] == "build" &&
-      grepl("failed to run linuxdeploy", result$stderr, fixed = TRUE)) {
-    if (verbose) {
-      cli::cli_alert_warning(
-        "The AppImage could not be packed. Trying once more, with the packing tool's messages."
-      )
+  if (!isTRUE(result$status == 0) && args[1] == "build") {
+    if (grepl("failed to run linuxdeploy", result$stderr, fixed = TRUE)) {
+      if (verbose) {
+        cli::cli_alert_warning(
+          "The AppImage could not be packed. Trying once more, with the packing tool's messages."
+        )
+      }
+      args <- append(args, "--verbose", after = 1)
+      result <- run(args)
+    } else if (grepl("error running bundle_dmg.sh", result$stderr, fixed = TRUE)) {
+      if (verbose) {
+        cli::cli_alert_warning("The disk image could not be made. Trying once more.")
+      }
+      result <- run(args)
     }
-    args <- append(args, "--verbose", after = 1)
-    result <- run(args)
   }
   if (!isTRUE(result$status == 0)) {
     command <- paste(c(basename(cli), args), collapse = " ")
