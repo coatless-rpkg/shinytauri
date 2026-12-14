@@ -147,6 +147,9 @@ jobs:
           status=0
           for launch in $launches; do
             smoke --strategy shinylive --launch "$launch" --launches 2 --out "$SMOKE_OUT" || status=1
+            # The plot needs more stack than a worker has in macOS's WebKit.
+            smoke --app e2e-tests/plot-app --strategy shinylive --launch "$launch" --out "$SMOKE_OUT" \
+              --wait-line '\[renderer\] plot shown$' || status=1
             # The log file's start-up lines. A bundle writes its
             # log in the real home, so it takes none.
             system_checks=()
