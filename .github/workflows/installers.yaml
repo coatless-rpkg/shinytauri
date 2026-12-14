@@ -134,11 +134,12 @@ jobs:
 
       # Built and signed under PowerShell 7, whose module path reaches the
       # Windows PowerShell that signs.
+      # The first web view on a new machine once took more than two minutes.
       - name: Update an installed app, signed (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          Rscript e2e-tests/update.R --strategy shinylive --installers "nsis,msi" --sign --builds "$env:BUILDS" --out "$env:SMOKE_OUT" --timeout 120
+          Rscript e2e-tests/update.R --strategy shinylive --installers "nsis,msi" --sign --builds "$env:BUILDS" --out "$env:SMOKE_OUT" --timeout 300
 
       - name: Update an installed app, signed (Linux)
         if: runner.os == 'Linux'
