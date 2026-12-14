@@ -22,7 +22,8 @@ jobs:
     # Windows compiles again for each export and each run after an edit (about
     # 2 minutes each). With the suite rows and the prompt-bioc row (an export,
     # then a run of two launches) its estimate is about 65 minutes.
-    timeout-minutes: 90
+    # A Mac with an Intel processor takes about twice as long as the others.
+    timeout-minutes: ${{ matrix.os == 'macos-15-intel' && 150 || 90 }}
     strategy:
       fail-fast: false
       matrix:
