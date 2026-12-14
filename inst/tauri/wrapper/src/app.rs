@@ -244,6 +244,11 @@ pub(crate) fn first_page(suite: bool) -> &'static str {
 
 /// Runs the wrapper until it exits.
 pub fn run() {
+    // SAFETY: first of all, so no other thread exists.
+    #[cfg(target_os = "linux")]
+    unsafe {
+        crate::wasm_compiler::use_one_thread_if_old();
+    }
     // Resource Usage's uptime counts from here.
     usage::start_clock();
     // Before any download client exists: without a provider reqwest panics.
