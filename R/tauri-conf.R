@@ -12,8 +12,8 @@ TAURI_CSP <- paste(
 
 #' Bundles built by default for a platform
 #'
-#' The bundles [build_tauri_app()] asks Tauri for: the app and a disk image
-#' on macOS, an NSIS installer on Windows and an AppImage on Linux.
+#' The app and a disk image on macOS, an NSIS installer on Windows and an
+#' AppImage on Linux.
 #'
 #' @param platform Character. `"mac"`, `"win"` or `"linux"`.
 #' @return Character vector of Tauri bundle names.
@@ -26,6 +26,24 @@ default_bundles <- function(platform) {
   )
 }
 
+#' Every bundle a build makes
+#'
+#' The bundles of [default_bundles()] and the formats in `build.formats` that
+#' `platform` builds (see [EXTRA_FORMATS]). Formats of another system are
+#' left out: the Tauri CLI refuses them, and one `_shinytauri.yml` can serve
+#' a build on each system. All that depends on the bundles asks here, so
+#' `tauri.conf.json`, the CLI's `--bundles`, the copies in `dist/` and the
+#' checks agree.
+#'
+#' @param platform Character vector of target platforms.
+#' @param config List. The effective configuration, or `NULL`.
+#' @return Character vector of Tauri bundle names, the default ones first.
+#' @keywords internal
+build_bundles <- function(platform, config = NULL) {
+  c(unlist(lapply(platform, default_bundles)),
+    intersect(config$build$formats, names(EXTRA_FORMATS)[EXTRA_FORMATS %in% platform]))
+}
+
 #' The app's Tauri configuration
 #'
 #' Builds the contents of `src-tauri/tauri.conf.json`. Every key exists in
@@ -36,10 +54,28 @@ default_bundles <- function(platform) {
 #' The bundle takes its text from [app_metadata()]: the description (or
 #' `"<slug> - Shiny Tauri App"`), the copyright, the author's name as the
 #' publisher and an http or https homepage. `installer.license_file` becomes
-#' `licenseFile`, the copy that `copy_installer_license()` writes, found
-#' from `src-tauri/`. `installer.webview2` picks how the Windows installer
-#' gets WebView2 (see [WEBVIEW2_INSTALL_MODES]); every mode but `skip`
-#' installs it silently.
+#' `licenseFile`, the copy that [copy_installer_license()] writes, found
+#' from `src-tauri/`, when `bundles` holds a Windows installer: on macOS Tauri
+#' would make the disk image ask for an agreement. `installer.webview2` picks
+#' how the Windows installer gets WebView2 (see [WEBVIEW2_INSTALL_MODES]);
+#' every mode but `skip` installs it silently.
+#'
+#' `installer.per_machine` sets the NSIS installer's `installMode`, which is
+#' Tauri's default, `currentUser`, when it is unset. An msi gets an
+#' `upgradeCode` made from `identifier`. Tauri would make it from the product
+#' name, so that an app with a new name would install beside the old one.
+#'
+#' A macOS app without a signature does not start on a Mac with Apple silicon,
+#' so an unsigned build gets the ad-hoc identity `-`. Only a signed build gets
+#' the hardened runtime, which Apple's notary service wants. It keeps an app
+#' from what `entitlements.plist` does not allow: that has the camera and the
+#' microphone, but not, for example, the control of other apps. Tauri adds the
+#' `Info.plist` beside it, which has the texts that macOS shows when it asks
+#' the user about the camera and the microphone.
+#'
+#' With updates on, Tauri also makes and signs the update files
+#' (`createUpdaterArtifacts`), and the app reads the updater's settings from
+#' `plugins.updater` ([updater_conf()]).
 #'
 #' With `menu.show_dev_tools` set to true, `build.features` selects the
 #' wrapper crate's `devtools` feature, so the app is built with DevTools, and
@@ -51,25 +87,38 @@ default_bundles <- function(platform) {
 #' @param version Character. The version from [tauri_app_version()].
 #' @param identifier Character. The identifier from [tauri_identifier()].
 #' @param config List. The effective configuration.
-#' @param bundles Character vector. The bundles to build, such as those of
-#'   [default_bundles()].
+#' @param bundles Character vector. The bundles to build, from
+#'   [build_bundles()].
+#' @param signing List. The `conf` of [open_signing()], with what a signed
+#'   build adds under `macOS` and `windows`, or `NULL`.
 #' @return A list for [write_tauri_conf()]. Values that are JSON arrays are
 #'   wrapped in [I()], so an array of one item stays an array.
 #' @keywords internal
 tauri_conf <- function(product_name, app_slug, version, identifier, config,
-                       bundles) {
+                       bundles, signing = NULL) {
   metadata <- app_metadata(config)
-  license_file <- config$installer$license_file
+  license_file <- installer_license_path(config$installer$license_file, bundles)
+  per_machine <- config$installer$per_machine
   webview2 <- config$installer$webview2 %||% SHINYTAURI_DEFAULTS$installer$webview2
   install_mode <- list(type = WEBVIEW2_INSTALL_MODES[[webview2]])
   # Tauri's skip mode has no silent field.
   if (install_mode$type != "skip") {
     install_mode$silent <- TRUE
   }
+  windows <- list(webviewInstallMode = install_mode)
+  if ("nsis" %in% bundles && !is.null(per_machine)) {
+    windows$nsis <- list(installMode = if (isTRUE(per_machine)) "perMachine" else "currentUser")
+  }
+  if ("msi" %in% bundles) {
+    windows$wix <- list(upgradeCode = uuid_v5(identifier))
+  }
+
+  updater <- updater_conf(config, version)
 
   bundle <- list(
     active = TRUE,
     targets = I(bundles),
+    createUpdaterArtifacts = if (!is.null(updater)) TRUE,
     icon = I(paste0("icons/", c("32x32.png", "128x128.png", "128x128@2x.png",
                                 "icon.icns", "icon.ico"))),
     resources = list("../resources/" = "resources/"),
@@ -78,11 +127,14 @@ tauri_conf <- function(product_name, app_slug, version, identifier, config,
     copyright = metadata$copyright,
     publisher = metadata$author$name,
     homepage = metadata$homepage,
-    licenseFile = if (!is.null(license_file)) {
-      paste0("../", installer_license_path(license_file))
-    },
-    macOS = list(minimumSystemVersion = "15.0"),
-    windows = list(webviewInstallMode = install_mode),
+    licenseFile = if (!is.null(license_file)) paste0("../", license_file),
+    macOS = list(
+      minimumSystemVersion = "15.0",
+      signingIdentity = signing$macOS$signingIdentity %||% "-",
+      hardenedRuntime = !is.null(signing$macOS$signingIdentity),
+      entitlements = "entitlements.plist"
+    ),
+    windows = c(windows, signing$windows),
     linux = list(appimage = list(bundleMediaFramework = FALSE))
   )
 
@@ -95,7 +147,7 @@ tauri_conf <- function(product_name, app_slug, version, identifier, config,
   )
   if (length(features) > 0) build$features <- I(features)
 
-  list(
+  conf <- list(
     "$schema" = "https://schema.tauri.app/config/2",
     productName = product_name,
     mainBinaryName = app_slug,
@@ -112,6 +164,8 @@ tauri_conf <- function(product_name, app_slug, version, identifier, config,
     ),
     bundle = Filter(Negate(is.null), bundle)
   )
+  if (!is.null(updater)) conf$plugins <- list(updater = updater)
+  conf
 }
 
 #' Write the app's Tauri configuration
@@ -188,7 +242,8 @@ write_cargo_toml <- function(output_dir, tauri_version) {
 #' @return The [processx::run()] result, invisibly. Stops with class
 #'   `shinytauri_tauri_cli_failed` when the CLI exits with another status
 #'   than 0, naming the command and, when its output was not shown, giving
-#'   the last 20 lines of it.
+#'   the last 20 lines of it, without secrets ([mask_secrets()]). A failed
+#'   msi gets the hint of [msi_failure_hint()].
 #' @keywords internal
 run_tauri_cli <- function(cli, args, project_dir, env = "current",
                           verbose = TRUE) {
@@ -199,8 +254,10 @@ run_tauri_cli <- function(cli, args, project_dir, env = "current",
     cli::cli_abort(c(
       "{.code {command}} failed with exit status {result$status}.",
       if (!verbose) {
-        local_r_output_bullets(result$stderr, "Last lines of its output:", n = 20)
+        local_r_output_bullets(mask_secrets(result$stderr, env),
+                               "Last lines of its output:", n = 20)
       },
+      "i" = msi_failure_hint(args, result$stderr),
       "i" = "Fix what it reports, then try again.",
       local_r_verbose_hint(verbose)
     ), class = "shinytauri_tauri_cli_failed")

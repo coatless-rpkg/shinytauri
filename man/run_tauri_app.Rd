@@ -26,16 +26,19 @@ open them when its window shows. Default is TRUE.}
 
 \item{update_version}{Character string or \code{NULL}. A version such as
 \code{"2.0.0"} runs the app against a local update feed offering that version,
-so the update check can be tried without publishing a release. This is
-not supported yet: any value other than \code{NULL} stops with an error of
-class \code{shinytauri_not_implemented}. Default is \code{NULL}, a normal run.}
+so the update check can be tried without publishing a release. The app must
+have been exported with updates on (see \code{\link[=enable_auto_updates]{enable_auto_updates()}}), and the
+httpuv package must be installed. Default is \code{NULL}, a normal run.}
 }
 \value{
 \code{app_dir}, invisibly, once the app's window closes. Stops with
 class \code{shinytauri_not_tauri_project} when \code{app_dir} holds no
 \code{src-tauri/tauri.conf.json} or no \code{resources/shinytauri.json}, and with
 class \code{shinytauri_app_failed} when the app exits with another status
-than 0.
+than 0. \code{update_version} stops with class
+\code{shinytauri_invalid_update_version} unless it is three numbers and newer
+than the app's own version, and with class
+\code{shinytauri_updates_not_exported} for an app without updates.
 }
 \description{
 Runs a Tauri project made by \code{\link[=build_tauri_app]{build_tauri_app()}} or \code{\link[=export]{export()}} without
@@ -66,9 +69,24 @@ The app then opens DevTools when its window shows. A build with DevTools
 and one without keep separate copies of Tauri's compiled code in the
 shared target folder.
 }
+\section{Trying an update}{
+
+With \code{update_version = "2.0.0"} the app finds that version when it checks for
+updates: a few seconds after it opens, unless \code{updates.check_on_startup} is
+off, and with "Check for Updates..." in the Help menu. The version must be
+newer than the app's own. A small web server on this computer offers it while
+the app runs, and nothing is written into the project. The download then
+fails, as there is no file behind the offer, and a copy that runs from a build
+folder never installs anything. Trying the whole way to the new version takes
+an installed app and a second build.
+}
+
 \examples{
 \dontshow{if (interactive()) withAutoprint(\{ # examplesIf}
 # Run a previously exported Tauri app
 run_tauri_app("path/to/tauri-app")
+
+# See what the app does when version 2.0.0 is out
+run_tauri_app("path/to/tauri-app", update_version = "2.0.0")
 \dontshow{\}) # examplesIf}
 }

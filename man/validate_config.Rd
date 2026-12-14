@@ -15,10 +15,12 @@ List of validated configuration
 \description{
 Checks configuration values and warns about invalid entries. The Windows
 installer flags are read with \code{\link[=config_flag]{config_flag()}}: a quoted \code{"true"} or
-\code{"false"} is used with a warning, but any other invalid value aborts, as
-does \code{installer.allow_to_change_installation_directory: true} without
-\code{installer.one_click: false}, because falling back to a default would
-build a different installer than the one requested. The other settings
+\code{"false"} is used with a warning, but any other invalid value aborts,
+because falling back to a default would build a different installer than
+the one requested. Tauri's Windows installers are always a wizard with a
+page for the install folder, so \code{installer.one_click: true} and
+\code{installer.allow_to_change_installation_directory: false} warn with class
+\code{shinytauri_installer_key_ignored}. The other settings
 that take only true or false abort on anything else, a quoted value
 included (see \code{\link[=check_logical_settings]{check_logical_settings()}}). A numeric \code{app.version} (YAML
 reads \code{version: 1.0} as the number 1) becomes text, with a warning of

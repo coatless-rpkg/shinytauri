@@ -13,15 +13,16 @@ enable_auto_updates(
   check_on_startup = TRUE,
   auto_download = FALSE,
   auto_install = FALSE,
-  verbose = TRUE
+  verbose = TRUE,
+  pubkey = NULL
 )
 }
 \arguments{
 \item{appdir}{Character path to app directory containing \verb{_shinytauri.yml}}
 
 \item{provider}{Character update provider: \code{"github"} (the default) or
-\code{"generic"}. \code{"s3"} is not yet wired into the build and will be added in a
-future release.}
+\code{"generic"}. \code{"s3"} is not supported yet and will be added in a future
+release.}
 
 \item{owner}{Character GitHub username or organization (required for github provider)}
 
@@ -29,8 +30,8 @@ future release.}
 
 \item{url}{Character address of the folder that holds the update files
 (required for the generic provider). It must start with \verb{http://} or
-\verb{https://} and hold no backslash or space. \verb{http://} warns unless the
-host is \code{localhost} or \verb{127.0.0.1}.}
+\verb{https://} and hold no backslash, space, \verb{?} or \verb{#}. \verb{http://} warns
+unless the host is \code{localhost} or \verb{127.0.0.1}.}
 
 \item{check_on_startup}{Logical whether to check for updates when app starts. Default \code{TRUE}.}
 
@@ -39,83 +40,100 @@ host is \code{localhost} or \verb{127.0.0.1}.}
 \item{auto_install}{Logical whether to install updates automatically on quit. Default \code{FALSE}.}
 
 \item{verbose}{Logical whether to show progress messages. Default \code{TRUE}.}
+
+\item{pubkey}{Character or \code{NULL}. The public key that checks the updates:
+its text, which \code{\link[=generate_update_keys]{generate_update_keys()}} returns, or the path of its
+\code{.pub} file. The text is written to \code{updates.pubkey}. \code{NULL}, the default,
+keeps the key that is there.}
 }
 \value{
 Invisibly returns the path to the updated config file.
 }
 \description{
-Configures automatic update checking for your Electron application.
-GitHub Releases and generic HTTP servers are supported. An S3 provider is
-planned and will be added in a future release.
+Turns on automatic updates in \verb{_shinytauri.yml}. The installed app then looks
+for a newer version on GitHub Releases or on a web server of your own, asks
+the user, and installs it.
 }
 \details{
-Auto-updates require:
+Updates need
 \enumerate{
-\item A published application (e.g., to GitHub Releases)
-\item Proper code signing for macOS and Windows (recommended)
-\item The electron-updater package (automatically included in build)
+\item a key pair from \code{\link[=generate_update_keys]{generate_update_keys()}}, since the app installs only
+updates signed with its own private key;
+\item a place that everyone can read without signing in, such as the releases of
+a public GitHub repository.
 }
+\subsection{What the user sees}{
+\itemize{
+\item With \code{check_on_startup} the app checks a few seconds after it opens. The
+Help menu has "Check for Updates..." as well.
+\item A new version is offered with a question. With \code{auto_download} it
+downloads without one.
+\item Once it is downloaded, the app asks to restart. With \code{auto_install} an
+update the user put off is installed when the app quits.
+\item Some updates ask for an administrator, whether the app restarts or quits:
+\itemize{
+\item on Windows, for an app installed from an \code{msi}, and for one built with
+\code{installer.per_machine}. The \code{msi} shows its progress as well;
+\item on macOS, for an app in a folder that the user may not change;
+\item on Linux, for an app installed from a \code{deb} or an \code{rpm}, but not for an
+AppImage.
+}
+\item An update replaces the installed app where it is. A Linux AppImage keeps
+its file name, also when that has the old version in it. On macOS the app
+must be moved out of its disk image first.
+}
+
+Try it before the first release with the \code{update_version} argument of
+\code{\link[=run_tauri_app]{run_tauri_app()}}.
+}
+
 \subsection{Update Providers}{
 
 \strong{GitHub Releases} (recommended for open source):
 \itemize{
-\item Automatically detects new releases by comparing semver tags
-\item Requires \code{owner} and \code{repo} parameters
-\item Private repos require \code{GH_TOKEN} environment variable
-}
-
-\strong{S3 Bucket} (planned, not yet supported):
-\itemize{
-\item For self-hosted updates behind a CDN
-\item Configure bucket, region, and path in \verb{_shinytauri.yml}
-\item Bucket must allow public reads or use CloudFront signed URLs
-\item Required bucket structure: \verb{/\{path\}/latest-mac.yml}, \code{latest-linux.yml}, \code{latest.yml}
-\item Note: \code{enable_auto_updates()} currently rejects \code{"s3"} as a provider;
-S3 support will be added in a future release.
+\item Needs \code{owner} and \code{repo}. The app reads the latest release, so it never
+offers a draft or a prerelease.
+\item The repository must be public. For a private one the app would need a
+token, which everyone who has the app could take out. The releases can be
+in another, public repository than the code. Set \code{RELEASE_REPOSITORY} to it
+in the GitHub Actions template below.
 }
 
 \strong{Generic HTTP Server}:
 \itemize{
 \item For any static web server hosting the update files
-\item Requires the \code{url} parameter: the folder that holds the files, saved as
+\item Needs \code{url}, the folder that holds the files, saved as
 \code{updates.generic.url} in \verb{_shinytauri.yml}
-\item Upload the \code{latest*.yml} files from \verb{destdir/tauri-app/dist/}, the
-installers they name, and any \code{.blockmap} files beside them, side by
-side in that folder
 \item Use \verb{https://}; an \verb{http://} address warns unless the host is
 \code{localhost} or \verb{127.0.0.1}
 }
 }
 
-\subsection{Publishing Updates (GitHub Releases)}{
-
-After enabling auto-updates, follow this workflow to publish updates:
+\subsection{Publishing an Update}{
 \enumerate{
-\item \strong{Bump version} in \verb{_shinytauri.yml} (e.g., \code{version: "1.1.0"})
-\item \strong{Rebuild} with \code{export(appdir, destdir, build = TRUE)}
-\item \strong{Create a GitHub Release} with a semver tag matching the version:
-\itemize{
-\item Tag: \code{v1.1.0} (the \code{v} prefix is required)
-\item Upload the built artifacts from \verb{destdir/tauri-app/dist/}:
-\itemize{
-\item macOS: \code{.dmg} and \code{latest-mac.yml}
-\item Windows: \code{.exe} installer and \code{latest.yml}
-\item Linux: \code{.AppImage} and \code{latest-linux.yml}
+\item Raise \code{app.version} in \verb{_shinytauri.yml}, such as to \code{"1.1.0"}.
+\item Set \code{TAURI_SIGNING_PRIVATE_KEY} and \code{TAURI_SIGNING_PRIVATE_KEY_PASSWORD}
+(see \code{\link[=generate_update_keys]{generate_update_keys()}}) and run \code{\link[=export]{export()}} on each system you
+publish for. \code{\link[=build_tauri_app]{build_tauri_app()}} says which files end up in
+\verb{destdir/tauri-app/dist/}.
+\item Join the \code{latest.json} files of the builds with \code{\link[=merge_latest_json]{merge_latest_json()}}.
+\item On GitHub, create a release with the tag \code{v1.1.0}: \code{v} and the version.
+Upload the update files, their \code{.sig} files, the disk image and the joined
+\code{latest.json}. For the generic provider, upload them to the folder, with
+\code{latest.json} last.
 }
-}
-\item The app checks for updates on startup (if \code{check_on_startup = TRUE})
-and notifies the user when a new version is available
-}
+
+The template \code{github-actions-build.yml}, which
+\code{system.file("templates", "github-actions-build.yml", package = "shinytauri")}
+finds, does this for each tag.
 }
 
 \subsection{Code Signing}{
 
-Signing is what lets an app check who published an update. A signed
-Windows app installs only an update signed by the same publisher; an
-unsigned one, like a Linux AppImage, installs whatever the update address
-serves, so it trusts that server (and, over \verb{http://}, the network)
-completely. Set \code{signing: sign: true} in your config and provide
-credentials via environment variables (see \code{?validate_signing_config}).
+The signature of an update is not a code signature. Without a certificate,
+macOS and Windows warn the users who install the app for the first time. Set
+\code{signing: sign: true} in your config for that (\code{\link[=build_tauri_app]{build_tauri_app()}} says where
+the certificates come from). Sign every version with the same certificate.
 }
 }
 \examples{
@@ -131,5 +149,7 @@ enable_auto_updates(app, owner = "myorg", repo = "dashboard",
 
 }
 \seealso{
-\code{\link[=init_config]{init_config()}} for creating initial configuration
+\code{\link[=generate_update_keys]{generate_update_keys()}} for the key pair, \code{\link[=merge_latest_json]{merge_latest_json()}}
+for a release for several systems, and \code{\link[=init_config]{init_config()}} for creating initial
+configuration
 }

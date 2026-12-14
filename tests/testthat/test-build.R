@@ -17,8 +17,8 @@ test_that("the bundle build runs with CI=true, so the disk image never asks Find
   rec <- local_fake_tauri_build()
   build_tauri_app(app, out, runtime_strategy = "system", verbose = FALSE)
   build <- Filter(function(c) c$args[[1]] == "build", rec$calls)[[1]]
-  expect_equal(build$env[[1]], "current")
   expect_equal(build$env[["CI"]], "true")
+  expect_false("current" %in% build$env)
 })
 
 test_that("build_tauri_app checks its arguments before anything is written", {
@@ -327,16 +327,6 @@ test_that("a build that leaves no bundle stops", {
   expect_error(build_tauri_app(app, out, runtime_strategy = "system", verbose = FALSE), class = "shinytauri_build_output_missing")
 })
 
-test_that("sign and updates warn that they are not supported yet", {
-  app <- local_stub_app(); out <- file.path(withr::local_tempdir(), "tauri-app")
-  local_fake_tauri_build()
-  expect_warning(build_tauri_app(app, out, runtime_strategy = "system", sign = TRUE, overwrite = TRUE, verbose = FALSE),
-                 class = "shinytauri_sign_not_implemented")
-  expect_warning(build_tauri_app(app, out, runtime_strategy = "system", overwrite = TRUE, verbose = FALSE,
-                                 config = list(updates = list(enabled = TRUE))),
-                 class = "shinytauri_updates_not_implemented")
-})
-
 test_that("a failed CLI run is reported with its cause", {
   app <- local_stub_app(); out <- file.path(withr::local_tempdir(), "tauri-app")
   local_fake_tauri_build()
@@ -418,7 +408,9 @@ test_that("tauri_front_steps gives the targets, identity, config and CLI", {
 
   front <- tauri_front_steps(c("mac", "mac"), "arm64", config, "Demo App", verbose = FALSE)
 
-  expect_named(front, c("platform", "identity", "config", "cli"))
+  expect_named(front, c("platform", "identity", "config", "cli", "update_env", "signing"))
+  expect_null(front$signing)
+  expect_null(front$update_env)
   expect_equal(front$platform, "mac")
   expect_equal(front$identity, tauri_identity(config, "Demo App"))
   expect_equal(front$config$app$author, normalize_app_author(config$app$author))

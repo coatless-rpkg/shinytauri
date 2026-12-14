@@ -11,14 +11,16 @@ check_update_settings(config)
 }
 \value{
 \code{config}, invisibly. Aborts with class
-\code{shinytauri_invalid_update_url} or
-\code{shinytauri_unsupported_update_provider}, and warns with class
+\code{shinytauri_invalid_update_url},
+\code{shinytauri_unsupported_update_provider} or
+\code{shinytauri_update_private_repository}, and warns with class
 \code{shinytauri_insecure_update_url}.
 }
 \description{
 Only while \code{updates.enabled} is true: the generic provider needs a usable
-address (\code{\link[=check_generic_update_url]{check_generic_update_url()}}), and the S3 provider stops, since
-the build does not support it yet. Called from three places: by
+address (\code{\link[=check_generic_update_url]{check_generic_update_url()}}), and the S3 provider and a private
+GitHub repository stop, since an app cannot read them. Called from three
+places: by
 \code{\link[=validate_config]{validate_config()}}, so for every \code{\link[=read_config]{read_config()}}; by \code{\link[=build_tauri_app]{build_tauri_app()}};
 and by \code{build_multi_app()}. The two build functions take a configuration
 list that may not have come through \code{\link[=read_config]{read_config()}}, and check it before

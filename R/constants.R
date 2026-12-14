@@ -50,6 +50,21 @@ WEBVIEW2_INSTALL_MODES <- c(
   skip = "skip"
 )
 
+#' Installer formats built only when asked for
+#'
+#' The formats `build.formats` takes, with the system that builds each one.
+#' [build_bundles()] adds them to the bundles of [default_bundles()].
+#'
+#' @format A named character vector, Tauri's bundle name to platform:
+#' \describe{
+#'   \item{deb}{`"linux"`: a package for Debian and Ubuntu}
+#'   \item{rpm}{`"linux"`: a package for Fedora, RHEL and openSUSE}
+#'   \item{msi}{`"win"`: a Windows Installer package, which always installs
+#'     for all users}
+#' }
+#' @keywords internal
+EXTRA_FORMATS <- c(deb = "linux", rpm = "linux", msi = "win")
+
 # Warn when the app's Tauri is this many minor versions or more behind the
 # newest on crates.io
 TAURI_SUPPORTED_MINORS <- 3L
@@ -177,6 +192,7 @@ SHINYTAURI_DEFAULTS <- list(
     check_on_startup = TRUE,
     auto_download = FALSE,
     auto_install = FALSE,
+    pubkey = NULL,  # text of the public key, or the path of its .pub file
     github = list(
       owner = NULL,
       repo = NULL,
@@ -253,6 +269,8 @@ SHINYTAURI_DEFAULTS <- list(
 
   # Tauri toolchain pins: not config-settable; bump here.
   tauri_toolchain = list(
+    # A newer CLI may read an RTF license differently: see
+    # installer_license_path().
     cli    = "2.13.0",
     # tauri-build for the pinned tauri (runtime_versions$tauri); a later
     # dependencies.tauri.version takes any tauri-build 2
@@ -285,7 +303,10 @@ SHINYTAURI_DEFAULTS <- list(
       notarize = FALSE
     ),
     win = list(
-      certificate_file = NULL
+      certificate_file = NULL,
+      certificate_thumbprint = NULL,
+      timestamp_url = "http://timestamp.digicert.com",
+      sign_command = NULL
     ),
     linux = list(
       gpg_sign = FALSE
@@ -306,7 +327,7 @@ SHINYTAURI_DEFAULTS <- list(
   installer = list(
     app_id = NULL,
     license_file = NULL,
-    one_click = TRUE,
+    one_click = NULL,   # read, but Tauri has no one-click installer
     allow_to_change_installation_directory = NULL,
     per_machine = NULL,
     webview2 = "download"

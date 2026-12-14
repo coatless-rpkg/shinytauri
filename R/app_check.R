@@ -334,13 +334,35 @@ app_check <- function(appdir = ".", app_type = NULL, runtime_strategy = NULL,
   # --- Check: Signing ---
   if (sign) {
     if (verbose) cli::cli_alert_info("Code signing: {.val enabled}")
-    # validate_signing_config emits warnings, doesn't error
-    for (p in platform) {
-      validate_signing_config(config, platform = p, sign = sign)
+    # export() stops on what makes signing fail, and warns about the rest.
+    for (p in intersect(platform, SHINYTAURI_DEFAULTS$valid_platforms)) {
+      signing <- catch_conditions(validate_signing_config(config, platform = p, sign = sign))
+      for (msg in signing$warnings) {
+        warnings <- c(warnings, msg)
+        if (verbose) cli::cli_alert_warning("Code signing: {msg}")
+      }
+      if (!is.null(signing$error)) {
+        msg <- conditionMessage(signing$error)
+        errors <- c(errors, msg)
+        if (verbose) cli::cli_alert_danger("Code signing: {msg}")
+      }
     }
   } else {
     info <- c(info, "Code signing: disabled")
     if (verbose) cli::cli_alert_info("Code signing: {.val disabled}")
+  }
+
+  # --- Check: Updates ---
+  # export() stops without the keys that sign and check the updates.
+  if (isTRUE(config$updates$enabled)) {
+    updates <- catch_conditions(resolve_updates(resolve_update_pubkey(config, appdir)))
+    if (is.null(updates$error)) {
+      if (verbose) cli::cli_alert_success("Updates: {.val enabled}")
+    } else {
+      msg <- conditionMessage(updates$error)
+      errors <- c(errors, msg)
+      if (verbose) cli::cli_alert_danger("Updates: {msg}")
+    }
   }
 
   # --- Check: Icon ---
@@ -381,8 +403,7 @@ app_check <- function(appdir = ".", app_type = NULL, runtime_strategy = NULL,
   }
 
   # --- Check: Other files named in the config ---
-  # export() warns about these and builds without them. It also warns about a
-  # missing Windows certificate when it signs a Windows build.
+  # export() warns about these and builds without them.
   for (entry in missing_config_files(config)) {
     shown <- paste(format(entry$path), collapse = " ")
     if (is.null(entry$id)) {
@@ -393,13 +414,6 @@ app_check <- function(appdir = ".", app_type = NULL, runtime_strategy = NULL,
                                      " not found: ", shown))
       if (verbose) cli::cli_alert_warning("{.field {entry$field}} file of app {.val {entry$id}} not found: {.path {shown}}")
     }
-  }
-  cert <- config_value(config, c("signing", "win", "certificate_file"))
-  if (sign && "win" %in% platform && !is.null(cert) &&
-      !config_file_exists(cert)) {
-    shown <- paste(format(cert), collapse = " ")
-    warnings <- c(warnings, paste0("signing.win.certificate_file file not found: ", shown))
-    if (verbose) cli::cli_alert_warning("{.field signing.win.certificate_file} file not found: {.path {shown}}")
   }
 
   # --- Check: Installer license ---
@@ -444,6 +458,25 @@ app_check <- function(appdir = ".", app_type = NULL, runtime_strategy = NULL,
     msg <- conditionMessage(text$error)
     errors <- c(errors, msg)
     if (verbose) cli::cli_alert_danger("Installer text: {msg}")
+  }
+
+  # --- Check: Installers ---
+  # export() stops when an msi cannot hold the app's version or text, and
+  # warns about settings that an installer it builds does not follow.
+  bundles <- build_bundles(platform, config)
+  if (verbose) cli::cli_alert_info("Installers: {.val {bundles}}")
+  installers <- catch_conditions({
+    warn_installer_settings(bundles, config$app$name %||% app_name, config)
+    check_msi_limits(bundles, config$app$name %||% app_name, config)
+  })
+  for (msg in installers$warnings) {
+    warnings <- c(warnings, msg)
+    if (verbose) cli::cli_alert_warning("Installers: {msg}")
+  }
+  if (!is.null(installers$error)) {
+    msg <- conditionMessage(installers$error)
+    errors <- c(errors, msg)
+    if (verbose) cli::cli_alert_danger("Installers: {msg}")
   }
 
   # --- Check: Each app of a suite ---
@@ -518,6 +551,13 @@ check_app_structure <- function(appdir, app_type, verbose) {
   if (!is.null(err)) {
     errors <- c(errors, conditionMessage(err))
     if (verbose) cli::cli_alert_danger("App structure: {err$message}")
+  }
+  # export() stops on a private key among the files that go into the app.
+  err <- catch_error(check_no_update_key(appdir))
+  if (!is.null(err)) {
+    msg <- conditionMessage(err)
+    errors <- c(errors, msg)
+    if (verbose) cli::cli_alert_danger("Update key: {msg}")
   }
   list(errors = errors, warnings = character(0), info = character(0))
 }

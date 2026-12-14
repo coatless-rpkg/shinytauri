@@ -85,161 +85,26 @@ validate_port <- function(port) {
 
 #' Validate build output
 #'
-#' Checks that `<output_dir>/dist`, searched with its subfolders, holds a
-#' bundle for each platform: an `.app` or a `.dmg` for macOS, an `.exe` for
-#' Windows and an `.AppImage` for Linux.
+#' Checks that `<output_dir>/dist`, searched with its subfolders, holds each
+#' bundle the build was asked for, by the name [bundle_pattern()] gives it.
 #'
 #' @param output_dir Character. The generated Tauri project directory.
-#' @param platform Character vector of target platforms
+#' @param bundles Character vector. The bundles, from [build_bundles()].
 #' @return `TRUE`, invisibly. Stops with class
-#'   `shinytauri_build_output_missing` when a platform has no bundle.
+#'   `shinytauri_build_output_missing` when a bundle is missing, naming it.
 #' @keywords internal
-validate_build_output <- function(output_dir, platform) {
-  patterns <- c(mac = "\\.(app|dmg)$", win = "\\.exe$", linux = "\\.AppImage$")
+validate_build_output <- function(output_dir, bundles) {
   dist_dir <- fs::path(output_dir, "dist")
   found <- list.files(dist_dir, recursive = TRUE, include.dirs = TRUE)
-
-  for (p in unique(platform)) {
-    if (!any(grepl(patterns[[p]], found))) {
-      cli::cli_abort(c(
-        "The build left no {.val {p}} bundle in {.path {dist_dir}}.",
-        "i" = "The Tauri CLI output, shown with {.code verbose = TRUE}, names the bundles it wrote and any it could not."
-      ), class = "shinytauri_build_output_missing")
-    }
+  made <- vapply(bundles, function(kind) any(grepl(bundle_pattern(kind), found)),
+                 logical(1))
+  if (!all(made)) {
+    cli::cli_abort(c(
+      "The build left no {.val {bundles[!made]}} bundle in {.path {dist_dir}}.",
+      "i" = "The Tauri CLI output, shown with {.code verbose = TRUE}, names the bundles it wrote and any it could not."
+    ), class = "shinytauri_build_output_missing")
   }
   invisible(TRUE)
-}
-
-#' Validate code signing configuration
-#'
-#' Checks that required credentials are available when signing is enabled.
-#' Issues warnings (not errors) for missing credentials so the build can
-#' continue -- electron-builder will handle the actual failure.
-#'
-#' On macOS, electron-builder notarizes with the first kind of credentials it
-#' finds in the environment: an Apple ID (`APPLE_ID` and
-#' `APPLE_APP_SPECIFIC_PASSWORD`, plus a team ID from `APPLE_TEAM_ID` or
-#' `signing.mac.team_id`), an App Store Connect API key (`APPLE_API_KEY`,
-#' `APPLE_API_KEY_ID` and `APPLE_API_ISSUER`), or a `notarytool` keychain
-#' profile (`APPLE_KEYCHAIN_PROFILE`).
-#'
-#' @param config List. The effective configuration.
-#' @param platform Character string. Target platform ("mac", "win", "linux").
-#' @param sign Logical. Whether the build is signed. [export()] and
-#'   [app_check()] pass the value their `sign` argument resolves to, which
-#'   can turn signing on when `signing.sign` is off. Defaults to
-#'   `signing.sign`.
-#' @keywords internal
-validate_signing_config <- function(config, platform = NULL,
-                                    sign = isTRUE(config$signing$sign)) {
-  if (!isTRUE(sign)) {
-    return(invisible(NULL))
-  }
-
-  signing <- config$signing %||% SHINYTAURI_DEFAULTS$signing
-  platform <- platform %||% detect_current_platform()
-
-  if (platform == "mac") {
-    # Mirror electron-builder's notarization lookup. It uses the first kind of
-    # credentials that has any variable set and stops the build when that set
-    # is incomplete; with none set, it skips notarization. The team ID may
-    # also come from signing.mac.team_id, which build_for_platforms() passes
-    # on as APPLE_TEAM_ID.
-    is_set <- function(vars) nzchar(Sys.getenv(vars))
-    apple_id_vars <- c("APPLE_ID", "APPLE_APP_SPECIFIC_PASSWORD")
-    api_key_vars <- c("APPLE_API_KEY", "APPLE_API_KEY_ID", "APPLE_API_ISSUER")
-
-    if (any(is_set(apple_id_vars))) {
-      missing <- apple_id_vars[!is_set(apple_id_vars)]
-      if (length(missing) > 0) {
-        cli::cli_warn(c(
-          "macOS: {.envvar {missing}} is not set, so notarization will fail.",
-          "i" = "Notarizing with an Apple ID needs both {.envvar APPLE_ID} and {.envvar APPLE_APP_SPECIFIC_PASSWORD}."
-        ))
-      }
-      if (!is_set("APPLE_TEAM_ID") && !is_nonempty_string(signing$mac$team_id)) {
-        cli::cli_warn(c(
-          "macOS: no Apple team ID, so notarization will fail.",
-          "i" = "Set {.field signing.mac.team_id} or {.envvar APPLE_TEAM_ID}."
-        ))
-      }
-    } else if (any(is_set(api_key_vars))) {
-      missing <- api_key_vars[!is_set(api_key_vars)]
-      if (length(missing) > 0) {
-        cli::cli_warn(c(
-          "macOS: {.envvar {missing}} {?is/are} not set, so notarization will fail.",
-          "i" = "Notarizing with an API key needs {.envvar APPLE_API_KEY}, {.envvar APPLE_API_KEY_ID}, and {.envvar APPLE_API_ISSUER}."
-        ))
-      }
-    } else if (!is_set("APPLE_KEYCHAIN_PROFILE")) {
-      cli::cli_warn(c(
-        "macOS: no notarization credentials, so notarization will be skipped.",
-        "i" = "Set {.envvar APPLE_ID}, {.envvar APPLE_APP_SPECIFIC_PASSWORD}, and a team ID in {.field signing.mac.team_id} or {.envvar APPLE_TEAM_ID}; or set {.envvar APPLE_API_KEY}, {.envvar APPLE_API_KEY_ID}, and {.envvar APPLE_API_ISSUER}."
-      ))
-    }
-
-    identity <- signing$mac$identity
-    if (is.null(identity)) {
-      cli::cli_warn("macOS: No signing identity configured -- electron-builder will attempt keychain auto-discovery")
-    }
-  }
-
-  if (platform == "win") {
-    # Mirror electron-builder's Windows lookup: the certificate comes from
-    # signing.win.certificate_file, then WIN_CSC_LINK, then CSC_LINK, and
-    # the password from WIN_CSC_KEY_PASSWORD, then CSC_KEY_PASSWORD. Like
-    # electron-builder, stop at the first variable that is set, even when it
-    # is empty.
-    first_set <- function(vars) {
-      set <- vars[!is.na(Sys.getenv(vars, unset = NA))]
-      if (length(set) > 0) set[[1]] else NULL
-    }
-
-    cert_var <- NULL
-    cert <- signing$win$certificate_file
-    if (is.null(cert)) {
-      cert_var <- first_set(c("WIN_CSC_LINK", "CSC_LINK"))
-      cert <- if (is.null(cert_var)) "" else Sys.getenv(cert_var)
-    }
-
-    if (!nzchar(cert)) {
-      if (is.null(cert_var)) {
-        cli::cli_warn(c(
-          "Windows: no signing certificate, so Windows builds will be unsigned.",
-          "i" = "Set {.field signing.win.certificate_file}, {.envvar WIN_CSC_LINK}, or {.envvar CSC_LINK}."
-        ))
-      } else {
-        cli::cli_warn(c(
-          "Windows: {.envvar {cert_var}} is set but empty, so Windows builds will be unsigned.",
-          "i" = "electron-builder reads {.envvar WIN_CSC_LINK} before {.envvar CSC_LINK} and stops at the first one that is set."
-        ))
-      }
-    } else {
-      pw_var <- first_set(c("WIN_CSC_KEY_PASSWORD", "CSC_KEY_PASSWORD"))
-      if (is.null(pw_var)) {
-        cli::cli_warn(c(
-          "Windows: no certificate password, so signing may fail.",
-          "i" = "Set {.envvar WIN_CSC_KEY_PASSWORD} or {.envvar CSC_KEY_PASSWORD}."
-        ))
-      } else if (!nzchar(Sys.getenv(pw_var))) {
-        cli::cli_warn(c(
-          "Windows: {.envvar {pw_var}} is set but empty, so signing may fail.",
-          "i" = "electron-builder reads {.envvar WIN_CSC_KEY_PASSWORD} before {.envvar CSC_KEY_PASSWORD} and stops at the first one that is set."
-        ))
-      }
-    }
-  }
-
-  if (platform == "linux") {
-    if (isTRUE(signing$linux$gpg_sign)) {
-      gpg_key <- Sys.getenv("GPG_KEY", "")
-      if (!nzchar(gpg_key)) {
-        cli::cli_warn("Linux: {.envvar GPG_KEY} not set -- GPG signing will fail")
-      }
-    }
-  }
-
-  invisible(NULL)
 }
 
 #' Validate icon file for target platform

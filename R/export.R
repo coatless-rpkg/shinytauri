@@ -20,9 +20,9 @@
 #'   or `"container"`. Default `"shinylive"` when neither argument nor config
 #'   sets one.
 #' @param sign Logical. Whether to enable code signing for the built application.
-#'   Default is FALSE. Signing is not supported yet: `TRUE`, like `signing.sign` in
-#'   `_shinytauri.yml`, warns with class `shinytauri_sign_not_implemented`
-#'   and builds the app unsigned.
+#'   Default is FALSE, which leaves the choice to `signing.sign` in
+#'   `_shinytauri.yml`. [build_tauri_app()] says where the certificates and
+#'   passwords come from.
 #' @param platform Character vector. Target platforms: "win", "mac", "linux".
 #'   If NULL, uses `build.platforms` from `_shinytauri.yml`, then the
 #'   current platform. Tauri builds apps only for the system it runs on, so
@@ -124,6 +124,8 @@ export <- function(appdir, destdir, app_name = NULL, app_type = NULL,
   # runs in the generated project. Resolve it now so the build can copy it
   # there and a missing file fails before any work starts.
   config <- resolve_installer_license(config, appdir)
+  # So is the path of the public key that checks updates.
+  config <- resolve_update_pubkey(config, appdir)
 
   # App display name: explicit argument > config app.name > directory name
   # (mirrors export_multi_app(), so app.name is honored for single apps too).
@@ -162,10 +164,9 @@ export <- function(appdir, destdir, app_name = NULL, app_type = NULL,
     for (p in targets$platform) {
       validate_signing_config(config, platform = p, sign = sign)
     }
-    if ("win" %in% targets$platform) {
-      check_config_certificate(config, base_dir = appdir)
-    }
   }
+  # A build with updates needs their keys, so look before the app is converted.
+  if (build) resolve_updates(config)
 
   # A one-entry `apps:` block is not a suite. Reject it explicitly rather than
   # silently falling through to the single-app path, which ignores the declared
@@ -185,6 +186,10 @@ export <- function(appdir, destdir, app_name = NULL, app_type = NULL,
   # a Windows build here, before any conversion or runtime download.
   check_installer_text(app_name, config,
                        windows = build && "win" %in% targets$platform)
+  # Nor can an msi hold every version or every character.
+  if (build) {
+    check_msi_limits(build_bundles(targets$platform, config), app_name, config)
+  }
 
   # Detect multi-app mode (skip single-app structure validation). The suite
   # gets the platform and arch arguments as given and resolves the same
@@ -219,6 +224,7 @@ export <- function(appdir, destdir, app_name = NULL, app_type = NULL,
   } else if (app_type == "py-shiny") {
     validate_python_app_structure(appdir)
   }
+  check_no_update_key(appdir)
 
   # Validate icon file if provided
   if (!is.null(icon)) {
@@ -348,7 +354,7 @@ export <- function(appdir, destdir, app_name = NULL, app_type = NULL,
 
       tauri_dir <- fs::path(destdir, "tauri-app")
 
-      built_app_dir <- without_repeated_update_url_warning(build_tauri_app(
+      built_app_dir <- without_repeated_warnings(build_tauri_app(
         app_dir = converted_app_dir,
         output_dir = tauri_dir,
         app_name = app_name,

@@ -23,7 +23,8 @@ session's environment.}
 The \code{\link[processx:run]{processx::run()}} result, invisibly. Stops with class
 \code{shinytauri_tauri_cli_failed} when the CLI exits with another status
 than 0, naming the command and, when its output was not shown, giving
-the last 20 lines of it.
+the last 20 lines of it, without secrets (\code{\link[=mask_secrets]{mask_secrets()}}). A failed
+msi gets the hint of \code{\link[=msi_failure_hint]{msi_failure_hint()}}.
 }
 \description{
 Runs \code{cli} with \code{args} in \verb{<project_dir>/src-tauri}, where

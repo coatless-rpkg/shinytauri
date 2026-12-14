@@ -18,7 +18,7 @@ test_that("export builds demo-single under shinylive with the real toolchain", {
 
   res <- export(local_demo_single(), fs::path(withr::local_tempdir(), "out"),
                 runtime_strategy = "shinylive", verbose = FALSE)
-  expect_no_error(validate_build_output(res$tauri_app, detect_current_platform()))
+  expect_no_error(validate_build_output(res$tauri_app, build_bundles(detect_current_platform())))
 })
 
 test_that("export builds demo-single under system with the real toolchain", {
@@ -29,7 +29,7 @@ test_that("export builds demo-single under system with the real toolchain", {
 
   res <- export(local_demo_single(), fs::path(withr::local_tempdir(), "out"),
                 runtime_strategy = "system", verbose = FALSE)
-  expect_no_error(validate_build_output(res$tauri_app, detect_current_platform()))
+  expect_no_error(validate_build_output(res$tauri_app, build_bundles(detect_current_platform())))
   expect_true(fs::file_exists(fs::path(res$tauri_app, "resources", "app", "app.R")))
   settings <- jsonlite::read_json(fs::path(res$tauri_app, "resources", "shinytauri.json"))
   expect_equal(settings$backend, "native-r")
@@ -45,7 +45,7 @@ test_that("e2e: a container export builds and bundles the Dockerfile", {
 
   res <- export(local_demo_single(), fs::path(withr::local_tempdir(), "out"),
                 runtime_strategy = "container", verbose = FALSE)
-  expect_no_error(validate_build_output(res$tauri_app, detect_current_platform()))
+  expect_no_error(validate_build_output(res$tauri_app, build_bundles(detect_current_platform())))
   settings <- jsonlite::read_json(fs::path(res$tauri_app, "resources", "shinytauri.json"))
   expect_equal(settings$backend, "container")
 

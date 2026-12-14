@@ -13,6 +13,8 @@ tauri_build_bundles(
   locked,
   rust,
   dest,
+  env = NULL,
+  update_files = NULL,
   verbose = TRUE
 )
 }
@@ -28,7 +30,7 @@ tauri_build_bundles(
 \code{\link[=resolve_tauri_build_version]{resolve_tauri_build_version()}}.}
 
 \item{bundles}{Character vector. The bundles to build, from
-\code{\link[=default_bundles]{default_bundles()}}.}
+\code{\link[=build_bundles]{build_bundles()}}.}
 
 \item{locked}{Logical. Whether cargo builds with \code{--locked}, as when
 \code{\link[=write_cargo_toml]{write_cargo_toml()}} copied the lock.}
@@ -37,6 +39,12 @@ tauri_build_bundles(
 
 \item{dest}{Character. The folder to copy the bundles into. It is created
 when missing.}
+
+\item{env}{Named character vector of values for the CLI's environment,
+such as the signing credentials from \code{\link[=open_signing]{open_signing()}}, or \code{NULL}.}
+
+\item{update_files}{Character vector from \code{\link[=update_file_names]{update_file_names()}}, or \code{NULL}
+without updates.}
 
 \item{verbose}{Logical. Whether to show the CLI's output.}
 }
@@ -49,6 +57,7 @@ Runs \verb{cargo-tauri build} for \code{triple} in the target folder that
 That folder is shared by every app built with the same Tauri version for
 the same target, so the bundle folder is deleted first: the bundles of the
 app built before this one must not reach \code{dest}. A \code{.app} folder is
-copied whole.
+copied whole. An update file gets its name in \code{update_files} and its
+signature beside it (\code{\link[=copy_update_file]{copy_update_file()}}).
 }
 \keyword{internal}

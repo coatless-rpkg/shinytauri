@@ -114,17 +114,23 @@ test_that("installer.webview2 picks the install mode", {
 
 test_that("an installer license file is found from src-tauri", {
   conf <- tauri_conf("Demo App", "demo-app", "1.0.0", "com.shinytauri.demo-app",
-                     list(installer = list(license_file = "LICENSE.rtf")), "nsis")
-  expect_equal(conf$bundle$licenseFile, "../build/installer-license.rtf")
+                     list(installer = list(license_file = "LICENSE.txt")), "nsis")
+  expect_equal(conf$bundle$licenseFile, "../build/installer-license/license.txt")
 
   # The path leads to the copy that copy_installer_license() writes.
-  license <- file.path(withr::local_tempdir(), "LICENSE.rtf")
-  writeLines("{\\rtf1 Terms of use}", license)
+  license <- file.path(withr::local_tempdir(), "LICENSE.txt")
+  writeLines("Terms of use", license)
   config <- list(installer = list(license_file = license))
-  out <- withr::local_tempdir()
-  copy_installer_license(out, config)
-  conf <- jsonlite::read_json(write_tauri_conf(out, demo_conf(config, "nsis")))
-  expect_true(file.exists(file.path(out, "src-tauri", conf$bundle$licenseFile)))
+  for (bundles in list("nsis", c("nsis", "msi"))) {
+    out <- withr::local_tempdir()
+    copy_installer_license(out, config, bundles)
+    conf <- jsonlite::read_json(write_tauri_conf(out, demo_conf(config, bundles)))
+    expect_true(file.exists(file.path(out, "src-tauri", conf$bundle$licenseFile)))
+  }
+
+  # No other bundle shows a license; a disk image would ask for agreement.
+  expect_null(demo_conf(config, c("app", "dmg"))$bundle$licenseFile)
+  expect_null(demo_conf(config, c("appimage", "deb", "rpm"))$bundle$licenseFile)
 })
 
 test_that("the generated Cargo.toml with the pinned Tauri is the repository's", {

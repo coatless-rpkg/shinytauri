@@ -1,10 +1,3 @@
-expect_not_implemented <- function(object, what) {
-  cnd <- expect_error(object, class = "shinytauri_not_implemented")
-  expect_equal(cnd$what, what)
-  expect_match(conditionMessage(cnd), "is not implemented yet", fixed = TRUE)
-  invisible(cnd)
-}
-
 local_stub_app <- function(env = parent.frame()) {
   appdir <- withr::local_tempdir(.local_envir = env)
   writeLines("library(shiny)\nshinyApp(fluidPage(), function(input, output) {})",
@@ -20,10 +13,11 @@ local_stub_app <- function(env = parent.frame()) {
 # `resource_copy_found` whether an older copy was still there; then with
 # --no-bundle the release binary, otherwise (when `bundles` is TRUE) each
 # requested bundle, named after the --target triple's architecture as Tauri
-# names it, beside tauri-bundler's work files. A bundled build's cached
-# runtime is an empty folder, so no test downloads one. Returns the
-# environment whose `calls` holds list(args, project_dir, env) for each run,
-# invisibly.
+# names it, beside tauri-bundler's work files. When the project asks for update
+# files, it writes the app's archive on macOS, and the signature of each update
+# file. A bundled build's cached runtime is an empty folder, so no test
+# downloads one. Returns the environment whose `calls` holds
+# list(args, project_dir, env) for each run, invisibly.
 local_fake_tauri_build <- function(platform = "mac", arch = "arm64", bundles = TRUE,
                                    env = parent.frame()) {
   local_host(platform, arch, env = env)
@@ -68,10 +62,22 @@ local_fake_tauri_build <- function(platform = "mac", arch = "arm64", bundles = T
         dmg = c(file.path("dmg", paste0(name, "_", if (arm) "aarch64" else "x64", ".dmg")),
                 file.path("dmg", "bundle_dmg.sh")),
         nsis = file.path("nsis", paste0(name, "_", if (arm) "arm64" else "x64", "-setup.exe")),
+        msi = file.path("msi", paste0(name, "_", if (arm) "arm64" else "x64", "_en-US.msi")),
         appimage = c(file.path("appimage", paste0(name, "_", if (arm) "aarch64" else "amd64", ".AppImage")),
-                     file.path("appimage", paste0(conf$productName, ".AppDir"), "AppRun"))
+                     file.path("appimage", paste0(conf$productName, ".AppDir"), "AppRun")),
+        deb = {
+          deb <- paste0(name, "_", if (arm) "arm64" else "amd64")
+          c(file.path("deb", paste0(deb, ".deb")), file.path("deb", deb, "debian-binary"))
+        },
+        rpm = file.path("rpm", paste0(conf$productName, "-", conf$version, "-1.", cpu, ".rpm"))
       )
       for (file in files) write_file(file.path(bundle, file))
+      if (isTRUE(conf$bundle$createUpdaterArtifacts) && kind != "dmg") {
+        update <- if (kind == "app") paste0(dirname(dirname(files)), ".tar.gz") else files[[1]]
+        write_file(file.path(bundle, update))
+        writeLines(fake_update_signature(file = paste(cpu, basename(update))),
+                   file.path(bundle, paste0(update, ".sig")), sep = "")
+      }
     }
   }
 

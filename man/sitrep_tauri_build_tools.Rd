@@ -14,7 +14,8 @@ Invisibly returns a list with build tools information: \code{issues},
 \code{recommendations}, \code{platform}, and \code{tools}. On macOS, \code{tools$xcode} is
 \code{TRUE} when the Command Line Tools are found. On Windows, \code{tools$msvc} is
 \code{TRUE} when the C++ Build Tools are found, \code{tools$msvc_path} is where,
-and \code{tools$webview2} is the WebView2 runtime version, or \code{NULL}; on an
+\code{tools$webview2} is the WebView2 runtime version, or \code{NULL}, and
+\code{tools$installers} is the list from \code{windows_installer_tools()}; on an
 ARM64 machine, \code{tools$clang} is \code{TRUE} when clang is found and
 \code{tools$clang_path} is the clang a build would use. On
 Linux, \code{tools$family} is the package manager family (\code{"apt"}, \code{"dnf"}

@@ -7,8 +7,8 @@
 bundle_folder(kind)
 }
 \arguments{
-\item{kind}{Character. A bundle from \code{\link[=default_bundles]{default_bundles()}}: \code{"app"},
-\code{"dmg"}, \code{"nsis"} or \code{"appimage"}.}
+\item{kind}{Character. A bundle from \code{\link[=build_bundles]{build_bundles()}}, such as \code{"app"} or
+\code{"nsis"}.}
 }
 \value{
 Character. The folder name: \code{"macos"} for the app, otherwise

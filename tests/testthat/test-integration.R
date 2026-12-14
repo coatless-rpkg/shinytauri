@@ -288,8 +288,8 @@ test_that("e2e: process_templates copies the installer license into the build", 
   cfg <- list(app = list(version = "1.0.0"),
               installer = list(license_file = license))
   process_templates(d, "Licensed App", "r-shiny", runtime_strategy = "system",
-                    config = cfg, verbose = FALSE)
-  expect_equal(readLines(file.path(d, installer_license_path(license))), "Terms of use")
+                    config = cfg, platform = "win", verbose = FALSE)
+  expect_equal(readLines(file.path(d, installer_license_path(license, "nsis"))), "Terms of use")
 })
 
 # --- Config Round-Trip ---

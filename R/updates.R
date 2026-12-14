@@ -1,80 +1,98 @@
 #' Enable Auto-Updates
 #'
-#' Configures automatic update checking for your Electron application.
-#' GitHub Releases and generic HTTP servers are supported. An S3 provider is
-#' planned and will be added in a future release.
+#' Turns on automatic updates in `_shinytauri.yml`. The installed app then looks
+#' for a newer version on GitHub Releases or on a web server of your own, asks
+#' the user, and installs it.
 #'
 #' @param appdir Character path to app directory containing `_shinytauri.yml`
 #' @param provider Character update provider: `"github"` (the default) or
-#'   `"generic"`. `"s3"` is not yet wired into the build and will be added in a
-#'   future release.
+#'   `"generic"`. `"s3"` is not supported yet and will be added in a future
+#'   release.
 #' @param owner Character GitHub username or organization (required for github provider)
 #' @param repo Character GitHub repository name (required for github provider)
 #' @param url Character address of the folder that holds the update files
 #'   (required for the generic provider). It must start with `http://` or
-#'   `https://` and hold no backslash or space. `http://` warns unless the
-#'   host is `localhost` or `127.0.0.1`.
+#'   `https://` and hold no backslash, space, `?` or `#`. `http://` warns
+#'   unless the host is `localhost` or `127.0.0.1`.
 #' @param check_on_startup Logical whether to check for updates when app starts. Default `TRUE`.
 #' @param auto_download Logical whether to download updates automatically. Default `FALSE`.
 #' @param auto_install Logical whether to install updates automatically on quit. Default `FALSE`.
 #' @param verbose Logical whether to show progress messages. Default `TRUE`.
+#' @param pubkey Character or `NULL`. The public key that checks the updates:
+#'   its text, which [generate_update_keys()] returns, or the path of its
+#'   `.pub` file. The text is written to `updates.pubkey`. `NULL`, the default,
+#'   keeps the key that is there.
 #'
 #' @return Invisibly returns the path to the updated config file.
 #'
 #' @details
-#' Auto-updates require:
-#' 1. A published application (e.g., to GitHub Releases)
-#' 2. Proper code signing for macOS and Windows (recommended)
-#' 3. The electron-updater package (automatically included in build)
+#' Updates need
+#' 1. a key pair from [generate_update_keys()], since the app installs only
+#'    updates signed with its own private key;
+#' 2. a place that everyone can read without signing in, such as the releases of
+#'    a public GitHub repository.
+#'
+#' ## What the user sees
+#'
+#' * With `check_on_startup` the app checks a few seconds after it opens. The
+#'   Help menu has "Check for Updates..." as well.
+#' * A new version is offered with a question. With `auto_download` it
+#'   downloads without one.
+#' * Once it is downloaded, the app asks to restart. With `auto_install` an
+#'   update the user put off is installed when the app quits.
+#' * Some updates ask for an administrator, whether the app restarts or quits:
+#'     * on Windows, for an app installed from an `msi`, and for one built with
+#'       `installer.per_machine`. The `msi` shows its progress as well;
+#'     * on macOS, for an app in a folder that the user may not change;
+#'     * on Linux, for an app installed from a `deb` or an `rpm`, but not for an
+#'       AppImage.
+#' * An update replaces the installed app where it is. A Linux AppImage keeps
+#'   its file name, also when that has the old version in it. On macOS the app
+#'   must be moved out of its disk image first.
+#'
+#' Try it before the first release with the `update_version` argument of
+#' [run_tauri_app()].
 #'
 #' ## Update Providers
 #'
 #' **GitHub Releases** (recommended for open source):
-#' - Automatically detects new releases by comparing semver tags
-#' - Requires `owner` and `repo` parameters
-#' - Private repos require `GH_TOKEN` environment variable
-#'
-#' **S3 Bucket** (planned, not yet supported):
-#' - For self-hosted updates behind a CDN
-#' - Configure bucket, region, and path in `_shinytauri.yml`
-#' - Bucket must allow public reads or use CloudFront signed URLs
-#' - Required bucket structure: `/{path}/latest-mac.yml`, `latest-linux.yml`, `latest.yml`
-#' - Note: `enable_auto_updates()` currently rejects `"s3"` as a provider;
-#'   S3 support will be added in a future release.
+#' * Needs `owner` and `repo`. The app reads the latest release, so it never
+#'   offers a draft or a prerelease.
+#' * The repository must be public. For a private one the app would need a
+#'   token, which everyone who has the app could take out. The releases can be
+#'   in another, public repository than the code. Set `RELEASE_REPOSITORY` to it
+#'   in the GitHub Actions template below.
 #'
 #' **Generic HTTP Server**:
-#' - For any static web server hosting the update files
-#' - Requires the `url` parameter: the folder that holds the files, saved as
+#' * For any static web server hosting the update files
+#' * Needs `url`, the folder that holds the files, saved as
 #'   `updates.generic.url` in `_shinytauri.yml`
-#' - Upload the `latest*.yml` files from `destdir/tauri-app/dist/`, the
-#'   installers they name, and any `.blockmap` files beside them, side by
-#'   side in that folder
-#' - Use `https://`; an `http://` address warns unless the host is
+#' * Use `https://`; an `http://` address warns unless the host is
 #'   `localhost` or `127.0.0.1`
 #'
-#' ## Publishing Updates (GitHub Releases)
+#' ## Publishing an Update
 #'
-#' After enabling auto-updates, follow this workflow to publish updates:
+#' 1. Raise `app.version` in `_shinytauri.yml`, such as to `"1.1.0"`.
+#' 2. Set `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`
+#'    (see [generate_update_keys()]) and run [export()] on each system you
+#'    publish for. [build_tauri_app()] says which files end up in
+#'    `destdir/tauri-app/dist/`.
+#' 3. Join the `latest.json` files of the builds with [merge_latest_json()].
+#' 4. On GitHub, create a release with the tag `v1.1.0`: `v` and the version.
+#'    Upload the update files, their `.sig` files, the disk image and the joined
+#'    `latest.json`. For the generic provider, upload them to the folder, with
+#'    `latest.json` last.
 #'
-#' 1. **Bump version** in `_shinytauri.yml` (e.g., `version: "1.1.0"`)
-#' 2. **Rebuild** with `export(appdir, destdir, build = TRUE)`
-#' 3. **Create a GitHub Release** with a semver tag matching the version:
-#'    - Tag: `v1.1.0` (the `v` prefix is required)
-#'    - Upload the built artifacts from `destdir/tauri-app/dist/`:
-#'      - macOS: `.dmg` and `latest-mac.yml`
-#'      - Windows: `.exe` installer and `latest.yml`
-#'      - Linux: `.AppImage` and `latest-linux.yml`
-#' 4. The app checks for updates on startup (if `check_on_startup = TRUE`)
-#'    and notifies the user when a new version is available
+#' The template `github-actions-build.yml`, which
+#' `system.file("templates", "github-actions-build.yml", package = "shinytauri")`
+#' finds, does this for each tag.
 #'
 #' ## Code Signing
 #'
-#' Signing is what lets an app check who published an update. A signed
-#' Windows app installs only an update signed by the same publisher; an
-#' unsigned one, like a Linux AppImage, installs whatever the update address
-#' serves, so it trusts that server (and, over `http://`, the network)
-#' completely. Set `signing: sign: true` in your config and provide
-#' credentials via environment variables (see `?validate_signing_config`).
+#' The signature of an update is not a code signature. Without a certificate,
+#' macOS and Windows warn the users who install the app for the first time. Set
+#' `signing: sign: true` in your config for that ([build_tauri_app()] says where
+#' the certificates come from). Sign every version with the same certificate.
 #'
 #' @examples
 #' # Enable GitHub-based updates on a temporary app
@@ -87,7 +105,9 @@
 #' enable_auto_updates(app, owner = "myorg", repo = "dashboard",
 #'                     auto_download = TRUE)
 #'
-#' @seealso [init_config()] for creating initial configuration
+#' @seealso [generate_update_keys()] for the key pair, [merge_latest_json()]
+#'   for a release for several systems, and [init_config()] for creating initial
+#'   configuration
 #' @export
 enable_auto_updates <- function(appdir,
                                  provider = "github",
@@ -97,7 +117,8 @@ enable_auto_updates <- function(appdir,
                                  check_on_startup = TRUE,
                                  auto_download = FALSE,
                                  auto_install = FALSE,
-                                 verbose = TRUE) {
+                                 verbose = TRUE,
+                                 pubkey = NULL) {
   # Validate inputs
   validate_directory_exists(appdir, "Application directory")
   if (!is_nonempty_string(provider)) {
@@ -141,6 +162,9 @@ enable_auto_updates <- function(appdir,
   if (provider == "generic") {
     check_generic_update_url(url, arg = "url")
   }
+  if (!is.null(pubkey)) {
+    pubkey <- read_update_pubkey(pubkey, getwd(), arg = "pubkey")
+  }
 
   # Read existing config
   config_path <- find_config(appdir)
@@ -161,7 +185,9 @@ enable_auto_updates <- function(appdir,
   # Read and update config
   config <- yaml::read_yaml(config_path)
 
-  # Set updates configuration
+  # Set updates configuration. A new public key would shut out the apps that
+  # have the old one, so a key that is there stays.
+  pubkey <- pubkey %||% config$updates$pubkey
   config$updates <- list(
     enabled = TRUE,
     provider = provider,
@@ -169,6 +195,7 @@ enable_auto_updates <- function(appdir,
     auto_download = auto_download,
     auto_install = auto_install
   )
+  config$updates$pubkey <- pubkey
 
   # Add provider-specific settings
   if (provider == "github") {
@@ -201,6 +228,7 @@ enable_auto_updates <- function(appdir,
       "*" = "Auto-download: {.val {auto_download}}",
       "*" = "Auto-install on quit: {.val {auto_install}}"
     ))
+    if (is.null(pubkey)) alert_missing_update_key()
   }
 
   invisible(config_path)
@@ -262,7 +290,8 @@ disable_auto_updates <- function(appdir, verbose = TRUE) {
 #'   present because `read_config()` deep-merges defaults. Elements include
 #'   `enabled` (logical, `FALSE` by default when auto-updates have never been
 #'   enabled), `provider` (character), `check_on_startup`, `auto_download`,
-#'   `auto_install` (logical), `github` (a list with `owner`, `repo`,
+#'   `auto_install` (logical), `pubkey` (character, only when it is set),
+#'   `github` (a list with `owner`, `repo`,
 #'   `private`), used by the GitHub provider, and `generic` (a list with
 #'   `url`), used by the generic HTTP provider.
 #'
@@ -313,18 +342,25 @@ check_auto_update_status <- function(appdir) {
     "*" = "Auto-download: {.val {config$updates$auto_download %||% FALSE}}",
     "*" = "Auto-install: {.val {config$updates$auto_install %||% FALSE}}"
   ))
+  if (is.null(config$updates$pubkey)) alert_missing_update_key()
 
   invisible(config$updates)
 }
 
+# Say what a build needs besides the settings.
+alert_missing_update_key <- function() {
+  cli::cli_alert_warning("No public key is set, so a build stops. Make a key pair with {.fn generate_update_keys} and set {.field updates.pubkey}.")
+}
+
 #' Check the address of a generic update server
 #'
-#' The generic provider reads `latest.yml` and the installers from a folder on
-#' a static web server. The address must be an `http://` or `https://` URL.
+#' The generic provider reads `latest.json` and the update files from a folder
+#' on a static web server. The address must be an `http://` or `https://` URL.
 #' Plain `http://` lets anyone on the network change what the app downloads, so
 #' it warns unless the host is `localhost` or `127.0.0.1`. An address with a
 #' backslash, whitespace or a control character is refused, because the
-#' updater would read it differently from how it looks.
+#' updater would read it differently from how it looks, and so is one with `?` or
+#' `#`, since the app adds file names to it.
 #'
 #' [enable_auto_updates()] calls it for its `url` argument, and
 #' [check_update_settings()] for `updates.generic.url`.
@@ -344,7 +380,7 @@ check_generic_update_url <- function(url, arg = "updates.generic.url") {
       } else {
         "It is missing or is not a single string."
       },
-      "i" = "Set it to the folder that holds {.file latest.yml} and the installers."
+      "i" = "Set it to the folder that holds {.file latest.json} and the update files."
     ), class = "shinytauri_invalid_update_url")
   }
 
@@ -353,6 +389,14 @@ check_generic_update_url <- function(url, arg = "updates.generic.url") {
       "{.field {arg}} must not contain a backslash, a space or a control character.",
       "x" = "Found {.val {url}}",
       "i" = "A browser-style URL parser reads a backslash as a slash, so the host can differ from the one you see. Write a space as {.code %20}."
+    ), class = "shinytauri_invalid_update_url")
+  }
+
+  if (grepl("[?#]", url)) {
+    cli::cli_abort(c(
+      "{.field {arg}} must be the address of a folder, without {.code ?} or {.code #}.",
+      "x" = "Found {.val {url}}",
+      "i" = "The app adds {.file latest.json} to it."
     ), class = "shinytauri_invalid_update_url")
   }
 
@@ -375,8 +419,9 @@ check_generic_update_url <- function(url, arg = "updates.generic.url") {
 #' Check the update settings a build will use
 #'
 #' Only while `updates.enabled` is true: the generic provider needs a usable
-#' address ([check_generic_update_url()]), and the S3 provider stops, since
-#' the build does not support it yet. Called from three places: by
+#' address ([check_generic_update_url()]), and the S3 provider and a private
+#' GitHub repository stop, since an app cannot read them. Called from three
+#' places: by
 #' [validate_config()], so for every [read_config()]; by [build_tauri_app()];
 #' and by `build_multi_app()`. The two build functions take a configuration
 #' list that may not have come through [read_config()], and check it before
@@ -385,8 +430,9 @@ check_generic_update_url <- function(url, arg = "updates.generic.url") {
 #'
 #' @param config List. The configuration, or `NULL`.
 #' @return `config`, invisibly. Aborts with class
-#'   `shinytauri_invalid_update_url` or
-#'   `shinytauri_unsupported_update_provider`, and warns with class
+#'   `shinytauri_invalid_update_url`,
+#'   `shinytauri_unsupported_update_provider` or
+#'   `shinytauri_update_private_repository`, and warns with class
 #'   `shinytauri_insecure_update_url`.
 #' @keywords internal
 check_update_settings <- function(config) {
@@ -401,22 +447,63 @@ check_update_settings <- function(config) {
       "The {.val s3} update provider is not supported yet.",
       "i" = "Set {.field updates.provider} to {.val github} or {.val generic}, or turn updates off."
     ), class = "shinytauri_unsupported_update_provider")
+  } else if (isTRUE(updates$github$private)) {
+    cli::cli_abort(c(
+      "Updates from a private GitHub repository are not supported.",
+      "x" = "The app would need a token to read it, and everyone who has the app could take the token out.",
+      "i" = "Publish the releases in a public repository, which need not be the one with the code, and set {.field updates.github.private} to {.code false}.",
+      "i" = "Or serve the update files yourself with the {.val generic} provider."
+    ), class = "shinytauri_update_private_repository")
   }
   invisible(config)
 }
 
-#' Run a build call without repeating the `http://` address warning
+#' Check the GitHub repository of the updates
+#'
+#' Both names go into the addresses that the app reads. Only a build needs
+#' them, so [read_config()] does not stop without them.
+#'
+#' @param config List. The configuration.
+#' @param call Environment. The call to name in the error.
+#' @return `NULL`, invisibly. Stops with class
+#'   `shinytauri_update_repository_invalid` when the provider is GitHub and
+#'   `updates.github.owner` or `updates.github.repo` is missing or no name.
+#' @keywords internal
+check_update_repository <- function(config, call = rlang::caller_env()) {
+  if (!identical(config$updates$provider %||% "github", "github")) {
+    return(invisible(NULL))
+  }
+  # YAML reads a name such as 2048 as a number.
+  is_name <- function(x) {
+    is.atomic(x) && length(x) == 1 && grepl("^[A-Za-z0-9._-]+$", x)
+  }
+  github <- config$updates$github
+  bad <- Filter(function(key) !is_name(github[[key]]), c("owner", "repo"))
+  if (length(bad) > 0) {
+    fields <- paste0("updates.github.", bad)
+    cli::cli_abort(c(
+      "Automatic updates from GitHub need {.field {fields}}.",
+      "i" = "For {.url https://github.com/me/my-app} the owner is {.val me} and the repository {.val my-app}."
+    ), class = "shinytauri_update_repository_invalid", call = call)
+  }
+  invisible(NULL)
+}
+
+#' Run a build call without repeating warnings
 #'
 #' [export()] wraps its call to [build_tauri_app()] or `build_multi_app()`
-#' in this, since its [read_config()] has already given the warning. Only
-#' that warning class is muffled.
+#' in this, since its [read_config()] has already warned about an `http://`
+#' address for updates, and its [validate_signing_config()] about the signing
+#' credentials. Only those two warning classes are muffled.
 #'
 #' @param expr The build call.
 #' @return The value of `expr`.
 #' @keywords internal
-without_repeated_update_url_warning <- function(expr) {
+without_repeated_warnings <- function(expr) {
+  muffle <- function(w) invokeRestart("muffleWarning")
   withCallingHandlers(
     expr,
-    shinytauri_insecure_update_url = function(w) invokeRestart("muffleWarning")
+    shinytauri_insecure_update_url = muffle,
+    shinytauri_signing_warning = muffle
   )
 }

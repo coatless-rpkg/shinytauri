@@ -29,7 +29,10 @@
           },
           "shortDescription": "demo-app - Shiny Tauri App",
           "macOS": {
-            "minimumSystemVersion": "15.0"
+            "minimumSystemVersion": "15.0",
+            "signingIdentity": "-",
+            "hardenedRuntime": false,
+            "entitlements": "entitlements.plist"
           },
           "windows": {
             "webviewInstallMode": {

@@ -39,8 +39,8 @@ the canonical language plus \code{runtime_strategy = "shinylive"}.}
 \code{"shinylive"}.}
 
 \item{sign}{Logical. Whether to enable code signing for the built application.
-Default is FALSE. Signing is not supported yet: \code{TRUE} warns with class
-\code{shinytauri_sign_not_implemented} and builds the app unsigned.}
+Default is FALSE. See the section on code signing. The \code{signing.sign} key
+of \code{config} is not read here; \code{\link[=export]{export()}} reads it.}
 
 \item{platform}{Character vector. Target platforms: "win", "mac", "linux". If NULL, builds for current platform.
 The \code{build.platforms} key of \code{config} is not read here; \code{\link[=export]{export()}}
@@ -109,12 +109,66 @@ folder or to nothing.
 \item Only for the system it runs on, since Tauri cannot build for another: a
 target for another system stops with an error of class
 \code{shinytauri_cross_build}. Each architecture builds in turn.
-\item The app and a disk image (\code{.dmg}) on macOS, an NSIS installer on
-Windows, and an AppImage on Linux. They are copied into
+\item The app and a disk image (\code{.dmg}) on macOS, an NSIS installer (\code{.exe})
+on Windows, and an AppImage on Linux. \code{build.formats} in \code{config} adds an
+\code{msi} on Windows, and a \code{deb} and an \code{rpm} on Linux; formats of another
+system are skipped. They are copied into
 \verb{<output_dir>/dist}, or, for several architectures, into
 \verb{<output_dir>/dist/<Rust target>}, such as \code{dist/x86_64-apple-darwin}.
-\item Neither code signing nor automatic updates: \code{sign = TRUE} and
-\code{updates.enabled} warn, and the app is built without them.
+\item With \code{updates.enabled}, the files of an update too. See the section on
+updates.
 }
+}
+
+\section{Updates}{
+
+With \code{updates.enabled} in \code{config} (see \code{\link[=enable_auto_updates]{enable_auto_updates()}}) the app
+looks for updates, and the build also leaves in \code{dist}
+\itemize{
+\item the update file: the app as \verb{<slug>_<version>_darwin-<arch>.app.tar.gz} on
+macOS, and on Windows and Linux the installers themselves, which get such
+names too;
+\item its signature, in a \code{.sig} file beside it;
+\item \code{latest.json}, in which the installed apps find the new version. For a
+release for several systems, join those of each build with
+\code{\link[=merge_latest_json]{merge_latest_json()}}.
+}
+
+Such a build needs the key pair from \code{\link[=generate_update_keys]{generate_update_keys()}}: the public
+key in \code{updates.pubkey}, and the private key and its password in the
+environment variables \code{TAURI_SIGNING_PRIVATE_KEY} and
+\code{TAURI_SIGNING_PRIVATE_KEY_PASSWORD}. It stops before it writes anything when
+a key is missing (class \code{shinytauri_update_pubkey_missing} or
+\code{shinytauri_update_key_missing}), when the key cannot sign
+(\code{shinytauri_update_key_refused}), and when the two are not a pair
+(\code{shinytauri_update_key_mismatch}). The key is never written into the
+project. Any build, also one without updates, stops with class
+\code{shinytauri_update_key_in_app} when a file of the app holds a private key.
+}
+
+\section{Code signing}{
+
+With \code{sign = TRUE} the build uses the settings in \code{signing} and reads
+certificates and passwords from environment variables, by Tauri's names or
+by those of electron-builder. No password is written into the project.
+What is missing stops the build before it writes anything, with a class
+such as \code{shinytauri_signing_no_identity}.
+\itemize{
+\item On macOS the certificate comes from \code{CSC_LINK} (a path or base64 text) and
+\code{CSC_KEY_PASSWORD}, or from the keychain. The bundled R or Python is
+signed as well. The app is notarized when the credentials for it are set:
+\code{APPLE_ID}, \code{APPLE_APP_SPECIFIC_PASSWORD} and \code{APPLE_TEAM_ID}, or
+\code{APPLE_API_KEY_ID}, \code{APPLE_API_KEY_PATH} and \code{APPLE_API_ISSUER}. A signed
+app runs under Apple's hardened runtime. It can use the camera and the
+microphone, but not control other apps.
+\item On Windows it comes from \code{signing.win}, or from \code{WIN_CSC_LINK} or
+\code{CSC_LINK}.
+\item On Linux, with \code{signing.linux.gpg_sign}, the AppImage is signed with the
+key that \code{GPG_KEY} names, and an rpm with the one in
+\code{TAURI_SIGNING_RPM_KEY}. A deb stays unsigned.
+}
+
+Without \code{sign} those variables are ignored. A macOS app then gets an ad-hoc
+signature, which names nobody but which macOS needs to run it.
 }
 

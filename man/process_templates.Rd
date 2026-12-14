@@ -11,7 +11,6 @@ process_templates(
   runtime_strategy = "shinylive",
   icon = NULL,
   config = NULL,
-  sign = FALSE,
   is_multi_app = FALSE,
   apps_manifest = NULL,
   platform = NULL,
@@ -33,16 +32,13 @@ process_templates(
 
 \item{config}{List of configuration values from config file (optional)}
 
-\item{sign}{Logical whether the build is signed. Not used yet, since
-signing is not supported.}
-
 \item{is_multi_app}{Logical whether the project is a multi-app suite}
 
 \item{apps_manifest}{List of the suite's app manifest entries, or NULL}
 
 \item{platform}{Character vector of target platforms, used to check that
-the tray can read its icon (see \code{\link[=check_tray_icon]{check_tray_icon()}}). \code{NULL} means the
-current platform.}
+the tray can read its icon (see \code{\link[=check_tray_icon]{check_tray_icon()}}) and to see whether
+an installer shows the license. \code{NULL} means the current platform.}
 
 \item{verbose}{Logical whether to show progress}
 

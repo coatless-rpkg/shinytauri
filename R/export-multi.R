@@ -147,6 +147,9 @@ export_multi_app <- function(appdir, destdir, config,
 
   # Validate multi-app config
   validate_multi_app_config(config, appdir)
+  for (app_entry in config$apps) {
+    check_no_update_key(resolve_config_path(app_entry$path, appdir))
+  }
 
   # Each app's type and strategy get the checks export() gives a single
   # app's, built or not. They run before validate_suite_strategies()
@@ -356,7 +359,7 @@ export_multi_app <- function(appdir, destdir, config,
       # build_multi_app() creates the project folder after its checks.
       tauri_dir <- fs::path(destdir, "tauri-app")
 
-      built_app_dir <- without_repeated_update_url_warning(build_multi_app(
+      built_app_dir <- without_repeated_warnings(build_multi_app(
         apps_dir = apps_dir,
         shinylive_site_dir = shinylive_site_dir,
         output_dir = tauri_dir,
@@ -471,6 +474,7 @@ build_multi_app <- function(apps_dir, output_dir, app_name,
   identity <- front$identity
   config <- front$config
   cli <- front$cli
+  on.exit(close_signing(front$signing), add = TRUE)
 
   check_output_dir(output_dir, overwrite, verbose)
   fs::dir_create(output_dir, recurse = TRUE)
@@ -576,7 +580,7 @@ build_multi_app <- function(apps_dir, output_dir, app_name,
   # direct caller that passes no brand.
   process_templates(output_dir, app_name, default_type,
                     runtime_strategy = runtime_strategy,
-                    icon = icon, config = config, sign = sign,
+                    icon = icon, config = config,
                     is_multi_app = TRUE,
                     apps_manifest = apps_manifest,
                     brand = brand,
@@ -588,12 +592,13 @@ build_multi_app <- function(apps_dir, output_dir, app_name,
                         default_type, verbose = verbose)
 
   # The Tauri tail a single app's build runs too.
-  build_for_platforms(output_dir, platform, arch, sign = sign,
+  build_for_platforms(output_dir, platform, arch, signing = front$signing,
                       config = config, verbose = verbose,
-                      identity = identity, cli = cli, icon = icon)
+                      identity = identity, cli = cli, icon = icon,
+                      update_env = front$update_env)
 
   # Validate the assembled build output (mirrors the single-app pipeline).
-  validate_build_output(output_dir, platform)
+  validate_build_output(output_dir, build_bundles(platform, config))
 
   return(fs::path_abs(output_dir))
 }

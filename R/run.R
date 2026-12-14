@@ -28,6 +28,16 @@
 #' and one without keep separate copies of Tauri's compiled code in the
 #' shared target folder.
 #'
+#' @section Trying an update:
+#' With `update_version = "2.0.0"` the app finds that version when it checks for
+#' updates: a few seconds after it opens, unless `updates.check_on_startup` is
+#' off, and with "Check for Updates..." in the Help menu. The version must be
+#' newer than the app's own. A small web server on this computer offers it while
+#' the app runs, and nothing is written into the project. The download then
+#' fails, as there is no file behind the offer, and a copy that runs from a build
+#' folder never installs anything. Trying the whole way to the new version takes
+#' an installed app and a second build.
+#'
 #' @param app_dir Character string. Path to the Tauri application directory
 #'   (the `tauri-app` subdirectory from `export()`).
 #' @param port Integer. Port number for the development server. Default is
@@ -37,30 +47,29 @@
 #' @param verbose Logical. Whether to display detailed progress information. Default is TRUE.
 #' @param update_version Character string or `NULL`. A version such as
 #'   `"2.0.0"` runs the app against a local update feed offering that version,
-#'   so the update check can be tried without publishing a release. This is
-#'   not supported yet: any value other than `NULL` stops with an error of
-#'   class `shinytauri_not_implemented`. Default is `NULL`, a normal run.
+#'   so the update check can be tried without publishing a release. The app must
+#'   have been exported with updates on (see [enable_auto_updates()]), and the
+#'   httpuv package must be installed. Default is `NULL`, a normal run.
 #'
 #' @return `app_dir`, invisibly, once the app's window closes. Stops with
 #'   class `shinytauri_not_tauri_project` when `app_dir` holds no
 #'   `src-tauri/tauri.conf.json` or no `resources/shinytauri.json`, and with
 #'   class `shinytauri_app_failed` when the app exits with another status
-#'   than 0.
+#'   than 0. `update_version` stops with class
+#'   `shinytauri_invalid_update_version` unless it is three numbers and newer
+#'   than the app's own version, and with class
+#'   `shinytauri_updates_not_exported` for an app without updates.
 #'
 #' @examplesIf interactive()
 #' # Run a previously exported Tauri app
 #' run_tauri_app("path/to/tauri-app")
 #'
+#' # See what the app does when version 2.0.0 is out
+#' run_tauri_app("path/to/tauri-app", update_version = "2.0.0")
+#'
 #' @export
 run_tauri_app <- function(app_dir, port = 3000, open_devtools = TRUE, verbose = TRUE,
                           update_version = NULL) {
-  if (!is.null(update_version)) {
-    abort_not_implemented(
-      "run_tauri_app",
-      detail = "Automatic updates are not supported yet."
-    )
-  }
-
   # Expand `~` once, with R's `~`, so the check and the build see one folder.
   # fs's `~` is a different folder on Windows (USERPROFILE, not R_USER).
   dir <- fs::path_abs(path.expand(app_dir))
@@ -73,6 +82,7 @@ run_tauri_app <- function(app_dir, port = 3000, open_devtools = TRUE, verbose = 
       "i" = "Create one with {.fn build_tauri_app} or {.fn export}"
     ), class = "shinytauri_not_tauri_project")
   }
+  if (!is.null(update_version)) check_update_rehearsal(dir, update_version)
 
   if (verbose) {
     cli::cli_h1("Running Tauri application")
@@ -81,6 +91,16 @@ run_tauri_app <- function(app_dir, port = 3000, open_devtools = TRUE, verbose = 
   }
 
   cmd <- tauri_app_command(dir, verbose = verbose, open_devtools = open_devtools)
+
+  if (!is.null(update_version)) {
+    feed <- NULL
+    on.exit(stop_update_feed(feed), add = TRUE)
+    feed <- start_update_feed(update_version)
+    cmd$env <- c(cmd$env, SHINYTAURI_UPDATE_FEED = feed$url)
+    if (verbose) {
+      cli::cli_alert_info("Offering version {.val {update_version}} from a local update feed at {.url {feed$url}}")
+    }
+  }
 
   if (verbose) {
     cli::cli_alert_info("Starting the app. Close its window, or press Ctrl+C, to stop it.")
@@ -109,7 +129,8 @@ run_tauri_app <- function(app_dir, port = 3000, open_devtools = TRUE, verbose = 
 #' named in `src-tauri/shinytauri-build.json`, the one the app was built
 #' with, and with `--locked` when the project has a `Cargo.lock`. The Rust
 #' toolchain, the Tauri CLI and the build tools are checked first, which on
-#' Linux include the app indicator library when [project_selects_tray()]. The
+#' Linux include the app indicator library when [project_selects_tray()].
+#' Nothing is signed, so the CLI gets no credentials ([tauri_cli_env()]). The
 #' copy of the resources that the build leaves in the target folder is
 #' deleted before the build and after it, with [clear_resource_copy()].
 #'
@@ -154,7 +175,7 @@ tauri_app_command <- function(app_dir, verbose = TRUE, open_devtools = FALSE) {
                        if (open_devtools) c("--features", "devtools"),
                        if (locked) c("--", "--locked")),
                 app_dir,
-                env = rust_subprocess_env(rust_toolchain(v), target_dir = target_dir),
+                env = tauri_cli_env(rust_subprocess_env(rust_toolchain(v), target_dir = target_dir)),
                 verbose = verbose)
 
   list(

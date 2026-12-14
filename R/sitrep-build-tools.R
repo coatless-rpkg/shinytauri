@@ -11,7 +11,8 @@
 #'   `recommendations`, `platform`, and `tools`. On macOS, `tools$xcode` is
 #'   `TRUE` when the Command Line Tools are found. On Windows, `tools$msvc` is
 #'   `TRUE` when the C++ Build Tools are found, `tools$msvc_path` is where,
-#'   and `tools$webview2` is the WebView2 runtime version, or `NULL`; on an
+#'   `tools$webview2` is the WebView2 runtime version, or `NULL`, and
+#'   `tools$installers` is the list from `windows_installer_tools()`; on an
 #'   ARM64 machine, `tools$clang` is `TRUE` when clang is found and
 #'   `tools$clang_path` is the clang a build would use. On
 #'   Linux, `tools$family` is the package manager family (`"apt"`, `"dnf"`
@@ -110,6 +111,30 @@ sitrep_tauri_build_tools <- function(verbose = TRUE) {
                                    "Install the WebView2 runtime from https://developer.microsoft.com/microsoft-edge/webview2/")
       if (verbose) {
         cli::cli_alert_info("WebView2 runtime: Not found (needed to run Tauri apps on this machine)")
+      }
+    }
+
+    # Tauri downloads NSIS and WiX itself, and only an msi needs VBScript, so
+    # none of these is an issue.
+    installers <- windows_installer_tools()
+    results$tools$installers <- installers
+    if (verbose) {
+      if (!is.null(installers$makensis)) {
+        cli::cli_alert_info("NSIS (.exe installer): {.path {installers$makensis}}, used instead of the 3.13 that Tauri downloads")
+      } else if (installers$nsis) {
+        cli::cli_alert_info("NSIS (.exe installer): downloaded by Tauri")
+      } else {
+        cli::cli_alert_info("NSIS (.exe installer): the first build downloads it (2 MB)")
+      }
+      if (installers$wix) {
+        cli::cli_alert_info("WiX (msi): downloaded by Tauri")
+      } else {
+        cli::cli_alert_info("WiX (msi): the first msi build downloads it (41 MB)")
+      }
+      if (installers$vbscript) {
+        cli::cli_alert_info("VBScript (msi): Found")
+      } else {
+        cli::cli_alert_info("VBScript (msi): Not found (an msi needs the optional Windows feature VBSCRIPT)")
       }
     }
 

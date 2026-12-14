@@ -1,17 +1,33 @@
 # GitHub Actions workflow for building shinytauri apps
 #
-# Builds your Shiny app as an Electron desktop installer for macOS, Windows,
-# and Linux with the coatless-actions/shiny-to-electron action, then attaches
-# the installers to a GitHub Release on version tags.
+# Builds your Shiny app as a Tauri desktop app on macOS, Windows and Linux. For
+# a version tag it also creates a GitHub Release with the installers, and with
+# one latest.json when the app has automatic updates.
 #
 # Usage:
-# 1. Copy this file to .github/workflows/build-electron.yml in your repository.
-# 2. Set `appdir` (path to your Shiny app) and `app-name` in the build step.
-# 3. Push to build; push a tag like v1.0.0 to also cut a release.
+# 1. Copy this file to .github/workflows/build-app.yml in your repository.
+# 2. Set APP_FOLDER below to the folder of your Shiny app.
+# 3. Push to build. For a release, set app.version in _shinytauri.yml, such as
+#    "1.1.0", and push the tag v1.1.0. The two must match, since installed apps
+#    look for an update in the release with that tag.
+#
+# Add the secrets you need under Settings > Secrets and variables > Actions. One
+# that is not set counts as missing:
+# * updates.enabled: TAURI_SIGNING_PRIVATE_KEY, the text of the private key from
+#   generate_update_keys(), and TAURI_SIGNING_PRIVATE_KEY_PASSWORD.
+# * signing.sign: the certificates and passwords that ?build_tauri_app names,
+#   such as CSC_LINK. Give macOS and Windows their own certificates.
+# * Releases in another repository, such as a public one when the code is
+#   private: RELEASE_TOKEN, a token that may write the contents of that
+#   repository. Name the repository in RELEASE_REPOSITORY below and in
+#   updates.github in _shinytauri.yml.
+#
+# A pull request from a fork gets no secrets, so with updates or signing on its
+# build stops.
 #
 # https://r-pkg.thecoatlessprofessor.com/shinytauri/articles/github-actions.html
 
-name: Build Electron App
+name: Build the app
 
 on:
   push:
@@ -21,47 +37,141 @@ on:
     branches: [main, master]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+env:
+  APP_FOLDER: app                             # Folder that holds your Shiny app
+  RELEASE_REPOSITORY: ${{ github.repository }}  # Or another one, as "owner/name"
+
 jobs:
   build:
-    name: Build (${{ matrix.platform }}-${{ matrix.arch }})
+    name: Build (${{ matrix.name }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
+      # Each runner builds for its own system, whatever build.platforms and
+      # build.architectures in _shinytauri.yml list.
       matrix:
         include:
-          - { os: macos-latest,   platform: mac,   arch: arm64 }
-          - { os: macos-15-intel, platform: mac,   arch: x64 }
-          - { os: windows-latest, platform: win,   arch: x64 }
-          - { os: ubuntu-latest,  platform: linux, arch: x64 }
+          - { name: mac-arm64, os: macos-latest,   platform: mac,   arch: arm64 }
+          - { name: mac-x64,   os: macos-15-intel, platform: mac,   arch: x64 }
+          - { name: win-x64,   os: windows-latest, platform: win,   arch: x64 }
+          # An app built on an older Linux runs on newer ones too.
+          - { name: linux-x64, os: ubuntu-22.04,   platform: linux, arch: x64 }
     steps:
       - uses: actions/checkout@v7
 
-      - name: Build the Electron app
-        uses: coatless-actions/shiny-to-electron@v1
+      - name: Install the Linux libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev \
+            build-essential pkg-config file libayatana-appindicator3-dev \
+            librsvg2-dev libdbus-1-dev patchelf
+
+      - uses: r-lib/actions/setup-r@v2
         with:
-          appdir: app                       # Directory containing your Shiny app
-          app-name: MyApp                   # Display name of the application
-          platform: ${{ matrix.platform }}
-          arch: ${{ matrix.arch }}
-          # runtime-strategy: shinylive     # shinylive | bundled | system | auto-download | container
-          # sign: 'false'                   # 'true' with signing secrets to sign and notarize
+          use-public-rspm: true
+
+      # Add the packages of an R app. A Python app needs actions/setup-python
+      # and `pip install shiny shinylive` as well.
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          packages: |
+            github::coatless-rpkg/shinytauri
+            any::shiny
+            any::shinylive
+
+      # The version in rust.version, or else the one that shinytauri is tested
+      # with.
+      - name: Install Rust
+        shell: Rscript {0}
+        run: |
+          config <- shinytauri::show_config(Sys.getenv("APP_FOLDER"))
+          shinytauri::install_rust(config$rust$version)
+
+      - name: Build the app
+        shell: Rscript {0}
+        run: |
+          shinytauri::export(Sys.getenv("APP_FOLDER"), "build",
+                             platform = "${{ matrix.platform }}", arch = "${{ matrix.arch }}")
+        env:
+          # Updates
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          # Code signing for macOS, and notarization
+          CSC_LINK: ${{ runner.os == 'macOS' && secrets.CSC_LINK || '' }}
+          CSC_KEY_PASSWORD: ${{ runner.os == 'macOS' && secrets.CSC_KEY_PASSWORD || '' }}
+          APPLE_ID: ${{ runner.os == 'macOS' && secrets.APPLE_ID || '' }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ runner.os == 'macOS' && secrets.APPLE_APP_SPECIFIC_PASSWORD || '' }}
+          APPLE_TEAM_ID: ${{ runner.os == 'macOS' && secrets.APPLE_TEAM_ID || '' }}
+          # Code signing for Windows
+          WIN_CSC_LINK: ${{ runner.os == 'Windows' && secrets.WIN_CSC_LINK || '' }}
+          WIN_CSC_KEY_PASSWORD: ${{ runner.os == 'Windows' && secrets.WIN_CSC_KEY_PASSWORD || '' }}
+
+      # On macOS the disk image has the app in it already.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: app-${{ matrix.name }}
+          path: |
+            build/tauri-app/dist/*
+            !build/tauri-app/dist/*.app
+            !build/tauri-app/dist/*.app/**
+          if-no-files-found: error
 
   release:
-    name: Create Release
+    name: Create the release
     needs: build
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
-      - name: Download all build artifacts
+      - name: Download the builds
         uses: actions/download-artifact@v8
         with:
           path: artifacts
 
-      - name: Create GitHub Release
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          packages: github::coatless-rpkg/shinytauri
+
+      # Installed apps read one latest.json, and each build wrote its own.
+      - name: Join the update feeds
+        shell: Rscript {0}
+        run: |
+          feeds <- list.files("artifacts", "^latest[.]json$", recursive = TRUE, full.names = TRUE)
+          if (length(feeds) > 0) {
+            shinytauri::merge_latest_json(feeds, "latest.json")
+            feed <- jsonlite::read_json("latest.json")
+            if (Sys.getenv("GITHUB_REF_NAME") != paste0("v", feed$version)) {
+              stop("app.version is ", feed$version, ", so the tag must be v", feed$version)
+            }
+            # The apps look in the repository that updates.github names.
+            repository <- Sys.getenv("RELEASE_REPOSITORY")
+            urls <- vapply(feed$platforms, function(entry) entry$url, "")
+            urls <- grep("^https://github[.]com/", urls, value = TRUE)
+            named <- unique(sub("^https://github[.]com/([^/]+/[^/]+)/.*", "\\1", urls))
+            if (any(tolower(named) != tolower(repository))) {
+              stop("The apps look for updates in ", named, ", but this release goes to ", repository,
+                   ". To release there, set RELEASE_REPOSITORY in this workflow to ", named,
+                   " and add the secret RELEASE_TOKEN. Otherwise correct updates.github in _shinytauri.yml.")
+            }
+            file.remove(feeds)
+          }
+
+      - name: Create the GitHub Release
         uses: softprops/action-gh-release@v3
         with:
-          files: artifacts/**/*
+          repository: ${{ env.RELEASE_REPOSITORY }}
+          token: ${{ secrets.RELEASE_TOKEN || github.token }}
+          files: |
+            artifacts/**/*
+            latest.json
           generate_release_notes: true
           prerelease: ${{ contains(github.ref, '-alpha') || contains(github.ref, '-beta') }}

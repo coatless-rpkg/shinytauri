@@ -43,6 +43,38 @@ test_that("enable_auto_updates requires owner/repo for github provider", {
   )
 })
 
+test_that("enable_auto_updates writes the public key's text and keeps one that is there", {
+  app <- withr::local_tempdir()
+  key <- file.path(withr::local_tempdir(), "app.key.pub")
+  writeLines(fake_update_pubkey(2), key)
+  saved <- function() yaml::read_yaml(file.path(app, "_shinytauri.yml"))$updates$pubkey
+  enable <- function(...) {
+    enable_auto_updates(app, owner = "me", repo = "app", verbose = FALSE, ...)
+  }
+  enable()
+  expect_null(saved())
+  enable(pubkey = fake_update_pubkey(1))
+  expect_identical(saved(), fake_update_pubkey(1))
+  enable()
+  expect_identical(saved(), fake_update_pubkey(1))
+  enable(pubkey = key)
+  expect_identical(saved(), fake_update_pubkey(2))
+  err <- expect_error(enable(pubkey = "no/such.pub"), class = "shinytauri_update_pubkey_invalid")
+  expect_match(conditionMessage(err), "^pubkey ")
+  expect_identical(saved(), fake_update_pubkey(2))
+})
+
+test_that("enable_auto_updates and the status say when the public key is missing", {
+  app <- withr::local_tempdir()
+  shown <- function(expr) paste(capture_messages(expr), collapse = "")
+  enable <- function(...) enable_auto_updates(app, owner = "me", repo = "app", ...)
+  expect_match(shown(enable()), "generate_update_keys", fixed = TRUE)
+  expect_match(shown(check_auto_update_status(app)), "generate_update_keys", fixed = TRUE)
+  expect_no_match(shown(enable(pubkey = fake_update_pubkey())), "generate_update_keys",
+                  fixed = TRUE)
+  expect_no_match(shown(check_auto_update_status(app)), "generate_update_keys", fixed = TRUE)
+})
+
 test_that("enable_auto_updates creates config if none exists", {
   tmp <- withr::local_tempdir()
   dir.create(tmp, showWarnings = FALSE, recursive = TRUE)
@@ -406,7 +438,7 @@ test_that("read_config stops for the s3 provider only while updates are on", {
   vapply(mockery::mock_args(seen), `[[`, character(1), 1)
 }
 
-.http_updates <- list(enabled = TRUE, provider = "generic",
+.http_updates <- list(enabled = TRUE, provider = "generic", pubkey = fake_update_pubkey(),
                       generic = list(url = "http://updates.example.com/"))
 
 test_that("build_tauri_app stops for an unusable generic address before touching the output", {
@@ -429,19 +461,21 @@ test_that("build_tauri_app stops for an unusable generic address before touching
 
 test_that("build_tauri_app warns about an http address in a config passed to it", {
   local_fake_tauri_build()
+  local_update_key()
+  local_fake_signer()
   out <- file.path(withr::local_tempdir(), "tauri-app")
-  # Updates are not supported yet, so the build warns and goes on without them.
-  seen <- .insecure_url_warnings(expect_warning(
+  seen <- .insecure_url_warnings(
     build_tauri_app(.local_shinylive_dir(), out, app_name = "Direct",
-                    config = list(updates = .http_updates), verbose = FALSE),
-    class = "shinytauri_updates_not_implemented"
-  ))
+                    config = list(updates = .http_updates), verbose = FALSE)
+  )
   expect_length(seen, 1)
 })
 
 test_that("export of a suite warns once about an http update address", {
   local_no_tauri_lookup()
   local_suite_build_ok()
+  local_update_key()
+  local_fake_signer()
   suite <- withr::local_tempdir()
   for (id in c("a", "b")) {
     fs::dir_create(fs::path(suite, "apps", id))
@@ -455,8 +489,9 @@ test_that("export of a suite warns once about an http update address", {
                 list(id = "b", name = "B", path = "apps/b"))
   ), fs::path(suite, "_shinytauri.yml"))
   templates <- mockery::mock(invisible(TRUE))
+  build <- mockery::mock(invisible(TRUE))
   local_mocked_bindings(
-    build_for_platforms = function(...) invisible(TRUE),
+    build_for_platforms = build,
     validate_build_output = function(...) invisible(TRUE),
     convert_shiny_to_shinylive = function(appdir, output_dir, subdir = NULL, ...) {
       fs::dir_create(fs::path(output_dir, subdir), recurse = TRUE)
@@ -466,15 +501,17 @@ test_that("export of a suite warns once about an http update address", {
     process_templates = templates
   )
 
-  # Updates are not supported yet, so the build warns and goes on without them.
-  seen <- .insecure_url_warnings(expect_warning(
-    export(suite, withr::local_tempdir(), overwrite = TRUE, verbose = FALSE),
-    class = "shinytauri_updates_not_implemented"
-  ))
+  seen <- .insecure_url_warnings(
+    export(suite, withr::local_tempdir(), overwrite = TRUE, verbose = FALSE)
+  )
 
   expect_length(seen, 1)
   # The suite reached build_multi_app(), which checks the settings again.
   mockery::expect_called(templates, 1)
+  # Its build signs the updates as that of a single app does.
+  args <- mockery::mock_args(build)[[1]]
+  expect_equal(args$update_env[["TAURI_SIGNING_PRIVATE_KEY"]], fake_update_key())
+  expect_equal(args$config$updates$pubkey, fake_update_pubkey())
 })
 
 test_that("init_config documents the generic provider", {

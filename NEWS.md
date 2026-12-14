@@ -36,4 +36,12 @@ follows it up to commit `f22d49e`. Settings live in `_shinytauri.yml`.
   needs more stack than a worker has there. The window does not react while R
   computes, and `readline()`, `browser()` and `webr::eval_js(await = TRUE)` fail.
   A UTF-16 text file that R downloads arrives there as UTF-8.
-* Not supported yet: code signing and automatic updates.
+* `build.formats` adds an `msi` on Windows and a `deb` or an `rpm` on Linux.
+  `installer.per_machine` installs a Windows app for all users.
+* `sign = TRUE` signs apps on macOS, Windows and Linux, the bundled R or
+  Python included, and notarizes macOS apps. Unsigned macOS apps get an ad-hoc
+  signature.
+* `enable_auto_updates()` lets installed apps update from GitHub Releases or a
+  web server. `generate_update_keys()` makes the key pair that a build then
+  needs, and `run_tauri_app(update_version = "2.0.0")` tries the update check.
+* Not supported yet: updates from an S3 bucket or a private GitHub repository.

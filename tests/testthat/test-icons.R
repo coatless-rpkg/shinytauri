@@ -37,15 +37,3 @@ test_that("icon_size is NA when it cannot read the file as its format", {
              icon_uint32(0)), broken)
   expect_identical(icon_size(broken), NA_real_)
 })
-
-test_that("installer_license_path keeps the license format", {
-  expect_equal(installer_license_path("docs/EULA.RTF"), "build/installer-license.rtf")
-  expect_equal(installer_license_path("terms.html"), "build/installer-license.html")
-  expect_equal(installer_license_path("LICENSE"), "build/installer-license.txt")
-})
-
-test_that("installer_license_path renames .htm licenses to .html", {
-  # electron-builder renders a license as HTML only when it ends in .html.
-  expect_equal(installer_license_path("terms.htm"), "build/installer-license.html")
-  expect_equal(installer_license_path("TERMS.HTM"), "build/installer-license.html")
-})

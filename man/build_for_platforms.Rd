@@ -8,12 +8,13 @@ build_for_platforms(
   output_dir,
   platform,
   arch,
-  sign = FALSE,
+  signing = NULL,
   config = NULL,
   verbose = TRUE,
   identity,
   cli,
-  icon = NULL
+  icon = NULL,
+  update_env = NULL
 )
 }
 \arguments{
@@ -24,8 +25,7 @@ with \code{\link[=check_tauri_build_host]{check_tauri_build_host()}} that it is 
 
 \item{arch}{Character vector of target architectures.}
 
-\item{sign}{Logical whether to code-sign the build. Not supported
-yet: the build is unsigned, as \code{\link[=warn_sign_and_updates]{warn_sign_and_updates()}} has said.}
+\item{signing}{List from \code{\link[=open_signing]{open_signing()}}, or \code{NULL} for an unsigned build.}
 
 \item{config}{List. The effective configuration, or \code{NULL}.}
 
@@ -36,6 +36,9 @@ yet: the build is unsigned, as \code{\link[=warn_sign_and_updates]{warn_sign_and
 \item{cli}{Character. Path to \code{cargo-tauri}, from \code{\link[=ensure_tauri_cli]{ensure_tauri_cli()}}.}
 
 \item{icon}{Character. Path to the app icon, or \code{NULL}.}
+
+\item{update_env}{Named character vector. The key that signs the updates and
+its password, from \code{\link[=resolve_updates]{resolve_updates()}}, or \code{NULL} without updates.}
 }
 \value{
 The \code{dist} folder, invisibly. Stops with class
@@ -48,11 +51,19 @@ the project holds its app files and \code{\link[=process_templates]{process_temp
 writes \code{src-tauri/Cargo.toml} (\code{\link[=write_cargo_toml]{write_cargo_toml()}}),
 \code{src-tauri/shinytauri-build.json}, which names the Rust version that
 \code{\link[=run_tauri_app]{run_tauri_app()}} builds with again, \code{tauri.conf.json} with the bundles of
-\code{\link[=default_bundles]{default_bundles()}}, and the icons (\code{\link[=write_tauri_icons]{write_tauri_icons()}}). Then it builds
+\code{\link[=build_bundles]{build_bundles()}}, and the icons (\code{\link[=write_tauri_icons]{write_tauri_icons()}}). Then it builds
 each target with \code{\link[=tauri_build_bundles]{tauri_build_bundles()}} into \verb{<output_dir>/dist}, or, for
 several architectures, into \verb{<output_dir>/dist/<Rust target>}, since the
 two Mac builds both make \verb{<productName>.app}. The copy of the resources
 that tauri-build leaves in the shared target folder is deleted before and
 after each build (\code{\link[=clear_resource_copy]{clear_resource_copy()}}).
+}
+\details{
+A signed macOS build signs the programs and libraries in \verb{resources/} first
+(\code{\link[=sign_macos_files]{sign_macos_files()}}), and has each built app checked
+(\code{\link[=check_macos_app]{check_macos_app()}}).
+
+With updates on, \code{dist} also gets the update files with their signatures, and
+one \code{latest.json} for all the targets (\code{\link[=write_latest_json]{write_latest_json()}}).
 }
 \keyword{internal}

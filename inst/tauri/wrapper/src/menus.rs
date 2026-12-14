@@ -22,6 +22,7 @@ pub mod ids {
     pub const DOCUMENTATION: &str = "documentation";
     pub const VIEW_LOGS: &str = "view_logs";
     pub const RESOURCE_USAGE: &str = "resource-usage";
+    pub const CHECK_FOR_UPDATES: &str = "check_for_updates";
     pub const ABOUT: &str = "about";
     pub const RELOAD: &str = "reload";
     pub const FORCE_RELOAD: &str = "force_reload";
@@ -58,6 +59,8 @@ pub struct MenuInput {
     pub suite: bool,
     /// Whether the build has the `devtools` feature.
     pub devtools_built: bool,
+    /// Whether the app looks for updates, which adds Check for Updates...
+    pub updates: bool,
     /// Whether the run's settings were refused.
     pub refused: bool,
 }
@@ -166,7 +169,8 @@ pub fn spec(input: &MenuInput) -> Option<Vec<Entry>> {
     if input.suite {
         menus.push(apps_menu());
     }
-    menus.push(submenu("Help", help_items(input.menu.help_url.is_some())));
+    let documentation = input.menu.help_url.is_some();
+    menus.push(submenu("Help", help_items(documentation, input.updates)));
     Some(menus)
 }
 
@@ -307,8 +311,8 @@ fn apps_menu() -> Entry {
 }
 
 /// The Help menu, with Documentation only when there is an address to
-/// open.
-fn help_items(documentation: bool) -> Vec<Entry> {
+/// open, and Check for Updates... only when `updates` are on.
+fn help_items(documentation: bool, updates: bool) -> Vec<Entry> {
     let mut items = Vec::new();
     if documentation {
         items.push(item(ids::DOCUMENTATION, "Documentation", None));
@@ -317,8 +321,11 @@ fn help_items(documentation: bool) -> Vec<Entry> {
         item(ids::VIEW_LOGS, "View Logs", None),
         item(ids::RESOURCE_USAGE, "Resource Usage", None),
         Entry::Separator,
-        item(ids::ABOUT, "About", None),
     ]);
+    if updates {
+        items.push(item(ids::CHECK_FOR_UPDATES, "Check for Updates...", None));
+    }
+    items.push(item(ids::ABOUT, "About", None));
     items
 }
 
@@ -333,6 +340,7 @@ pub enum MenuAction {
     /// Opens the log folder.
     ViewLogs,
     ResourceUsage,
+    CheckForUpdates,
     About,
     /// Loads the app page again.
     Reload,
@@ -365,6 +373,7 @@ pub fn action(id: &str) -> Option<MenuAction> {
         ids::DOCUMENTATION => MenuAction::Documentation,
         ids::VIEW_LOGS => MenuAction::ViewLogs,
         ids::RESOURCE_USAGE => MenuAction::ResourceUsage,
+        ids::CHECK_FOR_UPDATES => MenuAction::CheckForUpdates,
         ids::ABOUT => MenuAction::About,
         // Tauri has one reload, with no way past the cache.
         ids::RELOAD | ids::FORCE_RELOAD => MenuAction::Reload,
@@ -535,6 +544,7 @@ mod tests {
             menu: MenuSettings::default(),
             suite: false,
             devtools_built: false,
+            updates: false,
             refused: false,
         }
     }
@@ -875,6 +885,41 @@ mod tests {
         }
     }
 
+    /// The item sits right above About, in both templates, and only while
+    /// updates are on.
+    #[test]
+    fn check_for_updates_is_above_about_only_with_updates_on() {
+        for os in ALL_OS {
+            for mut input in [demo(os), minimal(os)] {
+                input.updates = true;
+                let with = menu(&input);
+                assert_eq!(
+                    labels(items(&with, "Help")),
+                    [
+                        "View Logs",
+                        "Resource Usage",
+                        "-",
+                        "Check for Updates...",
+                        "About"
+                    ],
+                    "{os:?}"
+                );
+                assert!(own_items(&with).contains(&(
+                    "check_for_updates",
+                    "Check for Updates...",
+                    None
+                )));
+                input.updates = false;
+                assert!(
+                    own_items(&menu(&input))
+                        .iter()
+                        .all(|(id, ..)| *id != ids::CHECK_FOR_UPDATES),
+                    "{os:?}"
+                );
+            }
+        }
+    }
+
     #[test]
     fn menus_off_on_windows_and_linux_is_no_menu() {
         for os in [Os::Windows, Os::Linux] {
@@ -948,6 +993,7 @@ mod tests {
                             let mut input = demo(os);
                             input.suite = suite;
                             input.devtools_built = devtools;
+                            input.updates = true;
                             input.menu = MenuSettings {
                                 enabled,
                                 template,
@@ -1019,6 +1065,7 @@ mod tests {
             ("documentation", MenuAction::Documentation),
             ("view_logs", MenuAction::ViewLogs),
             ("resource-usage", MenuAction::ResourceUsage),
+            ("check_for_updates", MenuAction::CheckForUpdates),
             ("about", MenuAction::About),
             ("reload", MenuAction::Reload),
             ("force_reload", MenuAction::Reload),

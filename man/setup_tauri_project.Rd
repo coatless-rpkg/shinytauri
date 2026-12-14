@@ -16,8 +16,8 @@ setup_tauri_project(output_dir, verbose = TRUE)
 }
 \description{
 Copies the wrapper's source into \verb{<output_dir>/src-tauri/}: \code{build.rs},
-\verb{src/}, \verb{capabilities/} and the default \verb{icons/}, from the crate in
-\code{inst/tauri/wrapper}. Nothing else in that folder is copied. The build
+\code{Info.plist} and \code{entitlements.plist} for macOS, \verb{src/}, \verb{capabilities/} and
+the default \verb{icons/}, from the crate in \code{inst/tauri/wrapper}. Nothing else in that folder is copied. The build
 writes \code{tauri.conf.json} and \code{Cargo.toml} for each app and copies
 \code{Cargo.lock} only for the pinned Tauri version. The build output
 (\verb{target/}, \verb{gen/}, \verb{permissions/}), \verb{examples/} and \verb{tests/} serve only

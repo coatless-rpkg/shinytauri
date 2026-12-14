@@ -145,15 +145,11 @@ generate_template_variables <- function(app_name, app_slug, app_type,
     # real URL rather than on the value itself.
     has_help_url = is_nonempty_string(config$menu$help_url),
 
-    # Auto-updates. isTRUE() is the test generate_package_json() uses to add
-    # the updater dependency, so main.js loads the updater only when it ships.
+    # Automatic updates
     updates_enabled = isTRUE(config$updates$enabled),
-    update_provider = config$updates$provider %||% SHINYTAURI_DEFAULTS$updates$provider,
     check_on_startup = config$updates$check_on_startup %||% SHINYTAURI_DEFAULTS$updates$check_on_startup,
     auto_download = config$updates$auto_download %||% SHINYTAURI_DEFAULTS$updates$auto_download,
     auto_install = config$updates$auto_install %||% SHINYTAURI_DEFAULTS$updates$auto_install,
-    update_owner = config$updates$github$owner %||% "",
-    update_repo = config$updates$github$repo %||% "",
 
     # Splash screen
     splash_enabled = config$splash$enabled %||% SHINYTAURI_DEFAULTS$splash$enabled,

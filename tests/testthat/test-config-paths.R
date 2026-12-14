@@ -357,14 +357,14 @@ test_that("export() warns about an icon smaller than 1024 pixels and still uses 
   expect_same_path(icon_runs[[1]]$args[[2]], fs::path(appdir, "branding", "icon.png"))
 })
 
-test_that("export() warns about a missing certificate only when signing Windows builds", {
+test_that("export() stops on a missing certificate only when signing Windows builds", {
   local_no_tauri_lookup()
   appdir <- local_config_app(list(
     signing = list(win = list(certificate_file = "certs/missing.pfx"))
   ))
   withr::local_dir(withr::local_tempdir())
-  withr::local_envvar(WIN_CSC_LINK = NA, WIN_CSC_KEY_PASSWORD = NA,
-                      CSC_LINK = NA, CSC_KEY_PASSWORD = "secret")
+  local_signing_env(CSC_KEY_PASSWORD = "secret")
+  local_mocked_bindings(find_signtool = function() "C:/kits/signtool.exe")
   local_fake_build(platform = "win", arch = "x64")
 
   expect_no_warning(expect_no_error(
@@ -373,15 +373,9 @@ test_that("export() warns about a missing certificate only when signing Windows 
   ))
 
   # The sign argument turns signing on without signing.sign in the config.
-  expect_warning(
-    expect_warning(
-      expect_no_error(
-        export(appdir, fs::path(withr::local_tempdir(), "out"), platform = "win",
-               sign = TRUE, verbose = FALSE)
-      ),
-      class = "shinytauri_sign_not_implemented"
-    ),
-    "signing.win.certificate_file",
+  expect_error(
+    export(appdir, fs::path(withr::local_tempdir(), "out"), platform = "win",
+           sign = TRUE, verbose = FALSE),
     class = "shinytauri_config_file_not_found"
   )
 })
@@ -559,18 +553,18 @@ test_that("app_check() warns about the icons entries export() leaves out", {
 test_that("app_check() reports a missing certificate when signing Windows builds", {
   local_no_tauri_lookup()
   local_tauri_toolchain_ok()
+  local_host("linux", "x64")
   appdir <- local_config_app(list(
     signing = list(win = list(certificate_file = "certs/missing.pfx"))
   ))
-  withr::local_envvar(WIN_CSC_LINK = NA, WIN_CSC_KEY_PASSWORD = NA,
-                      CSC_LINK = NA, CSC_KEY_PASSWORD = "secret")
+  local_signing_env(CSC_KEY_PASSWORD = "secret")
 
   unsigned <- app_check(appdir, platform = "win", verbose = FALSE)
-  expect_false(any(grepl("certificate_file", unsigned$warnings, fixed = TRUE)))
+  expect_false(any(grepl("certificate_file", unsigned$errors, fixed = TRUE)))
 
   signed <- app_check(appdir, platform = "win", sign = TRUE, verbose = FALSE)
   expect_true(any(grepl("signing.win.certificate_file file not found",
-                        signed$warnings, fixed = TRUE)))
+                        signed$errors, fixed = TRUE)))
 })
 
 test_that("a single shinylive app's _brand.yml styles its startup screen", {

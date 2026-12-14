@@ -4,7 +4,15 @@
 \alias{tauri_conf}
 \title{The app's Tauri configuration}
 \usage{
-tauri_conf(product_name, app_slug, version, identifier, config, bundles)
+tauri_conf(
+  product_name,
+  app_slug,
+  version,
+  identifier,
+  config,
+  bundles,
+  signing = NULL
+)
 }
 \arguments{
 \item{product_name}{Character. The product name from
@@ -18,8 +26,11 @@ tauri_conf(product_name, app_slug, version, identifier, config, bundles)
 
 \item{config}{List. The effective configuration.}
 
-\item{bundles}{Character vector. The bundles to build, such as those of
-\code{\link[=default_bundles]{default_bundles()}}.}
+\item{bundles}{Character vector. The bundles to build, from
+\code{\link[=build_bundles]{build_bundles()}}.}
+
+\item{signing}{List. The \code{conf} of \code{\link[=open_signing]{open_signing()}}, with what a signed
+build adds under \code{macOS} and \code{windows}, or \code{NULL}.}
 }
 \value{
 A list for \code{\link[=write_tauri_conf]{write_tauri_conf()}}. Values that are JSON arrays are
@@ -35,10 +46,28 @@ and never sets \code{withGlobalTauri}.
 The bundle takes its text from \code{\link[=app_metadata]{app_metadata()}}: the description (or
 \code{"<slug> - Shiny Tauri App"}), the copyright, the author's name as the
 publisher and an http or https homepage. \code{installer.license_file} becomes
-\code{licenseFile}, the copy that \code{copy_installer_license()} writes, found
-from \verb{src-tauri/}. \code{installer.webview2} picks how the Windows installer
-gets WebView2 (see \link{WEBVIEW2_INSTALL_MODES}); every mode but \code{skip}
-installs it silently.
+\code{licenseFile}, the copy that \code{\link[=copy_installer_license]{copy_installer_license()}} writes, found
+from \verb{src-tauri/}, when \code{bundles} holds a Windows installer: on macOS Tauri
+would make the disk image ask for an agreement. \code{installer.webview2} picks
+how the Windows installer gets WebView2 (see \link{WEBVIEW2_INSTALL_MODES});
+every mode but \code{skip} installs it silently.
+
+\code{installer.per_machine} sets the NSIS installer's \code{installMode}, which is
+Tauri's default, \code{currentUser}, when it is unset. An msi gets an
+\code{upgradeCode} made from \code{identifier}. Tauri would make it from the product
+name, so that an app with a new name would install beside the old one.
+
+A macOS app without a signature does not start on a Mac with Apple silicon,
+so an unsigned build gets the ad-hoc identity \code{-}. Only a signed build gets
+the hardened runtime, which Apple's notary service wants. It keeps an app
+from what \code{entitlements.plist} does not allow: that has the camera and the
+microphone, but not, for example, the control of other apps. Tauri adds the
+\code{Info.plist} beside it, which has the texts that macOS shows when it asks
+the user about the camera and the microphone.
+
+With updates on, Tauri also makes and signs the update files
+(\code{createUpdaterArtifacts}), and the app reads the updater's settings from
+\code{plugins.updater} (\code{\link[=updater_conf]{updater_conf()}}).
 
 With \code{menu.show_dev_tools} set to true, \code{build.features} selects the
 wrapper crate's \code{devtools} feature, so the app is built with DevTools, and

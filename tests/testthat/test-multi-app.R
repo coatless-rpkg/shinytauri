@@ -704,8 +704,11 @@ test_that("build_multi_app writes runtime-manifest.json into each auto-download 
     fs::path(output_dir, "resources", "apps", "report", "runtime-manifest.json")))
 })
 
-test_that("build_multi_app passes the signing config to build_for_platforms", {
+test_that("build_multi_app passes the signing credentials to build_for_platforms", {
+  tools <- local_fake_apple_tools()
+  before <- tools$search()
   local_host("mac")
+  local_signing_env(CSC_LINK = fake_certificate())
   local_suite_build_ok()
   apps_dir <- withr::local_tempdir()
   output_dir <- file.path(withr::local_tempdir(), "tauri-app")
@@ -732,23 +735,21 @@ test_that("build_multi_app passes the signing config to build_for_platforms", {
     validate_build_output = function(...) invisible(TRUE)
   )
 
-  # Signing is not supported yet, so the build warns and goes on unsigned.
-  expect_warning(
-    build_multi_app(
-      apps_dir = apps_dir, output_dir = output_dir, app_name = "Suite",
-      apps_manifest = apps_manifest, default_type = "r-shiny",
-      runtime_strategy = "shinylive", sign = TRUE,
-      platform = "mac", arch = "arm64", icon = NULL, config = config,
-      overwrite = TRUE, verbose = FALSE
-    ),
-    class = "shinytauri_sign_not_implemented"
+  build_multi_app(
+    apps_dir = apps_dir, output_dir = output_dir, app_name = "Suite",
+    apps_manifest = apps_manifest, default_type = "r-shiny",
+    runtime_strategy = "shinylive", sign = TRUE,
+    platform = "mac", arch = "arm64", icon = NULL, config = config,
+    overwrite = TRUE, verbose = FALSE
   )
 
-  # build_for_platforms() still gets sign and the signing settings.
   mockery::expect_called(build_rec, 1)
   build_args <- mockery::mock_args(build_rec)[[1]]
-  expect_true(build_args$sign)
+  expect_equal(build_args$signing$identity$name, FAKE_IDENTITY)
   expect_equal(build_args$config$signing$mac$team_id, "TEAM123456")
+  # The temporary keychain is gone when the build ends.
+  expect_false(file.exists(build_args$signing$keychain))
+  expect_equal(tools$search(), before)
 })
 
 test_that("export_multi_app stages one shared shinylive site and build copies it once", {
@@ -980,6 +981,19 @@ test_that("a suite builds through the shared tail", {
 
   expect_setequal(list.files(fs::path(args$output_dir, "dist")),
                   c("Suite.app", "Suite_1.0.0_aarch64.dmg"))
+})
+
+test_that("a suite builds the formats of build.formats too", {
+  local_fake_tauri_build(platform = "linux", arch = "x64")
+  args <- local_system_suite()
+  args$platform <- "linux"
+  args$arch <- "x64"
+  args$config$build$formats <- c("rpm", "msi")
+
+  do.call(build_multi_app, args)
+
+  expect_setequal(list.files(fs::path(args$output_dir, "dist")),
+                  c("Suite_1.0.0_amd64.AppImage", "Suite-1.0.0-1.x86_64.rpm"))
 })
 
 # --- The project layout ---

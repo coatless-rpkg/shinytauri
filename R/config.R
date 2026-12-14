@@ -30,7 +30,8 @@ default_config <- function() {
       type = NULL,
       runtime_strategy = NULL,
       platforms = NULL,
-      architectures = NULL
+      architectures = NULL,
+      formats = NULL
     ),
     window = list(
       width = SHINYTAURI_DEFAULTS$window_width,
@@ -276,13 +277,16 @@ is_named_list <- function(x) {
 #' Resolve the Windows installer license against the app directory
 #'
 #' `installer.license_file` is written relative to the app directory, while
-#' electron-builder runs inside the generated Electron project. Resolving the
-#' path up front lets the build copy the file into the project, and stops on
-#' a missing file before any runtime is downloaded.
+#' the build runs inside the generated project. Resolving the path up front
+#' lets the build copy the file into the project, and stops on a missing file
+#' before any runtime is downloaded.
 #'
 #' @param config List. The effective configuration.
 #' @param appdir Character. The app directory the configuration was read from.
-#' @return `config`, with `installer$license_file` made absolute when it is set.
+#' @return `config`, with `installer$license_file` made absolute when it is
+#'   set. Stops with class `shinytauri_invalid_license_file` when it is not a
+#'   path, and with class `shinytauri_license_not_found` when there is no such
+#'   file.
 #' @keywords internal
 resolve_installer_license <- function(config, appdir) {
   license_file <- config$installer$license_file
@@ -295,7 +299,7 @@ resolve_installer_license <- function(config, appdir) {
       "Invalid {.field installer.license_file} in config: {.val {license_file}}",
       "i" = "Must be the path to a license file, relative to the app directory",
       "i" = "Edit {.field installer.license_file} in {.file _shinytauri.yml}"
-    ))
+    ), class = "shinytauri_invalid_license_file")
   }
 
   path <- fs::path_expand(license_file)
@@ -307,7 +311,7 @@ resolve_installer_license <- function(config, appdir) {
       "License file not found: {.path {path}}",
       "i" = "{.field installer.license_file} is resolved relative to the app directory",
       "i" = "Edit {.field installer.license_file} in {.file _shinytauri.yml}"
-    ))
+    ), class = "shinytauri_license_not_found")
   }
 
   config$installer$license_file <- as.character(fs::path_abs(path))
@@ -351,10 +355,12 @@ merge_config_deep <- function(defaults, config) {
 #'
 #' Checks configuration values and warns about invalid entries. The Windows
 #' installer flags are read with [config_flag()]: a quoted `"true"` or
-#' `"false"` is used with a warning, but any other invalid value aborts, as
-#' does `installer.allow_to_change_installation_directory: true` without
-#' `installer.one_click: false`, because falling back to a default would
-#' build a different installer than the one requested. The other settings
+#' `"false"` is used with a warning, but any other invalid value aborts,
+#' because falling back to a default would build a different installer than
+#' the one requested. Tauri's Windows installers are always a wizard with a
+#' page for the install folder, so `installer.one_click: true` and
+#' `installer.allow_to_change_installation_directory: false` warn with class
+#' `shinytauri_installer_key_ignored`. The other settings
 #' that take only true or false abort on anything else, a quoted value
 #' included (see [check_logical_settings()]). A numeric `app.version` (YAML
 #' reads `version: 1.0` as the number 1) becomes text, with a warning of
@@ -432,6 +438,9 @@ validate_config <- function(config) {
     }
     values <- unique(as.character(unlist(values[ok], use.names = FALSE)))
     config$build[[key]] <- if (length(values) > 0) values
+  }
+  if (!is.null(config$build$formats)) {
+    config$build$formats <- check_build_formats(config$build$formats)
   }
 
   # Validate window dimensions using centralized defaults
@@ -683,9 +692,9 @@ validate_config <- function(config) {
 
   # Read the Windows installer flags with config_flag(): a quoted "true" or
   # "false" becomes the logical with a warning, and any other value aborts.
-  # Storing the logicals means build_nsis_config() and the check below never
-  # see a string (isTRUE("true") is FALSE, which would silently turn a
-  # one-click installer into the wizard), and the warning fires once per read.
+  # Storing the logicals means tauri_conf() and the check below never see a
+  # string (isTRUE("true") is FALSE, which would silently install for one
+  # user instead of all), and the warning fires once per read.
   for (key in c("one_click", "allow_to_change_installation_directory",
                 "per_machine")) {
     flag <- config_flag(config$installer[[key]], paste0("installer.", key))
@@ -694,16 +703,19 @@ validate_config <- function(config) {
     }
   }
 
-  # electron-builder only lets the wizard installer change the installation
-  # directory, and it rejects the combination only while building the Windows
-  # installer, after the runtime download. An unset one_click means one-click.
-  if (isTRUE(config$installer$allow_to_change_installation_directory) &&
-      !isFALSE(config$installer$one_click)) {
-    cli::cli_abort(c(
-      "{.field installer.allow_to_change_installation_directory} requires {.field installer.one_click} to be {.code false}",
-      "i" = "Only the wizard installer can ask where to install the app",
-      "i" = "Set {.field installer.one_click} to {.code false} in {.file _shinytauri.yml}, or remove {.field installer.allow_to_change_installation_directory}"
-    ))
+  # Two shinyelectron settings that Tauri's installers cannot follow.
+  ignored <- c(
+    if (isTRUE(config$installer$one_click)) "installer.one_click: true",
+    if (isFALSE(config$installer$allow_to_change_installation_directory)) {
+      "installer.allow_to_change_installation_directory: false"
+    }
+  )
+  if (length(ignored) > 0) {
+    cli::cli_warn(c(
+      "{.code {ignored}} {?has/have} no effect.",
+      "i" = "Tauri's Windows installers are always a wizard that asks where to install the app.",
+      "i" = "Remove {cli::qty(ignored)}{?the setting/the settings} from {.file {CONFIG_FILENAME}}."
+    ), class = "shinytauri_installer_key_ignored")
   }
 
   # installer.webview2 picks how the Windows installer gets WebView2. An
@@ -810,6 +822,28 @@ LOGICAL_SETTINGS <- c(
   "lifecycle.prompt_before_install",
   "lifecycle.prompt_runtime_version"
 )
+
+#' Check the extra installer formats
+#'
+#' @param formats The `build.formats` setting.
+#' @return The names in `formats` that are in [EXTRA_FORMATS], once each, or
+#'   `NULL` when there are none. Warns with class `shinytauri_invalid_format`
+#'   about any other value.
+#' @keywords internal
+check_build_formats <- function(formats) {
+  values <- as.character(unlist(formats, use.names = FALSE))
+  valid <- names(EXTRA_FORMATS)
+  invalid <- setdiff(values, valid)
+  if (length(invalid) > 0) {
+    cli::cli_warn(c(
+      "Invalid format{?s} in {.field build.formats}: {.val {invalid}}",
+      "i" = "Valid formats: {.val {valid}}",
+      "i" = "The {.file .app} and {.file .dmg}, the Windows {.file .exe} installer and the AppImage need no setting."
+    ), class = "shinytauri_invalid_format")
+  }
+  values <- intersect(values, valid)
+  if (length(values) > 0) values
+}
 
 #' Check the menu template
 #'
@@ -995,6 +1029,8 @@ app:
   # Uncomment to describe the app in Help > About and the installer metadata
   # description: null        # null = "<slug> - Shiny Tauri App"
   # author: null             # "Name <email> (url)", or a map of name, email, url
+  #                          # Keep the name in later versions: the Windows installer
+  #                          # cannot replace a copy that names another author.
   # homepage: null           # http:// or https:// URL for a Visit Website button
   # copyright: null          # e.g. "Copyright 2026 Example Inc."
 
@@ -1022,6 +1058,13 @@ build:
   # architectures:
   #   - x64
   #   - arm64
+  # Uncomment to build more installers than the default ones, which are an
+  # .app and a .dmg on macOS, an .exe installer on Windows and an AppImage on
+  # Linux. Each system builds its own: deb and rpm on Linux, msi on Windows.
+  # formats:
+  #   - deb
+  #   - rpm
+  #   - msi
 
 window:
   width: 1200
@@ -1102,7 +1145,7 @@ rust:
 #   minimize_to_tray: true
 #   close_to_tray: false
 #   tooltip: null           # Uses app name if null
-#   icon: null              # Path relative to this file; null uses the app icon
+#   icon: null              # PNG file, relative to this one; null uses a PNG app icon
 
 # Application menu configuration
 # menu:
@@ -1112,19 +1155,23 @@ rust:
 #   help_url: null
 
 # Auto-update configuration
-# Enables automatic app updates via GitHub Releases or any static HTTP server
+# Enables automatic app updates via GitHub Releases or any static HTTP server.
+# A build needs a key pair from generate_update_keys(). The private key never
+# goes in this file. Set environment variables instead:
+#   TAURI_SIGNING_PRIVATE_KEY (its text or path), TAURI_SIGNING_PRIVATE_KEY_PASSWORD
 # updates:
 #   enabled: false
 #   provider: "github"      # "github" or "generic" (S3 is planned)
 #   check_on_startup: true
 #   auto_download: false
-#   auto_install: false
+#   auto_install: false     # Install a downloaded update when the app quits
+#   pubkey: null            # The public key\'s text, or its .pub file relative to this one
 #   github:
 #     owner: null           # GitHub username/organization
-#     repo: null            # Repository name
-#     private: false
+#     repo: null            # Repository name, of a public repository
+#     private: false        # true stops a build: the app cannot sign in
 #   generic:
-#     url: null             # https:// folder holding latest.yml and the installers
+#     url: null             # https:// folder holding latest.json and the update files
 
 # Preloader configuration
 # Shown after the splash, while the runtime emits status events
@@ -1137,31 +1184,38 @@ rust:
 ## Set sign to true for distribution builds.
 ## macOS requires an Apple Developer account ($99/year) for code signing
 ## and notarization. Without it, Gatekeeper will block the app.
-## Secrets are provided via environment variables:
-##   APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD, APPLE_TEAM_ID (macOS)
-##   CSC_LINK, CSC_KEY_PASSWORD (macOS/Windows certificate)
-##   GPG_KEY (Linux)
+## Secrets never go in this file. Set environment variables instead:
+##   CSC_LINK, CSC_KEY_PASSWORD (the certificate, for macOS or Windows: a path
+##     or base64 text; macOS can also use one in the keychain)
+##   APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD, APPLE_TEAM_ID (macOS notarization)
+##   or APPLE_API_KEY_ID, APPLE_API_KEY_PATH, APPLE_API_ISSUER
+##   GPG_KEY, APPIMAGETOOL_SIGN_PASSPHRASE (the AppImage: a key ID)
+##   TAURI_SIGNING_RPM_KEY, TAURI_SIGNING_RPM_KEY_PASSPHRASE (the rpm: a key)
 # signing:
 #   sign: false
 #   mac:
-#     identity: null            # "Developer ID Application: Your Name (TEAMID)"
+#     identity: null            # "Developer ID Application: Your Name (TEAMID)"; null finds it
 #     team_id: null             # Apple Team ID
-#     notarize: false           # Notarize for Gatekeeper
+#     # The app is notarized whenever the variables above are set. true warns
+#     # when they are not.
+#     notarize: false
 #   win:
-#     certificate_file: null    # Path to .pfx certificate, relative to this file
+#     # The first of these three that is set signs the app.
+#     sign_command: null          # e.g. "mysigner sign %1"; %1 is the file to sign
+#     certificate_thumbprint: null  # SHA-1 hash of a certificate in the Windows store
+#     certificate_file: null      # Path to .pfx certificate, relative to this file
+#     timestamp_url: "http://timestamp.digicert.com"
 #   linux:
-#     gpg_sign: false           # GPG-sign AppImage
+#     gpg_sign: false           # Sign the AppImage and the rpm; a deb cannot be signed
 
-## Installer Branding
-## Customize the installer appearance and behavior.
+## Installers
+## The Windows installers are a wizard that asks where to install the app.
 # installer:
 #   app_id: null                  # null = "com.shinytauri.<slug>"
-#   license_file: null            # Windows installer license page; path relative to the app dir
-#   one_click: true               # Windows: true = silent install, false = wizard
-#   # true adds a page for choosing the install directory; requires one_click: false
-#   allow_to_change_installation_directory: null
-#   # true = install for all users (admin prompt on every update). Unset or
-#   # false: the one-click installer installs per user; the wizard lets the user choose.
+#   license_file: null            # Windows license page: a text or .rtf file, relative to this one
+#   # Windows: true = install for all users, which needs an administrator for
+#   # every update too. Unset or false = for the current user. An msi always
+#   # installs for all users.
 #   per_machine: null
 #   webview2: download            # Windows: download, embed, offline or skip; how the installer gets WebView2
 
@@ -1313,7 +1367,8 @@ show_config <- function(appdir = ".") {
     "*" = "Type: {.val {config$build$type %||% '(autodetect)'}}",
     "*" = "Runtime strategy: {.val {config$build$runtime_strategy %||% 'shinylive'}}",
     "*" = "Platforms: {.val {config$build$platforms %||% detect_current_platform()}}",
-    "*" = "Architectures: {.val {config$build$architectures %||% detect_current_arch()}}"
+    "*" = "Architectures: {.val {config$build$architectures %||% detect_current_arch()}}",
+    "*" = "Extra formats: {.val {config$build$formats %||% '(none)'}}"
   ))
 
   # Window section

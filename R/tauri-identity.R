@@ -2,10 +2,12 @@
 #'
 #' Tauri names the app bundle, the installers and the Windows install folder
 #' after `productName`, so it must work as a file name: Tauri's config schema
-#' rejects `/ : * ? " < > |`, and a backslash would split a Windows path. So
-#' the name gets typographic quotes from [smart_quotes()], loses the other
-#' characters, and has its whitespace squished. A name with nothing left
-#' becomes the slug.
+#' rejects `/ : * ? " < > |`, and a backslash would split a Windows path. A
+#' straight apostrophe breaks the Windows installer's script in Tauri 2.13.0.
+#' So the name gets typographic quotes from [smart_quotes()] and apostrophes,
+#' loses the other characters, and has its whitespace squished. A name with
+#' nothing left becomes the slug. The same rules apply on every system, and
+#' must stay: installed apps are found by their product name.
 #'
 #' @param app_name Character string. The display name.
 #' @param app_slug Character string. The app slug, used when nothing of the
@@ -14,7 +16,7 @@
 #'   `shinytauri_product_name_changed`, when it differs from `app_name`.
 #' @keywords internal
 tauri_product_name <- function(app_name, app_slug) {
-  name <- smart_quotes(app_name)
+  name <- gsub("'", "\u2019", smart_quotes(app_name), fixed = TRUE)
   name <- gsub("[/\\\\:*?<>|]", "", name, perl = TRUE)
   name <- trimws(gsub("\\s+", " ", name, perl = TRUE))
   emptied <- !nzchar(name)
@@ -24,7 +26,7 @@ tauri_product_name <- function(app_name, app_slug) {
   if (!identical(name, app_name)) {
     cli::cli_warn(c(
       "The app name {.val {app_name}} becomes the Tauri product name {.val {name}}.",
-      "i" = "Tauri names the app and its installers after the product name, so straight double quotes become typographic ones, {.code / \\ : * ? < > |} are removed, and runs of whitespace become one space.",
+      "i" = "Tauri names the app and its installers after the product name, so straight quotes and apostrophes become typographic ones, {.code / \\ : * ? < > |} are removed, and runs of whitespace become one space.",
       "i" = if (emptied) "Nothing of the name was left, so the slug is used instead.",
       "i" = "Choose a name without these characters to keep it as written."
     ), class = "shinytauri_product_name_changed")
