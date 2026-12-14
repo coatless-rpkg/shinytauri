@@ -130,8 +130,17 @@ test_that("a copy run_tauri_app cannot delete warns, and the app still runs", {
   expect_same_path(stuck$left[[1]]$path, copy)
 })
 
-test_that("update_version stops as not implemented", {
-  expect_not_implemented(run_tauri_app(withr::local_tempdir(), update_version = "1.0.1"), "run_tauri_app")
+test_that("the build of a run gets no signing or update credentials", {
+  app <- local_stub_app(); out <- file.path(withr::local_tempdir(), "tauri-app")
+  local_update_key(password = "hunter2")
+  rec <- local_fake_tauri_build()
+  local_fake_signer()
+  build_tauri_app(app, out, runtime_strategy = "system", config = update_settings(), verbose = FALSE)
+  mockery::stub(run_tauri_app, "processx::run", mockery::mock(list(status = 0L)))
+  run_tauri_app(out, verbose = FALSE)
+  call <- rec$calls[[length(rec$calls)]]
+  expect_contains(call$args, "--no-bundle")
+  expect_false(any(SIGNING_ENV_VARS %in% names(call$env)))
 })
 
 test_that("a folder that is not a Tauri project stops", {

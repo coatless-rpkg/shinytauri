@@ -1,10 +1,3 @@
-expect_not_implemented <- function(object, what) {
-  cnd <- expect_error(object, class = "shinytauri_not_implemented")
-  expect_equal(cnd$what, what)
-  expect_match(conditionMessage(cnd), "is not implemented yet", fixed = TRUE)
-  invisible(cnd)
-}
-
 local_stub_app <- function(env = parent.frame()) {
   appdir <- withr::local_tempdir(.local_envir = env)
   writeLines("library(shiny)\nshinyApp(fluidPage(), function(input, output) {})",

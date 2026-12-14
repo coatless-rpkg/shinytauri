@@ -34,6 +34,7 @@ Imports:
     yaml (>= 2.3.12)
 Suggests:
     bslib (>= 0.6.0),
+    httpuv (>= 1.6.17),
     testthat (>= 3.3.2),
     mockery (>= 0.4.5),
     quarto (>= 1.5.1),
