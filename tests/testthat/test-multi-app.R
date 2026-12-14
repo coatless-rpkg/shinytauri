@@ -982,6 +982,19 @@ test_that("a suite builds through the shared tail", {
                   c("Suite.app", "Suite_1.0.0_aarch64.dmg"))
 })
 
+test_that("a suite builds the formats of build.formats too", {
+  local_fake_tauri_build(platform = "linux", arch = "x64")
+  args <- local_system_suite()
+  args$platform <- "linux"
+  args$arch <- "x64"
+  args$config$build$formats <- c("rpm", "msi")
+
+  do.call(build_multi_app, args)
+
+  expect_setequal(list.files(fs::path(args$output_dir, "dist")),
+                  c("Suite_1.0.0_amd64.AppImage", "Suite-1.0.0-1.x86_64.rpm"))
+})
+
 # --- The project layout ---
 
 # Write a suite under `root`: each app in `apps` gets a folder at its `path`

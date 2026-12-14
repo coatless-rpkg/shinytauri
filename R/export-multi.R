@@ -593,7 +593,7 @@ build_multi_app <- function(apps_dir, output_dir, app_name,
                       identity = identity, cli = cli, icon = icon)
 
   # Validate the assembled build output (mirrors the single-app pipeline).
-  validate_build_output(output_dir, platform)
+  validate_build_output(output_dir, build_bundles(platform, config))
 
   return(fs::path_abs(output_dir))
 }

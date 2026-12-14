@@ -85,27 +85,24 @@ validate_port <- function(port) {
 
 #' Validate build output
 #'
-#' Checks that `<output_dir>/dist`, searched with its subfolders, holds a
-#' bundle for each platform: an `.app` or a `.dmg` for macOS, an `.exe` for
-#' Windows and an `.AppImage` for Linux.
+#' Checks that `<output_dir>/dist`, searched with its subfolders, holds each
+#' bundle the build was asked for, by the name [bundle_pattern()] gives it.
 #'
 #' @param output_dir Character. The generated Tauri project directory.
-#' @param platform Character vector of target platforms
+#' @param bundles Character vector. The bundles, from [build_bundles()].
 #' @return `TRUE`, invisibly. Stops with class
-#'   `shinytauri_build_output_missing` when a platform has no bundle.
+#'   `shinytauri_build_output_missing` when a bundle is missing, naming it.
 #' @keywords internal
-validate_build_output <- function(output_dir, platform) {
-  patterns <- c(mac = "\\.(app|dmg)$", win = "\\.exe$", linux = "\\.AppImage$")
+validate_build_output <- function(output_dir, bundles) {
   dist_dir <- fs::path(output_dir, "dist")
   found <- list.files(dist_dir, recursive = TRUE, include.dirs = TRUE)
-
-  for (p in unique(platform)) {
-    if (!any(grepl(patterns[[p]], found))) {
-      cli::cli_abort(c(
-        "The build left no {.val {p}} bundle in {.path {dist_dir}}.",
-        "i" = "The Tauri CLI output, shown with {.code verbose = TRUE}, names the bundles it wrote and any it could not."
-      ), class = "shinytauri_build_output_missing")
-    }
+  made <- vapply(bundles, function(kind) any(grepl(bundle_pattern(kind), found)),
+                 logical(1))
+  if (!all(made)) {
+    cli::cli_abort(c(
+      "The build left no {.val {bundles[!made]}} bundle in {.path {dist_dir}}.",
+      "i" = "The Tauri CLI output, shown with {.code verbose = TRUE}, names the bundles it wrote and any it could not."
+    ), class = "shinytauri_build_output_missing")
   }
   invisible(TRUE)
 }

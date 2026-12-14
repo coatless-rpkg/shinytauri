@@ -1,7 +1,8 @@
-#' Installer extension for a platform
+#' Extension of a platform's default installer
 #'
-#' The shinytauri electron-builder template targets `dmg` on macOS, `nsis`
-#' (an `.exe`) on Windows, and `AppImage` on Linux.
+#' The demos are published as the installer each system builds without
+#' `build.formats`: a `dmg` on macOS, an NSIS `.exe` on Windows and an
+#' `AppImage` on Linux.
 #'
 #' @param platform Character vector of `"mac"`, `"win"`, or `"linux"`.
 #' @return Character vector of file extensions.

@@ -48,7 +48,7 @@ the project holds its app files and \code{\link[=process_templates]{process_temp
 writes \code{src-tauri/Cargo.toml} (\code{\link[=write_cargo_toml]{write_cargo_toml()}}),
 \code{src-tauri/shinytauri-build.json}, which names the Rust version that
 \code{\link[=run_tauri_app]{run_tauri_app()}} builds with again, \code{tauri.conf.json} with the bundles of
-\code{\link[=default_bundles]{default_bundles()}}, and the icons (\code{\link[=write_tauri_icons]{write_tauri_icons()}}). Then it builds
+\code{\link[=build_bundles]{build_bundles()}}, and the icons (\code{\link[=write_tauri_icons]{write_tauri_icons()}}). Then it builds
 each target with \code{\link[=tauri_build_bundles]{tauri_build_bundles()}} into \verb{<output_dir>/dist}, or, for
 several architectures, into \verb{<output_dir>/dist/<Rust target>}, since the
 two Mac builds both make \verb{<productName>.app}. The copy of the resources

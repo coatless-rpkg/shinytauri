@@ -25,8 +25,8 @@
 #' @param is_multi_app Logical whether the project is a multi-app suite
 #' @param apps_manifest List of the suite's app manifest entries, or NULL
 #' @param platform Character vector of target platforms, used to check that
-#'   the tray can read its icon (see [check_tray_icon()]). `NULL` means the
-#'   current platform.
+#'   the tray can read its icon (see [check_tray_icon()]) and to see whether
+#'   an installer shows the license. `NULL` means the current platform.
 #' @param verbose Logical whether to show progress
 #' @param suite_root Character or `NULL`. A suite's root, the folder that
 #'   holds its `_shinytauri.yml`, where [resolve_brand_yml()] looks for the
@@ -87,7 +87,8 @@ process_templates <- function(output_dir, app_name, app_type,
 
   copy_brand_assets(output_dir, icon, config,
                     apps = if (is_multi_app) config$apps)
-  copy_installer_license(output_dir, config)
+  copy_installer_license(output_dir, config,
+                         build_bundles(platform %||% detect_current_platform(), config))
 
   write_shell_pages(output_dir, template_vars)
   write_shinytauri_json(output_dir, template_vars, platform)
@@ -452,68 +453,4 @@ check_tray_icon <- function(config, icon, platform = NULL) {
     "i" = "The tray shows a default icon there instead. Set {.field tray.icon} to a PNG file to show your own."
   ), class = "shinytauri_tray_icon_unsupported")
   invisible(platform)
-}
-
-#' Copy the Windows installer license into the build
-#'
-#' electron-builder runs inside the generated project, so the file named by
-#' `installer.license_file` is copied to [installer_license_path()], which
-#' `build_nsis_config()` references as the NSIS `license`. [export()] has
-#' already resolved the path against the app directory; a config passed
-#' directly to [build_tauri_app()] uses paths relative to the working
-#' directory. A plain-text copy is passed through [add_utf8_bom()] so NSIS
-#' reads it as UTF-8.
-#'
-#' @param output_dir Character. The Tauri project directory.
-#' @param config List. The effective configuration.
-#' @return Invisibly, the path of the copy, or `NULL` when no license is set.
-#' @keywords internal
-copy_installer_license <- function(output_dir, config) {
-  license_file <- config$installer$license_file
-  if (is.null(license_file)) {
-    return(invisible(NULL))
-  }
-  if (!fs::is_file(license_file)) {
-    cli::cli_abort(c(
-      "License file not found: {.path {license_file}}",
-      "i" = "In {.file _shinytauri.yml}, {.field installer.license_file} is relative to the app directory",
-      "i" = "In a {.arg config} passed to {.fn build_tauri_app}, it must be absolute or relative to the working directory"
-    ))
-  }
-  dest <- fs::path(output_dir, installer_license_path(license_file))
-  fs::dir_create(fs::path_dir(dest))
-  fs::file_copy(license_file, dest, overwrite = TRUE)
-  if (identical(tools::file_ext(dest), "txt")) {
-    add_utf8_bom(dest)
-  }
-  invisible(dest)
-}
-
-#' Mark a UTF-8 text file with a byte order mark
-#'
-#' NSIS reads a license text file that has no byte order mark in the build
-#' machine's ANSI code page, so UTF-8 text with characters such as the
-#' copyright sign, curly quotes or accented letters shows up garbled in the
-#' installer. electron-builder converts only localized `license_<lang>`
-#' files. This prepends the UTF-8 byte order mark when the file is valid
-#' UTF-8 with some non-ASCII content, and leaves ASCII files, files that
-#' already start with a byte order mark, other encodings such as Latin-1,
-#' and files containing NUL bytes (such as UTF-16) unchanged.
-#'
-#' @param path Character. Path to the text file, rewritten in place.
-#' @return Invisibly, `TRUE` when the byte order mark was added.
-#' @keywords internal
-add_utf8_bom <- function(path) {
-  bytes <- readBin(path, "raw", n = file.size(path))
-  bom <- as.raw(c(0xef, 0xbb, 0xbf))
-  has_bom <- length(bytes) >= 3L && identical(bytes[1:3], bom)
-  # Check for NUL bytes before rawToChar(), which cannot hold them.
-  add <- !has_bom &&
-    !any(bytes == as.raw(0L)) &&
-    any(bytes > as.raw(0x7f)) &&
-    validUTF8(rawToChar(bytes))
-  if (add) {
-    writeBin(c(bom, bytes), path)
-  }
-  invisible(add)
 }

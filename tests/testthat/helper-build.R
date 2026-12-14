@@ -68,8 +68,14 @@ local_fake_tauri_build <- function(platform = "mac", arch = "arm64", bundles = T
         dmg = c(file.path("dmg", paste0(name, "_", if (arm) "aarch64" else "x64", ".dmg")),
                 file.path("dmg", "bundle_dmg.sh")),
         nsis = file.path("nsis", paste0(name, "_", if (arm) "arm64" else "x64", "-setup.exe")),
+        msi = file.path("msi", paste0(name, "_", if (arm) "arm64" else "x64", "_en-US.msi")),
         appimage = c(file.path("appimage", paste0(name, "_", if (arm) "aarch64" else "amd64", ".AppImage")),
-                     file.path("appimage", paste0(conf$productName, ".AppDir"), "AppRun"))
+                     file.path("appimage", paste0(conf$productName, ".AppDir"), "AppRun")),
+        deb = {
+          deb <- paste0(name, "_", if (arm) "arm64" else "amd64")
+          c(file.path("deb", paste0(deb, ".deb")), file.path("deb", deb, "debian-binary"))
+        },
+        rpm = file.path("rpm", paste0(conf$productName, "-", conf$version, "-1.", cpu, ".rpm"))
       )
       for (file in files) write_file(file.path(bundle, file))
     }

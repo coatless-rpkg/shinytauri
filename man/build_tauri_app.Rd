@@ -109,8 +109,10 @@ folder or to nothing.
 \item Only for the system it runs on, since Tauri cannot build for another: a
 target for another system stops with an error of class
 \code{shinytauri_cross_build}. Each architecture builds in turn.
-\item The app and a disk image (\code{.dmg}) on macOS, an NSIS installer on
-Windows, and an AppImage on Linux. They are copied into
+\item The app and a disk image (\code{.dmg}) on macOS, an NSIS installer (\code{.exe})
+on Windows, and an AppImage on Linux. \code{build.formats} in \code{config} adds an
+\code{msi} on Windows, and a \code{deb} and an \code{rpm} on Linux; formats of another
+system are skipped. They are copied into
 \verb{<output_dir>/dist}, or, for several architectures, into
 \verb{<output_dir>/dist/<Rust target>}, such as \code{dist/x86_64-apple-darwin}.
 \item Neither code signing nor automatic updates: \code{sign = TRUE} and

@@ -28,7 +28,7 @@ tauri_build_bundles(
 \code{\link[=resolve_tauri_build_version]{resolve_tauri_build_version()}}.}
 
 \item{bundles}{Character vector. The bundles to build, from
-\code{\link[=default_bundles]{default_bundles()}}.}
+\code{\link[=build_bundles]{build_bundles()}}.}
 
 \item{locked}{Logical. Whether cargo builds with \code{--locked}, as when
 \code{\link[=write_cargo_toml]{write_cargo_toml()}} copied the lock.}

@@ -446,6 +446,25 @@ app_check <- function(appdir = ".", app_type = NULL, runtime_strategy = NULL,
     if (verbose) cli::cli_alert_danger("Installer text: {msg}")
   }
 
+  # --- Check: Installers ---
+  # export() stops when an msi cannot hold the app's version or text, and
+  # warns about settings that an installer it builds does not follow.
+  bundles <- build_bundles(platform, config)
+  if (verbose) cli::cli_alert_info("Installers: {.val {bundles}}")
+  installers <- catch_conditions({
+    warn_installer_settings(bundles, config$app$name %||% app_name, config)
+    check_msi_limits(bundles, config$app$name %||% app_name, config)
+  })
+  for (msg in installers$warnings) {
+    warnings <- c(warnings, msg)
+    if (verbose) cli::cli_alert_warning("Installers: {msg}")
+  }
+  if (!is.null(installers$error)) {
+    msg <- conditionMessage(installers$error)
+    errors <- c(errors, msg)
+    if (verbose) cli::cli_alert_danger("Installers: {msg}")
+  }
+
   # --- Check: Each app of a suite ---
   if (suite) {
     checked_apps <- check_suite_apps(appdir, app_type, config, verbose,

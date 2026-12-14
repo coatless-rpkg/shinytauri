@@ -30,4 +30,6 @@ follows it up to commit `f22d49e`. Settings live in `_shinytauri.yml`.
   and `tray.close_to_tray` hide the window there. On Linux, building such an
   app needs libayatana-appindicator3 or libappindicator3.
 * The window opens at the size and place it last had.
+* `build.formats` adds an `msi` on Windows and a `deb` or an `rpm` on Linux.
+  `installer.per_machine` installs a Windows app for all users.
 * Not supported yet: code signing and automatic updates.

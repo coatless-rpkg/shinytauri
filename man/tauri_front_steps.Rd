@@ -29,14 +29,15 @@ tauri_front_steps(
 \item{container}{Logical. Whether the build has a container app, whose
 settings are then checked. Each build says when it has one.}
 
-\item{verbose}{Logical. Passed to \code{\link[=ensure_tauri_cli]{ensure_tauri_cli()}}.}
+\item{verbose}{Logical. Passed to \code{\link[=ensure_tauri_cli]{ensure_tauri_cli()}}, and whether to name
+the formats in \code{build.formats} that this system does not build.}
 
 \item{call}{Environment. The call to name in the host and container errors.}
 }
 \value{
 A list: \code{platform}, the targets without repeats; \code{identity}, from
-\code{\link[=tauri_identity]{tauri_identity()}}; \code{config}, with \code{app.author} normalized; and \code{cli},
-the path of the Tauri CLI.
+\code{\link[=tauri_identity]{tauri_identity()}}; \code{config}, with \code{app.author} and \code{build.formats}
+normalized; and \code{cli}, the path of the Tauri CLI.
 }
 \description{
 \code{\link[=build_tauri_app]{build_tauri_app()}} and \code{\link[=build_multi_app]{build_multi_app()}} both run these steps, in this
@@ -50,6 +51,9 @@ is \code{TRUE}.
 \item \code{\link[=warn_sign_and_updates]{warn_sign_and_updates()}}.
 \item \code{app.author}, normalized once, since \code{\link[=process_templates]{process_templates()}} and
 \code{\link[=tauri_conf]{tauri_conf()}} both read it and a malformed value should warn once.
+\item \code{build.formats}, checked again with \code{\link[=check_build_formats]{check_build_formats()}} for a config
+that did not come from a file, then \code{\link[=check_msi_limits]{check_msi_limits()}} and
+\code{\link[=warn_installer_settings]{warn_installer_settings()}}.
 \item \code{\link[=validate_rust_toolchain]{validate_rust_toolchain()}} for each target's Rust triple,
 \code{\link[=ensure_tauri_cli]{ensure_tauri_cli()}} and \code{\link[=validate_platform_build_tools]{validate_platform_build_tools()}}, which on
 Linux also checks the app indicator library when \code{tray.enabled} is true.

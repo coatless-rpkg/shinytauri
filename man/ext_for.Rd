@@ -2,7 +2,7 @@
 % Please edit documentation in R/demo-matrix.R
 \name{ext_for}
 \alias{ext_for}
-\title{Installer extension for a platform}
+\title{Extension of a platform's default installer}
 \usage{
 ext_for(platform)
 }
@@ -13,7 +13,8 @@ ext_for(platform)
 Character vector of file extensions.
 }
 \description{
-The shinytauri electron-builder template targets \code{dmg} on macOS, \code{nsis}
-(an \code{.exe}) on Windows, and \code{AppImage} on Linux.
+The demos are published as the installer each system builds without
+\code{build.formats}: a \code{dmg} on macOS, an NSIS \code{.exe} on Windows and an
+\code{AppImage} on Linux.
 }
 \keyword{internal}

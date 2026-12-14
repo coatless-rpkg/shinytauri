@@ -30,8 +30,10 @@
 #' * Only for the system it runs on, since Tauri cannot build for another: a
 #'   target for another system stops with an error of class
 #'   `shinytauri_cross_build`. Each architecture builds in turn.
-#' * The app and a disk image (`.dmg`) on macOS, an NSIS installer on
-#'   Windows, and an AppImage on Linux. They are copied into
+#' * The app and a disk image (`.dmg`) on macOS, an NSIS installer (`.exe`)
+#'   on Windows, and an AppImage on Linux. `build.formats` in `config` adds an
+#'   `msi` on Windows, and a `deb` and an `rpm` on Linux; formats of another
+#'   system are skipped. They are copied into
 #'   `<output_dir>/dist`, or, for several architectures, into
 #'   `<output_dir>/dist/<Rust target>`, such as `dist/x86_64-apple-darwin`.
 #' * Neither code signing nor automatic updates: `sign = TRUE` and
@@ -168,7 +170,7 @@ build_tauri_app <- function(app_dir, output_dir, app_name = NULL, app_type = "r-
     build_for_platforms(output_dir, platform, arch, sign = sign, config = config,
                         verbose = verbose, identity = identity, cli = cli,
                         icon = icon)
-    validate_build_output(output_dir, platform)
+    validate_build_output(output_dir, build_bundles(platform, config))
   }, error = function(e) {
     # build_for_platforms() has wrapped its own failures already.
     if (inherits(e, "shinytauri_build_failed")) stop(e)
@@ -222,6 +224,9 @@ warn_sign_and_updates <- function(sign, config) {
 #' * [warn_sign_and_updates()].
 #' * `app.author`, normalized once, since [process_templates()] and
 #'   [tauri_conf()] both read it and a malformed value should warn once.
+#' * `build.formats`, checked again with [check_build_formats()] for a config
+#'   that did not come from a file, then [check_msi_limits()] and
+#'   [warn_installer_settings()].
 #' * [validate_rust_toolchain()] for each target's Rust triple,
 #'   [ensure_tauri_cli()] and [validate_platform_build_tools()], which on
 #'   Linux also checks the app indicator library when `tray.enabled` is true.
@@ -233,11 +238,12 @@ warn_sign_and_updates <- function(sign, config) {
 #' @param sign Logical. The build's `sign` argument.
 #' @param container Logical. Whether the build has a container app, whose
 #'   settings are then checked. Each build says when it has one.
-#' @param verbose Logical. Passed to [ensure_tauri_cli()].
+#' @param verbose Logical. Passed to [ensure_tauri_cli()], and whether to name
+#'   the formats in `build.formats` that this system does not build.
 #' @param call Environment. The call to name in the host and container errors.
 #' @return A list: `platform`, the targets without repeats; `identity`, from
-#'   [tauri_identity()]; `config`, with `app.author` normalized; and `cli`,
-#'   the path of the Tauri CLI.
+#'   [tauri_identity()]; `config`, with `app.author` and `build.formats`
+#'   normalized; and `cli`, the path of the Tauri CLI.
 #' @keywords internal
 tauri_front_steps <- function(platform, arch, config, app_name, sign = FALSE,
                               container = FALSE, verbose = TRUE,
@@ -254,6 +260,17 @@ tauri_front_steps <- function(platform, arch, config, app_name, sign = FALSE,
   if (!is.null(config$app$author)) {
     config$app$author <- normalize_app_author(config$app$author)
   }
+  if (!is.null(config$build$formats)) {
+    config$build$formats <- check_build_formats(config$build$formats)
+  }
+
+  bundles <- build_bundles(platform, config)
+  skipped <- setdiff(config$build$formats, bundles)
+  if (verbose && length(skipped) > 0) {
+    cli::cli_alert_info("Skipping {.val {skipped}} of {.field build.formats}: not built on {.val {platform}}")
+  }
+  check_msi_limits(bundles, app_name, config)
+  warn_installer_settings(bundles, app_name, config)
 
   triples <- unique(vapply(arch, function(a) rust_target_triple(platform, a), ""))
   validate_rust_toolchain(triples, config)

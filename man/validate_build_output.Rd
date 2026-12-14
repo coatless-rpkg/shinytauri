@@ -4,20 +4,19 @@
 \alias{validate_build_output}
 \title{Validate build output}
 \usage{
-validate_build_output(output_dir, platform)
+validate_build_output(output_dir, bundles)
 }
 \arguments{
 \item{output_dir}{Character. The generated Tauri project directory.}
 
-\item{platform}{Character vector of target platforms}
+\item{bundles}{Character vector. The bundles, from \code{\link[=build_bundles]{build_bundles()}}.}
 }
 \value{
 \code{TRUE}, invisibly. Stops with class
-\code{shinytauri_build_output_missing} when a platform has no bundle.
+\code{shinytauri_build_output_missing} when a bundle is missing, naming it.
 }
 \description{
-Checks that \verb{<output_dir>/dist}, searched with its subfolders, holds a
-bundle for each platform: an \code{.app} or a \code{.dmg} for macOS, an \code{.exe} for
-Windows and an \code{.AppImage} for Linux.
+Checks that \verb{<output_dir>/dist}, searched with its subfolders, holds each
+bundle the build was asked for, by the name \code{\link[=bundle_pattern]{bundle_pattern()}} gives it.
 }
 \keyword{internal}

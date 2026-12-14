@@ -1,29 +1,5 @@
 # Moved from shinyelectron afb9f1e R/build-package-json.R:274-440.
 
-#' Project path of the Windows installer license
-#'
-#' The license file is copied into the generated project's build resources
-#' under a fixed name. Names that electron-builder finds on its own, such as
-#' `license.txt` or `eula.txt`, are avoided because they would also add the
-#' license to other targets, for example as a Linux AppImage EULA. The
-#' extension is kept (lowercased) since electron-builder shows `.html`
-#' licenses differently from plain text and RTF. electron-builder only
-#' recognizes the `.html` suffix, so `.htm` becomes `.html`; a file without
-#' an extension is treated as plain text.
-#'
-#' @param license_file Character. Path to the license file.
-#' @return Character. The license path relative to the Electron project.
-#' @keywords internal
-installer_license_path <- function(license_file) {
-  ext <- tolower(tools::file_ext(license_file))
-  if (!nzchar(ext)) {
-    ext <- "txt"
-  } else if (ext == "htm") {
-    ext <- "html"
-  }
-  paste0("build/installer-license.", ext)
-}
-
 #' Project path of the app icon
 #'
 #' [copy_brand_assets()] copies the app icon into the generated project

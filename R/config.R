@@ -30,7 +30,8 @@ default_config <- function() {
       type = NULL,
       runtime_strategy = NULL,
       platforms = NULL,
-      architectures = NULL
+      architectures = NULL,
+      formats = NULL
     ),
     window = list(
       width = SHINYTAURI_DEFAULTS$window_width,
@@ -276,13 +277,16 @@ is_named_list <- function(x) {
 #' Resolve the Windows installer license against the app directory
 #'
 #' `installer.license_file` is written relative to the app directory, while
-#' electron-builder runs inside the generated Electron project. Resolving the
-#' path up front lets the build copy the file into the project, and stops on
-#' a missing file before any runtime is downloaded.
+#' the build runs inside the generated project. Resolving the path up front
+#' lets the build copy the file into the project, and stops on a missing file
+#' before any runtime is downloaded.
 #'
 #' @param config List. The effective configuration.
 #' @param appdir Character. The app directory the configuration was read from.
-#' @return `config`, with `installer$license_file` made absolute when it is set.
+#' @return `config`, with `installer$license_file` made absolute when it is
+#'   set. Stops with class `shinytauri_invalid_license_file` when it is not a
+#'   path, and with class `shinytauri_license_not_found` when there is no such
+#'   file.
 #' @keywords internal
 resolve_installer_license <- function(config, appdir) {
   license_file <- config$installer$license_file
@@ -295,7 +299,7 @@ resolve_installer_license <- function(config, appdir) {
       "Invalid {.field installer.license_file} in config: {.val {license_file}}",
       "i" = "Must be the path to a license file, relative to the app directory",
       "i" = "Edit {.field installer.license_file} in {.file _shinytauri.yml}"
-    ))
+    ), class = "shinytauri_invalid_license_file")
   }
 
   path <- fs::path_expand(license_file)
@@ -307,7 +311,7 @@ resolve_installer_license <- function(config, appdir) {
       "License file not found: {.path {path}}",
       "i" = "{.field installer.license_file} is resolved relative to the app directory",
       "i" = "Edit {.field installer.license_file} in {.file _shinytauri.yml}"
-    ))
+    ), class = "shinytauri_license_not_found")
   }
 
   config$installer$license_file <- as.character(fs::path_abs(path))
@@ -434,6 +438,9 @@ validate_config <- function(config) {
     }
     values <- unique(as.character(unlist(values[ok], use.names = FALSE)))
     config$build[[key]] <- if (length(values) > 0) values
+  }
+  if (!is.null(config$build$formats)) {
+    config$build$formats <- check_build_formats(config$build$formats)
   }
 
   # Validate window dimensions using centralized defaults
@@ -685,9 +692,9 @@ validate_config <- function(config) {
 
   # Read the Windows installer flags with config_flag(): a quoted "true" or
   # "false" becomes the logical with a warning, and any other value aborts.
-  # Storing the logicals means build_nsis_config() and the check below never
-  # see a string (isTRUE("true") is FALSE, which would silently turn a
-  # one-click installer into the wizard), and the warning fires once per read.
+  # Storing the logicals means tauri_conf() and the check below never see a
+  # string (isTRUE("true") is FALSE, which would silently install for one
+  # user instead of all), and the warning fires once per read.
   for (key in c("one_click", "allow_to_change_installation_directory",
                 "per_machine")) {
     flag <- config_flag(config$installer[[key]], paste0("installer.", key))
@@ -815,6 +822,28 @@ LOGICAL_SETTINGS <- c(
   "lifecycle.prompt_before_install",
   "lifecycle.prompt_runtime_version"
 )
+
+#' Check the extra installer formats
+#'
+#' @param formats The `build.formats` setting.
+#' @return The names in `formats` that are in [EXTRA_FORMATS], once each, or
+#'   `NULL` when there are none. Warns with class `shinytauri_invalid_format`
+#'   about any other value.
+#' @keywords internal
+check_build_formats <- function(formats) {
+  values <- as.character(unlist(formats, use.names = FALSE))
+  valid <- names(EXTRA_FORMATS)
+  invalid <- setdiff(values, valid)
+  if (length(invalid) > 0) {
+    cli::cli_warn(c(
+      "Invalid format{?s} in {.field build.formats}: {.val {invalid}}",
+      "i" = "Valid formats: {.val {valid}}",
+      "i" = "The {.file .app} and {.file .dmg}, the Windows {.file .exe} installer and the AppImage need no setting."
+    ), class = "shinytauri_invalid_format")
+  }
+  values <- intersect(values, valid)
+  if (length(values) > 0) values
+}
 
 #' Check the menu template
 #'
@@ -1000,6 +1029,8 @@ app:
   # Uncomment to describe the app in Help > About and the installer metadata
   # description: null        # null = "<slug> - Shiny Tauri App"
   # author: null             # "Name <email> (url)", or a map of name, email, url
+  #                          # Keep the name in later versions: the Windows installer
+  #                          # cannot replace a copy that names another author.
   # homepage: null           # http:// or https:// URL for a Visit Website button
   # copyright: null          # e.g. "Copyright 2026 Example Inc."
 
@@ -1027,6 +1058,13 @@ build:
   # architectures:
   #   - x64
   #   - arm64
+  # Uncomment to build more installers than the default ones, which are an
+  # .app and a .dmg on macOS, an .exe installer on Windows and an AppImage on
+  # Linux. Each system builds its own: deb and rpm on Linux, msi on Windows.
+  # formats:
+  #   - deb
+  #   - rpm
+  #   - msi
 
 window:
   width: 1200
@@ -1157,13 +1195,14 @@ rust:
 #   linux:
 #     gpg_sign: false           # GPG-sign AppImage
 
-## Installer Branding
-## Customize the installer appearance and behavior.
+## Installers
+## The Windows installers are a wizard that asks where to install the app.
 # installer:
 #   app_id: null                  # null = "com.shinytauri.<slug>"
-#   license_file: null            # Windows installer license page; path relative to the app dir
-#   # true = install for all users (admin prompt on every update). Unset or
-#   # false: the one-click installer installs per user; the wizard lets the user choose.
+#   license_file: null            # Windows license page: a text or .rtf file, relative to this one
+#   # Windows: true = install for all users, which needs an administrator for
+#   # every update too. Unset or false = for the current user. An msi always
+#   # installs for all users.
 #   per_machine: null
 #   webview2: download            # Windows: download, embed, offline or skip; how the installer gets WebView2
 
@@ -1315,7 +1354,8 @@ show_config <- function(appdir = ".") {
     "*" = "Type: {.val {config$build$type %||% '(autodetect)'}}",
     "*" = "Runtime strategy: {.val {config$build$runtime_strategy %||% 'shinylive'}}",
     "*" = "Platforms: {.val {config$build$platforms %||% detect_current_platform()}}",
-    "*" = "Architectures: {.val {config$build$architectures %||% detect_current_arch()}}"
+    "*" = "Architectures: {.val {config$build$architectures %||% detect_current_arch()}}",
+    "*" = "Extra formats: {.val {config$build$formats %||% '(none)'}}"
   ))
 
   # Window section

@@ -5,7 +5,7 @@
 #' writes `src-tauri/Cargo.toml` ([write_cargo_toml()]),
 #' `src-tauri/shinytauri-build.json`, which names the Rust version that
 #' [run_tauri_app()] builds with again, `tauri.conf.json` with the bundles of
-#' [default_bundles()], and the icons ([write_tauri_icons()]). Then it builds
+#' [build_bundles()], and the icons ([write_tauri_icons()]). Then it builds
 #' each target with [tauri_build_bundles()] into `<output_dir>/dist`, or, for
 #' several architectures, into `<output_dir>/dist/<Rust target>`, since the
 #' two Mac builds both make `<productName>.app`. The copy of the resources
@@ -36,7 +36,7 @@ build_for_platforms <- function(output_dir, platform, arch, sign = FALSE,
     jsonlite::write_json(list(rust_version = config$rust$version),
                          fs::path(output_dir, "src-tauri", "shinytauri-build.json"),
                          auto_unbox = TRUE, null = "null")
-    bundles <- default_bundles(platform)
+    bundles <- build_bundles(platform, config)
     write_tauri_conf(output_dir, tauri_conf(identity$product_name, identity$app_slug,
                                             identity$version, identity$identifier,
                                             config, bundles))
@@ -75,8 +75,8 @@ build_for_platforms <- function(output_dir, platform, arch, sign = FALSE,
 #' tauri-bundler writes each kind of bundle into its own folder under
 #' `<target>/<triple>/release/bundle/`.
 #'
-#' @param kind Character. A bundle from [default_bundles()]: `"app"`,
-#'   `"dmg"`, `"nsis"` or `"appimage"`.
+#' @param kind Character. A bundle from [build_bundles()], such as `"app"` or
+#'   `"nsis"`.
 #' @return Character. The folder name: `"macos"` for the app, otherwise
 #'   `kind` itself.
 #' @keywords internal
@@ -85,7 +85,10 @@ bundle_folder <- function(kind) {
     app = "macos",
     dmg = "dmg",
     nsis = "nsis",
-    appimage = "appimage"
+    msi = "msi",
+    appimage = "appimage",
+    deb = "deb",
+    rpm = "rpm"
   )
 }
 
@@ -103,7 +106,10 @@ bundle_pattern <- function(kind) {
     app = "\\.app$",
     dmg = "\\.dmg$",
     nsis = "-setup\\.exe$",
-    appimage = "\\.AppImage$"
+    msi = "\\.msi$",
+    appimage = "\\.AppImage$",
+    deb = "\\.deb$",
+    rpm = "\\.rpm$"
   )
 }
 
@@ -123,7 +129,7 @@ bundle_pattern <- function(kind) {
 #' @param tauri_version Character. The Tauri version, from
 #'   [resolve_tauri_build_version()].
 #' @param bundles Character vector. The bundles to build, from
-#'   [default_bundles()].
+#'   [build_bundles()].
 #' @param locked Logical. Whether cargo builds with `--locked`, as when
 #'   [write_cargo_toml()] copied the lock.
 #' @param rust List. The toolchain from [rust_toolchain()].

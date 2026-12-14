@@ -185,6 +185,10 @@ export <- function(appdir, destdir, app_name = NULL, app_type = NULL,
   # a Windows build here, before any conversion or runtime download.
   check_installer_text(app_name, config,
                        windows = build && "win" %in% targets$platform)
+  # Nor can an msi hold every version or every character.
+  if (build) {
+    check_msi_limits(build_bundles(targets$platform, config), app_name, config)
+  }
 
   # Detect multi-app mode (skip single-app structure validation). The suite
   # gets the platform and arch arguments as given and resolves the same

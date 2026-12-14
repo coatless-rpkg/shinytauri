@@ -13,7 +13,7 @@ default_bundles(platform)
 Character vector of Tauri bundle names.
 }
 \description{
-The bundles \code{\link[=build_tauri_app]{build_tauri_app()}} asks Tauri for: the app and a disk image
-on macOS, an NSIS installer on Windows and an AppImage on Linux.
+The app and a disk image on macOS, an NSIS installer on Windows and an
+AppImage on Linux.
 }
 \keyword{internal}
