@@ -195,8 +195,10 @@ jobs:
 
       - name: The tests of these scripts' helpers
         if: ${{ !cancelled() }}
+        # As a file: on Windows, cmd.exe would read the | of an -e as a pipe.
+        shell: Rscript {0}
         run: |
-          Rscript -e 'testthat::test_dir("e2e-tests/tests", filter = "^(installed|update)$", stop_on_failure = TRUE)'
+          testthat::test_dir("e2e-tests/tests", filter = "^(installed|update)$", stop_on_failure = TRUE)
 
       - uses: actions/upload-artifact@v7
         if: always()

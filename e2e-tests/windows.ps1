@@ -14,7 +14,7 @@
 #   state <name> <publisher>      what helps to explain a failure
 #   press <window> <button>       wait for a window with this title, and press
 #                                 the button in it through UI Automation, as a
-#                                 screen reader does
+#                                 screen reader does, or else with a click
 param(
   [Parameter(Mandatory = $true, Position = 0)][string]$Action,
   [Parameter(Position = 1)][string]$First,
@@ -175,6 +175,13 @@ public static class TopWindows {
   [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr window);
   [DllImport("user32.dll", CharSet = CharSet.Unicode)]
   private static extern int GetWindowText(IntPtr window, StringBuilder text, int count);
+  [DllImport("user32.dll")]
+  private static extern bool EnumChildWindows(IntPtr parent, Callback callback, IntPtr data);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+  private static extern int GetClassName(IntPtr window, StringBuilder name, int count);
+  [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr window);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+  private static extern bool PostMessage(IntPtr window, uint message, IntPtr w, IntPtr l);
 
   public static Dictionary<IntPtr, string> Titled() {
     var found = new Dictionary<IntPtr, string>();
@@ -186,18 +193,60 @@ public static class TopWindows {
     }, IntPtr.Zero);
     return found;
   }
+
+  // Clicks the dialog's button with this text. False when it has none.
+  public static bool Click(IntPtr dialog, string button) {
+    const uint BM_CLICK = 0x00F5;
+    var found = IntPtr.Zero;
+    EnumChildWindows(dialog, delegate(IntPtr child, IntPtr data) {
+      var name = new StringBuilder(64);
+      var text = new StringBuilder(512);
+      GetClassName(child, name, name.Capacity);
+      GetWindowText(child, text, text.Capacity);
+      if (name.ToString() != "Button" || text.ToString().Replace("&", "") != button) return true;
+      found = child;
+      return false;
+    }, IntPtr.Zero);
+    if (found == IntPtr.Zero) return false;
+    // A button can ignore the click while its dialog is not the active window.
+    SetForegroundWindow(dialog);
+    return PostMessage(found, BM_CLICK, IntPtr.Zero, IntPtr.Zero);
+  }
 }
 '@
+
+# What UI Automation sees in a window, to explain a button that was not pressed.
+function Get-Elements([IntPtr]$Handle) {
+  try {
+    $window = [System.Windows.Automation.AutomationElement]::FromHandle($Handle)
+    $all = $window.FindAll([System.Windows.Automation.TreeScope]::Descendants,
+      [System.Windows.Automation.Condition]::TrueCondition)
+    @($all | Select-Object -First 40 | ForEach-Object {
+        $patterns = @($_.GetSupportedPatterns() | ForEach-Object { $_.ProgrammaticName }) -join ', '
+        "$($_.Current.ControlType.ProgrammaticName) '$($_.Current.Name)' of class " +
+          "'$($_.Current.ClassName)' [$patterns]"
+      }) -join '; '
+  } catch {
+    "not known: $($_.Exception.Message)"
+  }
+}
 
 function Invoke-Button([string]$Window, [string]$Button) {
   Add-Type -AssemblyName UIAutomationClient
   Add-Type -AssemblyName UIAutomationTypes
   Add-Type -TypeDefinition $windowList
+  # A task dialog holds more than one element with the name of a button, and
+  # not all of them can be pressed.
   $named = New-Object System.Windows.Automation.PropertyCondition(
     [System.Windows.Automation.AutomationElement]::NameProperty, $Button)
+  $invokable = New-Object System.Windows.Automation.PropertyCondition(
+    [System.Windows.Automation.AutomationElement]::IsInvokePatternAvailableProperty, $true)
+  $both = [System.Windows.Automation.Condition[]]@($named, $invokable)
+  $pressable = [System.Windows.Automation.AndCondition]::new($both)
   $deadline = (Get-Date).AddSeconds($Wait)
   $asked = $false
   $problem = ''
+  $seen = ''
   do {
     $titles = [TopWindows]::Titled()
     if ($asked -and $titles.Values -notcontains $Window) { return @{ pressed = $true } }
@@ -205,20 +254,24 @@ function Invoke-Button([string]$Window, [string]$Button) {
       if ($titles[$handle] -ne $Window) { continue }
       try {
         $dialog = [System.Windows.Automation.AutomationElement]::FromHandle($handle)
-        $element = $dialog.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $named)
-        if (-not $element) { continue }
-        $pattern = $element.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern)
-        # A dialog that closes at once can make the call raise an error.
-        $asked = $true
-        $pattern.Invoke()
+        $element = $dialog.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $pressable)
+        if ($element) {
+          $pattern = $element.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern)
+          # A dialog that closes at once can make the call raise an error.
+          $asked = $true
+          $pattern.Invoke()
+          continue
+        }
       } catch {
         $problem = " The last error: $($_.Exception.Message)"
       }
+      if ([TopWindows]::Click($handle, $Button)) { $asked = $true }
+      elseif (-not $seen) { $seen = " In it: $(Get-Elements $handle)." }
     }
     Start-Sleep -Milliseconds 500
   } while ((Get-Date) -lt $deadline)
   throw ("Could not press '$Button' in a window titled '$Window' within $Wait s. " +
-    "The windows: $(@($titles.Values) -join '; ').$problem")
+    "The windows: $(@($titles.Values) -join '; ').$seen$problem")
 }
 
 $answer = switch ($Action) {
