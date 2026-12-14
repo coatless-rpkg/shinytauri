@@ -1521,7 +1521,10 @@ fn build(call: &mut Call, args: &[&str], buildx: bool) -> Answered {
         call.reply.err(line);
     }
     for step in 1..=call.settings.build_line_count {
-        call.reply.err(&format!("step {step}"));
+        call.reply.err(&format!(
+            "#9 [{step}/{}] RUN step {step}",
+            call.settings.build_line_count
+        ));
     }
     for chunk in &call.settings.build_raw {
         call.reply.line(&chunk.log_line());

@@ -16,7 +16,9 @@ follows it up to commit `f22d49e`. Settings live in `_shinytauri.yml`.
 * Apps can ask before they install missing packages or choose a runtime.
 * Bioconductor packages are found and installed for the app's version of R.
   `dependencies.r.bioconductor` pins a release or turns this off.
-* Container apps build their own Docker or Podman image at first launch.
+* Container apps build their own Docker or Podman image at first launch. The
+  window names the step or the package being installed, and the engine's own
+  output goes to the log.
 * `_brand.yml` sets the colours and font of the launcher, startup and error
   screens, for each app of a suite too.
 * Apps keep a log in `~/.shinytauri/apps/<slug>/logs/`, show a crash screen
