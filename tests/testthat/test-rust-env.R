@@ -323,6 +323,26 @@ test_that("rust_subprocess_env names no toolchain for a Rust on PATH, still turn
   expect_equal(env[["RUSTUP_AUTO_INSTALL"]], "0")
 })
 
+test_that("rust_subprocess_env lets rust-objcopy find its library on macOS", {
+  skip_on_os("windows")
+  toolchain <- as.character(fs::path(withr::local_tempdir()))
+  dir.create(file.path(toolchain, "lib"))
+  rust <- list(source = "rustup", toolchain = "1.100.1", bin_dir = file.path(toolchain, "bin"))
+  withr::local_envvar(DYLD_FALLBACK_LIBRARY_PATH = NA)
+  local_host("mac")
+  expect_false("DYLD_FALLBACK_LIBRARY_PATH" %in% names(rust_subprocess_env(rust)))
+
+  file.create(file.path(toolchain, "lib", "libLLVM.dylib"))
+  expect_equal(rust_subprocess_env(rust)[["DYLD_FALLBACK_LIBRARY_PATH"]],
+               paste0(file.path(toolchain, "lib"), ":/usr/local/lib:/usr/lib"))
+  withr::local_envvar(DYLD_FALLBACK_LIBRARY_PATH = "/opt/R/lib")
+  expect_equal(rust_subprocess_env(rust)[["DYLD_FALLBACK_LIBRARY_PATH"]],
+               paste0(file.path(toolchain, "lib"), ":/opt/R/lib"))
+
+  local_host("linux")
+  expect_false("DYLD_FALLBACK_LIBRARY_PATH" %in% names(rust_subprocess_env(rust)))
+})
+
 test_that("rust_subprocess_env is NULL without a usable toolchain", {
   expect_null(rust_subprocess_env(NULL))
   expect_null(rust_subprocess_env(list(source = "rustup", toolchain = "1.95.0", bin_dir = NULL)))
