@@ -45,6 +45,7 @@ pub mod usage;
 pub mod usage_procs;
 pub mod usage_window;
 pub mod versions;
+pub mod wasm_compiler;
 pub mod web_downloads;
 pub mod webdata;
 pub mod window_state;
