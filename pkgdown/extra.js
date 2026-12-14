@@ -45,6 +45,6 @@ document.addEventListener("DOMContentLoaded", () => {
     seen.unobserve(target);
     target.src = target.src + "?play";
   }), { threshold: 0.6 });
-  ["pipeline-overview", "two-computers", "first-export"].forEach((name) =>
+  ["pipeline-overview", "two-computers", "first-export", "config-overview", "app-startup-steps"].forEach((name) =>
     document.querySelectorAll(`figure img[src*="/${name}"]`).forEach((img) => seen.observe(img)));
 });

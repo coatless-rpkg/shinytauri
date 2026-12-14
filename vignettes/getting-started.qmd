@@ -207,18 +207,19 @@ With the default settings, that is all.
 
 ### Unsigned apps
 
-Without a signature, the system warns them the first time. Your own copy opens without a warning, because you did not download it.
+Without a signature, macOS and Windows warn them the first time. Linux does not. Your own copy opens without a warning, because you did not download it.
 
-- **Windows** shows "Windows protected your PC". They choose **More info**, then **Run anyway**.
-- **macOS** refuses to open the app. They copy it to Applications, try to open it, then go to **System Settings > Privacy & Security** and choose **Open Anyway**. If macOS says that the app is damaged, they remove the download mark in a terminal:
+<figure><img class="only-light" src="../man/figures/os-block-dialogs.svg" alt="How to open an app that is not signed. macOS says that Apple could not verify the app: click Done, then in System Settings, under Privacy and Security, click Open Anyway. Windows says Windows protected your PC: click More info, check the name of the app, and click Run anyway." style="width: 100%;" /><img class="only-dark" src="../man/figures/os-block-dialogs-dark.svg" alt="How to open an app that is not signed. macOS says that Apple could not verify the app: click Done, then in System Settings, under Privacy and Security, click Open Anyway. Windows says Windows protected your PC: click More info, check the name of the app, and click Run anyway." style="width: 100%;" /><figcaption>The way past the warning for an app that is not signed.</figcaption></figure>
+
+- **macOS** refuses to open the app. They copy it to Applications, try to open it, and click **Done**. Then they go to **System Settings > Privacy & Security** and choose **Open Anyway**. If macOS says that the app is damaged, they remove the download mark in a terminal:
 
   ```bash
   xattr -dr com.apple.quarantine "/Applications/My First App.app"
   ```
 
-These steps turn off a safety check for that app. People should only follow them for an app from someone they trust. [Troubleshooting for App Users](troubleshooting-app-users.html) is a page that you can send them.
+- **Windows** shows "Windows protected your PC". They choose **More info**, then **Run anyway**.
 
-With a certificate you can [sign the app](code-signing.html). If you have none, there is [another way to share a Shiny app](code-signing.html#without-a-certificate), with Apptrope.
+These steps turn off a safety check for that app. People should only follow them for an app from someone they trust. [Troubleshooting for App Users](troubleshooting-app-users.html) is a page that you can send them.
 
 ### Sign the app
 
@@ -229,7 +230,15 @@ For an app that you give to the public, get a certificate and sign it:
 export("my-app", "my-app-desktop", sign = TRUE)
 ```
 
-On a Mac, that also sends the app to Apple to be notarized, when you set the credentials for it. [Code Signing](code-signing.html) says what you need on each system.
+On a Mac, that also sends the app to Apple to be notarized, when you set the credentials for it. The [Code Signing](code-signing.html) article has the details:
+
+| Question | Where to look |
+|----------|---------------|
+| Do I need a signature? | [When signing matters](code-signing.html#when-signing-matters) |
+| What do I need, and what do I set? | [macOS](code-signing.html#macos-sign-and-notarize), [Windows](code-signing.html#windows-sign-with-a-code-signing-certificate), [Linux](code-signing.html#linux-optional-gpg-signing) |
+| How do I sign on GitHub? | [Signing in CI](code-signing.html#signing-in-ci) |
+| Why does it fail? | [When signing fails](code-signing.html#when-signing-fails) |
+| What if I have no certificate? | [Without a certificate](code-signing.html#without-a-certificate), or share the app with Apptrope |
 
 ### Send out new versions
 
