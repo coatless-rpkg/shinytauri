@@ -418,6 +418,7 @@ test_that("a local package's missing need stops the export", {
 test_that("an R export stops when the app uses a package the repositories lack", {
   skip_if_not_installed("renv")
   local_fake_bioc()
+  local_no_r_lookup()
   app <- withr::local_tempdir()
   writeLines(c("library(shiny)", "library(inhouse)"), file.path(app, "app.R"))
   config <- list(dependencies = list(r = list(repos = list(local_cran_repo("shiny")))))
@@ -431,6 +432,8 @@ test_that("an R export stops when the app uses a package the repositories lack",
 test_that("app_check() fails when the app uses an R package the repositories lack", {
   local_no_tauri_lookup()
   local_fake_bioc()
+  local_no_r_lookup()
+  local_tauri_toolchain_ok()
   skip_if_not_installed("renv")
   app <- withr::local_tempdir()
   writeLines(c("library(shiny)", "library(inhouse)"), file.path(app, "app.R"))
@@ -447,6 +450,7 @@ test_that("app_check() fails when the app uses an R package the repositories lac
 
 test_that("app_check() fails on a Python requirement it cannot install from an index", {
   local_no_tauri_lookup()
+  local_tauri_toolchain_ok()
   app <- local_py_app("requirements.txt", c(
     "great-tables @ git+https://github.com/posit-dev/great-tables",
     "shiny"
@@ -508,6 +512,7 @@ py_suite_config <- list(
 
 test_that("a Python suite's app manifests carry the suite's pins", {
   local_no_tauri_lookup()
+  local_python_ok()
   suite <- local_py_suite(c("pandas==2.2.3", "shiny"))
   destdir <- file.path(withr::local_tempdir(), "out")
 
@@ -521,6 +526,7 @@ test_that("a Python suite's app manifests carry the suite's pins", {
 
 test_that("a Python suite stops on a requirement it cannot install from an index", {
   local_no_tauri_lookup()
+  local_python_ok()
   suite <- local_py_suite("git+https://github.com/me/other.git#egg=other")
   destdir <- file.path(withr::local_tempdir(), "out")
 
@@ -656,6 +662,7 @@ test_that("an index option is answered with the index setting", {
 
 test_that("a suite requirements.txt that holds only pip options is still reported", {
   local_no_tauri_lookup()
+  local_python_ok()
   suite <- local_py_suite("-r base.txt",
                           app_requirements = list(one = "shiny", two = "shiny"))
   destdir <- file.path(withr::local_tempdir(), "out")
@@ -720,6 +727,7 @@ test_that("an empty repository is read, not skipped", {
 test_that("a local package does not cover a missing package outside a bundled build", {
   skip_if_not_installed("renv")
   local_fake_bioc()
+  local_no_r_lookup()
   app <- withr::local_tempdir()
   writeLines(c("library(shiny)", "library(inhouse)"), file.path(app, "app.R"))
   src <- file.path(withr::local_tempdir(), "inhouse")
@@ -764,6 +772,7 @@ test_that("an R export that fails its package check leaves the previous build", 
 
 test_that("a Python suite that fails its requirements check leaves the previous build", {
   local_no_tauri_lookup()
+  local_python_ok()
   suite <- local_py_suite("git+https://github.com/me/other.git#egg=other")
   out <- file.path(withr::local_tempdir(), "out")
   dir.create(out)

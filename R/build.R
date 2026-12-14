@@ -127,6 +127,15 @@
 #'
 #' @return The absolute path of `output_dir`, invisibly.
 #'
+#' @examplesIf interactive()
+#' # Compiles the desktop shell with Rust, which takes minutes the first time
+#' build_tauri_app(
+#'   app_dir = example_app("r"),
+#'   output_dir = file.path(tempdir(), "my-app"),
+#'   app_name = "My App",
+#'   runtime_strategy = "system"
+#' )
+#'
 #' @export
 build_tauri_app <- function(app_dir, output_dir, app_name = NULL, app_type = "r-shiny",
                             runtime_strategy = "shinylive", sign = FALSE,

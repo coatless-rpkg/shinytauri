@@ -11,10 +11,8 @@
 #' deps <- sitrep_tauri_dependencies(verbose = FALSE)
 #' length(deps$missing_required)
 #'
-#' \donttest{
 #' # Pretty-printed report
 #' sitrep_tauri_dependencies()
-#' }
 #'
 #' @export
 sitrep_tauri_dependencies <- function(verbose = TRUE) {

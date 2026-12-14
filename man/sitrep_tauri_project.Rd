@@ -70,12 +70,10 @@ which needs its \code{shinylive} folder. The launcher page and each listed
 icon must be in \verb{ui/}.
 }
 \examples{
-\donttest{
 # Check the current directory for a shinytauri project
 sitrep_tauri_project()
 
 # Check a specific directory
 sitrep_tauri_project(tempdir())
-}
 
 }

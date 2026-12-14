@@ -39,6 +39,7 @@ test_that("app_check fails for nonexistent directory", {
 test_that("app_check validates Python app structure", {
   local_no_tauri_lookup()
   local_tauri_toolchain_ok()
+  local_python_ok()
   tmpdir <- tempfile()
   dir.create(tmpdir)
   writeLines("from shiny import App", file.path(tmpdir, "app.py"))
@@ -368,6 +369,7 @@ test_that("app_check warns about a Tauri that is out of date", {
 
 test_that("app_check reports the Bioconductor release it added repositories for", {
   local_no_tauri_lookup()
+  local_tauri_toolchain_ok()
   appdir <- withr::local_tempdir()
   writeLines("library(shiny)\nshinyApp(ui=fluidPage(), server=function(i,o){})",
              file.path(appdir, "app.R"))
@@ -385,6 +387,7 @@ test_that("app_check reports the Bioconductor release it added repositories for"
 
 test_that("app_check fails on the Bioconductor errors export stops on", {
   local_no_tauri_lookup()
+  local_tauri_toolchain_ok()
   appdir <- withr::local_tempdir()
   writeLines("library(shiny)\nshinyApp(ui=fluidPage(), server=function(i,o){})",
              file.path(appdir, "app.R"))
@@ -472,6 +475,7 @@ test_that("app_check fails an app whose R version has no minor number, as export
 
 test_that("app_check records dependency warnings and still passes", {
   local_no_tauri_lookup()
+  local_tauri_toolchain_ok()
   appdir <- withr::local_tempdir()
   writeLines("library(shiny)\nshinyApp(ui=fluidPage(), server=function(i,o){})",
              file.path(appdir, "app.R"))
@@ -682,6 +686,7 @@ test_that("app_check refuses the suite ids export refuses", {
 })
 
 test_that("app_check fails a suite whose R and Python shinylive apps use different assets", {
+  local_python_ok()
   root <- local_suite_check(sub("runtime_strategy: (system|container)",
                                 "runtime_strategy: shinylive", suite_yml))
   local_mocked_bindings(
@@ -728,6 +733,7 @@ test_that("app_check gives a suite's apps the runtime_strategy argument as their
 })
 
 test_that("app_check looks up the newest R for the first target platform, as export does", {
+  local_tauri_toolchain_ok()
   skip_if_not_installed("renv")
   skip_if_not_installed("mockery")
   # A target platform other than this machine's, whose newest portable R may
@@ -758,6 +764,7 @@ test_that("app_check looks up the newest R for the first target platform, as exp
 })
 
 test_that("app_check looks up the newest R for this machine when the target platform is not valid", {
+  local_tauri_toolchain_ok()
   skip_if_not_installed("renv")
   skip_if_not_installed("mockery")
   newest <- mockery::mock("4.6.2", cycle = TRUE)
@@ -875,6 +882,7 @@ test_that("app_check does not read a suite's local packages against an app's fol
 
 test_that("app_check gives a single app the same result fields as before", {
   local_no_tauri_lookup()
+  local_tauri_toolchain_ok()
   appdir <- withr::local_tempdir()
   writeLines("library(shiny)\nshinyApp(ui=fluidPage(), server=function(i,o){})",
              file.path(appdir, "app.R"))

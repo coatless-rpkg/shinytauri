@@ -255,7 +255,7 @@ resolve_app_dependencies <- function(appdir, app_type, runtime_strategy, config,
 #'   `NULL` to autodetect from `appdir`.
 #' @return Character vector of detected package names, excluding base R packages
 #'   (for R) or the Python standard library (for Python).
-#' @examples
+#' @examplesIf requireNamespace("renv", quietly = TRUE)
 #' # Detect the packages a bundled example app uses
 #' app_dependencies(example_app("r"))
 #' @export

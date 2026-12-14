@@ -24,6 +24,8 @@ WebAssembly bundle from the packages installed in the current session, so an
 app's dependencies must be installed before conversion.
 }
 \examples{
+\dontshow{if (requireNamespace("renv", quietly = TRUE)) withAutoprint(\{ # examplesIf}
 # Detect the packages a bundled example app uses
 app_dependencies(example_app("r"))
+\dontshow{\}) # examplesIf}
 }

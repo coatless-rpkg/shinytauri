@@ -14,14 +14,12 @@
 #'   `state` (`"running"` or `"not running"`) and `version` (Docker's server
 #'   version, or `NULL`).
 #'
-#' @examples
-#' \donttest{
-#' # Check system requirements
+#' @examplesIf interactive()
+#' # Starts Rust, Python, Docker and Podman to ask for their versions
 #' sitrep_tauri_system()
 #'
 #' # Get diagnostic info without printing
 #' info <- sitrep_tauri_system(verbose = FALSE)
-#' }
 #'
 #' @export
 sitrep_tauri_system <- function(verbose = TRUE) {

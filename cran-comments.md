@@ -1,0 +1,41 @@
+This is a new submission. shinytauri wraps Shiny apps in desktop apps built with
+Tauri. It is a sibling of my CRAN package shinyelectron, which uses Electron.
+
+## R CMD check results
+
+0 errors | 0 warnings | 1 note
+
+* New submission.
+
+## Rust
+
+* The package has no compiled code, and nothing is compiled or downloaded when
+  it is installed or loaded.
+* `inst/tauri/wrapper` holds the Rust source of the desktop shell. `export()`
+  and `build_tauri_app()` copy it to the folder the user names and compile it
+  there with the user's own Rust, only when the user calls them.
+* No Rust crate is in the package. Cargo downloads them when a user builds an
+  app, in the versions that `Cargo.lock` names. The package's own Rust source is
+  by the package author.
+
+## Downloads
+
+Files are downloaded only when a user calls a function that needs them, over
+https: `install_rust()`, `install_tauri_cli()`, `install_r_portable()` and
+`install_python_standalone()`, and the builds that need the same files. They go
+to the user's cache folder, which `cache_info()` lists and `cache_clear()`
+empties.
+
+## Examples and tests
+
+They need no network, Rust, Python, Docker or Podman. Examples that would start
+such a tool, download or build run only in interactive sessions. Tests that need
+the network or open a local port are skipped on CRAN.
+
+## Test environments
+
+* local: macOS Golden Gate 27.2.1, R 4.6.2
+
+## Reverse dependencies
+
+This is a new package, so there are none.

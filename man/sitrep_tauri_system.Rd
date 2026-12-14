@@ -24,12 +24,11 @@ whether its engine runs, waiting at most 10 seconds for each. A missing
 or stopped engine is not an issue: only the container strategy needs one.
 }
 \examples{
-\donttest{
-# Check system requirements
+\dontshow{if (interactive()) withAutoprint(\{ # examplesIf}
+# Starts Rust, Python, Docker and Podman to ask for their versions
 sitrep_tauri_system()
 
 # Get diagnostic info without printing
 info <- sitrep_tauri_system(verbose = FALSE)
-}
-
+\dontshow{\}) # examplesIf}
 }

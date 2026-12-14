@@ -65,14 +65,13 @@
 #'     `warnings` and `info`. The top-level `errors`, `warnings` and `info`
 #'     also hold these, each starting with "App" and the app's id.}
 #'
-#' @examples
-#' \donttest{
-#' # Check a bundled example app
+#' @examplesIf interactive()
+#' # Starts Rust and Python to ask for their versions, and looks on crates.io
+#' # for the newest Tauri
 #' app_check(example_app("r"))
 #'
 #' # Check with explicit overrides
 #' app_check(example_app("r"), app_type = "r-shiny", runtime_strategy = "system")
-#' }
 #'
 #' @export
 app_check <- function(appdir = ".", app_type = NULL, runtime_strategy = NULL,

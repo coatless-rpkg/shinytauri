@@ -38,3 +38,4 @@
 ^inst/tauri/wrapper/examples$
 ^smoke-out$
 ^\.gitattributes$
+^\.git$

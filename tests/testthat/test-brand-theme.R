@@ -146,6 +146,8 @@ test_that("every Bootswatch theme keeps error and button text readable", {
 
 test_that("installing bslib after the message lets the theme work in the same session", {
   skip_if_not_installed("bslib")
+  # sass keeps what it compiles in the user's cache folder.
+  withr::local_options(sass.cache = FALSE)
   local_empty_preset_cache()
   bslib_state <- new.env()
   bslib_state$installed <- FALSE

@@ -432,6 +432,9 @@ test_that("export() warns once about an out-of-date Tauri, and only when it buil
 })
 
 test_that("a suite export warns once about an out-of-date Tauri", {
+  skip_if_not_installed("renv")
+  local_no_repo_check()
+  local_no_sysreqs_lookup()
   local_mocked_bindings(
     tauri_latest_version = function(crate = "tauri") "2.13.0",
     build_multi_app = function(...) tempdir()

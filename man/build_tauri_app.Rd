@@ -172,3 +172,14 @@ Without \code{sign} those variables are ignored. A macOS app then gets an ad-hoc
 signature, which names nobody but which macOS needs to run it.
 }
 
+\examples{
+\dontshow{if (interactive()) withAutoprint(\{ # examplesIf}
+# Compiles the desktop shell with Rust, which takes minutes the first time
+build_tauri_app(
+  app_dir = example_app("r"),
+  output_dir = file.path(tempdir(), "my-app"),
+  app_name = "My App",
+  runtime_strategy = "system"
+)
+\dontshow{\}) # examplesIf}
+}

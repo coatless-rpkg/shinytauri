@@ -27,6 +27,7 @@ test_that("r_download_url errors for Linux", {
 })
 
 test_that("r_install_path returns correct cache path", {
+  local_cache_root()
   path <- r_install_path("4.4.0", "mac", "arm64")
   expect_true(grepl("r", path, ignore.case = TRUE))
   expect_true(grepl("4.4.0", path))
@@ -35,16 +36,19 @@ test_that("r_install_path returns correct cache path", {
 })
 
 test_that("r_install_path uses current platform/arch when NULL", {
+  local_cache_root()
   path <- r_install_path("4.4.0")
   expect_true(nzchar(path))
   expect_true(grepl("4.4.0", path))
 })
 
 test_that("r_is_installed returns FALSE for non-existent version", {
+  local_cache_root()
   expect_false(r_is_installed("99.99.99"))
 })
 
 test_that("r_executable returns correct path structure for mac", {
+  local_cache_root()
   mockery::stub(r_executable, "detect_current_platform", function() "mac")
   mockery::stub(r_executable, "detect_current_arch", function() "arm64")
   mockery::stub(r_executable, "fs::file_exists", function(path) TRUE)
@@ -56,6 +60,7 @@ test_that("r_executable returns correct path structure for mac", {
 })
 
 test_that("r_executable returns correct path structure for win", {
+  local_cache_root()
   mockery::stub(r_executable, "detect_current_platform", function() "win")
   mockery::stub(r_executable, "detect_current_arch", function() "x64")
   mockery::stub(r_executable, "fs::file_exists", function(path) TRUE)
@@ -65,6 +70,7 @@ test_that("r_executable returns correct path structure for win", {
 })
 
 test_that("r_executable returns NULL when not installed", {
+  local_cache_root()
   mockery::stub(r_executable, "detect_current_platform", function() "mac")
   mockery::stub(r_executable, "detect_current_arch", function() "arm64")
   mockery::stub(r_executable, "fs::file_exists", function(path) FALSE)
@@ -127,16 +133,19 @@ test_that("python_download_url constructs correct URL for Linux", {
 })
 
 test_that("python_install_path returns correct cache path", {
+  local_cache_root()
   path <- python_install_path("3.12.0", "mac", "arm64")
   expect_true(grepl("python", path, ignore.case = TRUE))
   expect_true(grepl("3.12.0", path))
 })
 
 test_that("python_is_installed returns FALSE for non-existent version", {
+  local_cache_root()
   expect_false(python_is_installed("99.99.99"))
 })
 
 test_that("python_executable returns correct path for mac", {
+  local_cache_root()
   mockery::stub(python_executable, "detect_current_platform", function() "mac")
   mockery::stub(python_executable, "detect_current_arch", function() "arm64")
   mockery::stub(python_executable, "fs::file_exists", function(path) TRUE)
@@ -145,6 +154,7 @@ test_that("python_executable returns correct path for mac", {
 })
 
 test_that("python_executable returns NULL when not installed", {
+  local_cache_root()
   mockery::stub(python_executable, "detect_current_platform", function() "mac")
   mockery::stub(python_executable, "detect_current_arch", function() "arm64")
   mockery::stub(python_executable, "fs::file_exists", function(path) FALSE)

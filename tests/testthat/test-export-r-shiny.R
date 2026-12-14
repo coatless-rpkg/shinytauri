@@ -16,6 +16,7 @@ test_that("export copies app source for r-shiny without conversion", {
   local_no_tauri_lookup()
   skip_if_not_installed("renv")
   local_no_repo_check()
+  local_no_sysreqs_lookup()
   tmpdir <- tempfile()
   dir.create(tmpdir)
   writeLines("library(shiny)\nshinyApp(ui = fluidPage(), server = function(input, output) {})",
@@ -62,6 +63,7 @@ test_that("export passes system strategy to build_tauri_app", {
   local_no_tauri_lookup()
   skip_if_not_installed("renv")
   local_no_repo_check()
+  local_no_sysreqs_lookup()
   tmpdir <- tempfile()
   dir.create(tmpdir)
   writeLines("library(shiny)\nshinyApp(ui = fluidPage(), server = function(input, output) {})",
