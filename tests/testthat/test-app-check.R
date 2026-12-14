@@ -347,6 +347,18 @@ test_that("missing build tools are an error", {
   expect_true(any(grepl("xcode-select", res$errors, fixed = TRUE)))
 })
 
+test_that("app_check checks the app indicator for an app with a tray", {
+  skip_if_not_installed("renv")
+  local_no_tauri_lookup()
+  local_tauri_toolchain_ok()
+  seen <- mockery::mock(invisible(list(platform = "linux", tool = "Linux packages")), cycle = TRUE)
+  local_mocked_bindings(validate_platform_build_tools = seen)
+  app_check(local_r_app_dir(c("tray:", "  enabled: true")), verbose = FALSE)
+  app_check(local_r_app_dir(), verbose = FALSE)
+  expect_true(mockery::mock_args(seen)[[1]]$tray)
+  expect_false(mockery::mock_args(seen)[[2]]$tray)
+})
+
 test_that("app_check checks the Rust targets of build.architectures", {
   skip_if_not_installed("renv")
   local_no_tauri_lookup()

@@ -2,7 +2,7 @@
 % Please edit documentation in R/build-templates.R
 \name{check_tray_icon}
 \alias{check_tray_icon}
-\title{Warn when the tray cannot read its icon on a target platform}
+\title{Warn when the tray cannot read its icon}
 \usage{
 check_tray_icon(config, icon, platform = NULL)
 }
@@ -15,15 +15,14 @@ check_tray_icon(config, icon, platform = NULL)
 \code{"linux"}), or \code{NULL} for the current platform.}
 }
 \value{
-Invisibly, the target platforms where the tray cannot read the
-file, or \code{character(0)}.
+Invisibly, the target platforms when the tray cannot read the
+file, or else \code{character(0)}.
 }
 \description{
-The tray shows \code{tray.icon}, or else the app icon. \code{main.js} loads the file
-with Electron's \code{nativeImage}, which reads PNG and JPEG files on every
-platform and ICO files only on Windows, and cannot read an \code{.icns} file.
-Where it cannot read the file, the tray shows a default icon instead. When
-the tray is enabled, this warns about the target platforms where that
-happens, judging the file by its extension.
+The tray shows \code{tray.icon}, or else the app icon. The wrapper reads only
+PNG files, on every platform, and shows a default icon instead of any
+other file, which \code{\link[=write_shinytauri_json]{write_shinytauri_json()}} leaves out. When the tray is
+enabled, this warns about a file that is not a PNG, judging it by its
+extension.
 }
 \keyword{internal}

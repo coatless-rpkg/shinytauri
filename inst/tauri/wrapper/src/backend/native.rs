@@ -14,8 +14,8 @@ use serde_json::{Value, json};
 use tokio::task::JoinHandle;
 use tokio::time::timeout;
 
-use super::StartError;
 use super::generation::{Attempt, Current, Shared};
+use super::{StartError, UsageTarget};
 use crate::bioc::{BIOC_CONFIG_URL, BIOC_FETCH_LIMIT};
 use crate::config::ShellConfig;
 use crate::debug::{self, Level};
@@ -84,6 +84,8 @@ pub struct Texts {
     pub prompt_message: fn(usize, &[String]) -> String,
     /// Whether the install prompt's detail carries `maybe`.
     pub sends_maybe: bool,
+    /// The server's row in Resource Usage.
+    pub usage_label: &'static str,
 }
 
 /// The texts for R.
@@ -102,6 +104,7 @@ pub const R_TEXTS: Texts = Texts {
     download_prefix: "[Runtime] ",
     prompt_message: r_prompt_message,
     sends_maybe: true,
+    usage_label: "R server",
 };
 
 /// The texts of the Python launch.
@@ -120,6 +123,7 @@ pub const PY_TEXTS: Texts = Texts {
     download_prefix: "",
     prompt_message: py_prompt_message,
     sends_maybe: false,
+    usage_label: "Python server",
 };
 
 fn r_start_failed(err: &str) -> String {
@@ -366,6 +370,19 @@ impl Core {
             .lock()
             .as_ref()
             .map(|current| current.held.pid())
+    }
+
+    /// What Resource Usage reads: the process whose server is
+    /// ready, while it runs.
+    pub(crate) fn usage_target(&self) -> UsageTarget {
+        let label = self.texts.usage_label;
+        match self.shared.serving() {
+            Some(child) if child.has_exited().is_none() => UsageTarget::Process {
+                label,
+                pid: child.pid(),
+            },
+            _ => UsageTarget::NotServing(label),
+        }
     }
 
     /// Supersedes and cancels every earlier start and drops its prompt, and gives the new start.
@@ -1099,10 +1116,7 @@ impl Core {
         if let Some(hook) = &self.started_hook {
             hook(child.pid());
         }
-        let replaced = current.replace(Current {
-            generation,
-            held: child.clone(),
-        });
+        let replaced = current.replace(Current::new(generation, child.clone()));
         if let Some(old) = replaced {
             tokio::spawn(async move {
                 old.held.stop(STOP_GRACE).await;
@@ -1134,7 +1148,7 @@ impl Core {
         let status = match outcome {
             Outcome::Answered(Readiness::Ready) => {
                 let ready = Status::new(Phase::ServerReady, texts.ready);
-                shared.push(generation, &started.log, texts.with_port(ready, port))?;
+                shared.push_ready(generation, &started.log, texts.with_port(ready, port))?;
                 tokio::spawn(watch_after_ready(Arc::clone(shared), texts, started));
                 return Ok(port);
             }
@@ -1392,6 +1406,7 @@ mod tests {
             "1 package needs to be installed"
         );
         assert!(texts.sends_maybe);
+        assert_eq!(texts.usage_label, "R server");
     }
 
     #[test]
@@ -1430,6 +1445,7 @@ mod tests {
             "1 packages need to be installed"
         );
         assert!(!texts.sends_maybe);
+        assert_eq!(texts.usage_label, "Python server");
         assert_eq!(
             crash_status(texts, &exit(None, Some("SIGTERM")), String::new()).message,
             Some("Python process exited unexpectedly (signal SIGTERM)".to_owned())

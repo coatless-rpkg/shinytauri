@@ -2,7 +2,8 @@
 //! poll for statuses, and `lifecycle_action`, the pages' buttons, whose
 //! prompt answers go to the backend and whose picks, Back and Retry go
 //! to a suite's controller. After a window crash, Retry first tries
-//! the crashed app page.
+//! the crashed app page. And the one the Resource Usage page calls:
+//! `usage_next`, the long poll for readings.
 
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -19,6 +20,7 @@ use crate::shell::{self, LAUNCHER_PAGE, LIFECYCLE_PAGE, MAIN_LABEL};
 use crate::status::{Batch, LONG_POLL, Phase, Status};
 use crate::suite::{Sender, Suite};
 use crate::urls::{is_trusted_sender, shorten_for_log};
+use crate::usage_window::{self, Readings};
 
 /// A button on a shell page; it lives with the prompt code.
 pub use crate::prompt::LifecycleAction;
@@ -51,6 +53,30 @@ pub async fn lifecycle_action(
 ) -> Result<(), String> {
     let url = trusted_sender(&webview, &state)?;
     act(&webview, &state, &url, action).inspect_err(|msg| action_failed(&state, msg))
+}
+
+/// The newest reading after `after`, or the newest of all when it is `None`;
+/// waits up to [`LONG_POLL`] for one. Only the Resource Usage
+/// window's own page gets an answer.
+#[tauri::command]
+pub async fn usage_next(
+    webview: Webview,
+    state: State<'_, AppState>,
+    after: Option<u64>,
+) -> Result<Readings, String> {
+    let url = webview.url().ok();
+    let allowed = |url: &Url| may_read_usage(webview.label(), url, cfg!(windows));
+    if !url.as_ref().is_some_and(allowed) {
+        shell::warn_and_debug(&ignored_line(url.as_ref()));
+        return Err(NOT_ALLOWED.to_string());
+    }
+    Ok(state.usage.next(after).await)
+}
+
+/// Whether the page at `url` in the window `label` may ask for readings: the
+/// Resource Usage window's own page, query and fragment aside.
+fn may_read_usage(label: &str, url: &Url, windows: bool) -> bool {
+    label == usage_window::LABEL && shell::is_shell_page(url, usage_window::PAGE, windows)
 }
 
 /// Reports an action that failed with `msg`: ERROR `IPC action failed:
@@ -698,6 +724,33 @@ mod tests {
                 &long.as_str()[..200]
             )
         );
+    }
+
+    /// The readings go to the usage window's own page, and to no
+    /// other page or window.
+    #[test]
+    fn only_the_usage_page_may_ask_for_readings() {
+        for windows in [false, true] {
+            let usage = shell_page_url("usage.html", windows);
+            assert!(may_read_usage("usage", &usage, windows));
+            assert!(!may_read_usage("main", &usage, windows));
+            let lifecycle = shell_page_url(LIFECYCLE_PAGE, windows);
+            let elsewhere = Url::parse("http://127.0.0.1:3838/usage.html").unwrap();
+            for other in [
+                &lifecycle,
+                &elsewhere,
+                &shell_page_url("usage.html", !windows),
+            ] {
+                assert!(!may_read_usage("usage", other, windows), "{other}");
+            }
+        }
+        // Nor may the usage page act as a shell page.
+        let usage = shell_page_url("usage.html", false);
+        for suite in [false, true] {
+            let shells = app::shell_urls(suite, false);
+            assert!(!is_trusted_sender("usage", &usage, &shells));
+            assert!(!is_trusted_sender("main", &usage, &shells));
+        }
     }
 
     /// The shell page's last call, made while the window moves on

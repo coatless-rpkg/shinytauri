@@ -50,24 +50,41 @@ pub enum CloseStep {
     Ask { install: bool },
     /// The close is held and nothing is asked: the question is open.
     Hold,
+    /// The close is held and the window hides in the tray.
+    Hide,
 }
 
-/// What a close of the main window does: it goes ahead while the
-/// app is quitting; it is held while the question is open, so a second
-/// close asks nothing; it asks while the app's server runs or an R package
-/// install does; otherwise, at the launcher, during a start, after an error
-/// or a crash, it goes ahead with no question.
+/// What the tray makes of a close.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TrayClose {
+    /// No tray was built.
+    None,
+    /// A tray without `close_to_tray`: the close ends the app.
+    Quit,
+    /// A tray with `close_to_tray`.
+    Hide,
+}
+
+/// What a close of the main window does: it goes ahead
+/// while the app is quitting; it is held while the question is open, so a
+/// second close asks nothing; it hides the window with `close_to_tray`; it
+/// asks while an R package install runs, or while the app's server does and
+/// there is no tray; otherwise, at the launcher, during a start, after an
+/// error or a crash, it goes ahead with no question.
 pub fn close_step(
     quitting: bool,
     question_open: bool,
     server_running: bool,
     installing: bool,
+    tray: TrayClose,
 ) -> CloseStep {
     if quitting {
         CloseStep::GoAhead
     } else if question_open {
         CloseStep::Hold
-    } else if server_running || installing {
+    } else if tray == TrayClose::Hide {
+        CloseStep::Hide
+    } else if installing || (server_running && tray == TrayClose::None) {
         CloseStep::Ask {
             install: installing,
         }
@@ -374,6 +391,9 @@ mod tests {
     /// question is open, and asks while a server runs or an install does.
     #[test]
     fn close_steps() {
+        let close_step = |quitting, open, running, installing| {
+            close_step(quitting, open, running, installing, TrayClose::None)
+        };
         for open in BOTH {
             for running in BOTH {
                 for installing in BOTH {
@@ -399,6 +419,52 @@ mod tests {
             );
         }
         assert_eq!(close_step(false, false, false, false), CloseStep::GoAhead);
+    }
+
+    /// With a tray a running server never asks, and an R install
+    /// still does where the close would end the app.
+    #[test]
+    fn close_step_with_a_tray() {
+        let install = CloseStep::Ask { install: true };
+        for running in BOTH {
+            let close = |installing, tray| close_step(false, false, running, installing, tray);
+            assert_eq!(close(false, TrayClose::Quit), CloseStep::GoAhead);
+            assert_eq!(close(true, TrayClose::Quit), install);
+            assert_eq!(close(false, TrayClose::Hide), CloseStep::Hide);
+            assert_eq!(close(true, TrayClose::Hide), CloseStep::Hide);
+            for installing in BOTH {
+                for tray in [TrayClose::None, TrayClose::Quit, TrayClose::Hide] {
+                    assert_eq!(
+                        close_step(true, false, running, installing, tray),
+                        CloseStep::GoAhead
+                    );
+                    assert_eq!(
+                        close_step(false, true, running, installing, tray),
+                        CloseStep::Hold
+                    );
+                }
+            }
+        }
+    }
+
+    /// Where no tray was built, a close asks as it does
+    /// with no tray set, and hides nothing.
+    #[test]
+    fn no_tray_means_no_hiding() {
+        assert_eq!(
+            close_step(false, false, true, false, TrayClose::None),
+            CloseStep::Ask { install: false }
+        );
+        for quitting in BOTH {
+            for open in BOTH {
+                for running in BOTH {
+                    for installing in BOTH {
+                        let step = close_step(quitting, open, running, installing, TrayClose::None);
+                        assert_ne!(step, CloseStep::Hide);
+                    }
+                }
+            }
+        }
     }
 
     /// Every result the button does not give keeps the app, Escape and

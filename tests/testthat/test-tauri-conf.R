@@ -54,6 +54,18 @@ test_that("show_dev_tools selects the devtools feature", {
   expect_null(demo_conf(list())$build$features)
 })
 
+test_that("tauri.conf.json selects the tray feature with tray.enabled", {
+  features <- function(config) {
+    path <- write_tauri_conf(withr::local_tempdir(), demo_conf(config))
+    jsonlite::read_json(path)$build$features
+  }
+  expect_null(features(list()))
+  expect_null(features(list(tray = list(enabled = FALSE))))
+  expect_equal(features(list(tray = list(enabled = TRUE))), list("tray"))
+  expect_equal(features(list(menu = list(show_dev_tools = TRUE), tray = list(enabled = TRUE))),
+               list("devtools", "tray"))
+})
+
 test_that("write_tauri_conf keeps one-item arrays as arrays and returns the path invisibly", {
   out <- withr::local_tempdir()
   result <- withVisible(write_tauri_conf(out, demo_conf(bundles = "nsis")))
@@ -61,8 +73,18 @@ test_that("write_tauri_conf keeps one-item arrays as arrays and returns the path
   expect_equal(fs::path(result$value), fs::path(out, "src-tauri", "tauri.conf.json"))
   conf <- jsonlite::read_json(result$value)
   expect_equal(conf$bundle$targets, list("nsis"))
-  expect_equal(conf$app$security$capabilities, list("shell-pages"))
+  expect_equal(conf$app$security$capabilities, list("shell-pages", "usage-page"))
   expect_equal(conf$app$security$dangerousDisableAssetCspModification, list("style-src"))
+})
+
+test_that("the crate's own tauri.conf.json lists the capabilities tauri_conf() writes", {
+  # The wrapper's tests and checks build with the crate's file, an app with
+  # the generated one.
+  generated <- jsonlite::read_json(write_tauri_conf(withr::local_tempdir(), demo_conf()))
+  own <- jsonlite::read_json(
+    system.file("tauri", "wrapper", "tauri.conf.json", package = "shinytauri")
+  )
+  expect_equal(own$app$security$capabilities, generated$app$security$capabilities)
 })
 
 test_that("tauri.conf.json carries the cleaned product name", {
@@ -114,6 +136,14 @@ test_that("the generated Cargo.toml with the pinned Tauri is the repository's", 
   expect_identical(md5(file.path(out, "src-tauri", "Cargo.lock")),
                    md5(system.file("tauri", "wrapper", "Cargo.lock", package = "shinytauri")))
   expect_match(readLines(file.path(out, "src-tauri", "Cargo.toml")), paste0('rust-version = "', RUST_MIN_VERSION, '"'), fixed = TRUE, all = FALSE)
+})
+
+test_that("the template declares the tray feature with an optional png", {
+  out <- withr::local_tempdir()
+  write_cargo_toml(out, "2.13.0")
+  lines <- readLines(file.path(out, "src-tauri", "Cargo.toml"))
+  expect_true('tray = ["tauri/tray-icon", "dep:png"]' %in% lines)
+  expect_true('png = { version = "0.18", optional = true }' %in% lines)
 })
 
 test_that("another Tauri version gets no lock and an open tauri-build", {

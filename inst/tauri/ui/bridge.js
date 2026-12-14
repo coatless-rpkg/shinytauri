@@ -1,6 +1,7 @@
 // Lets the shell's own pages talk to the wrapper. Loaded by a script tag in
 // the shell pages only; the app's page never gets it. Same window.lifecycle
-// API as shinyelectron's preload.js.
+// and window.usage APIs as shinyelectron's preload.js; the wrapper answers
+// each only in its own window.
 (function () {
   'use strict';
   var internals = window.__TAURI_INTERNALS__;
@@ -47,5 +48,9 @@
     selectRuntime: function (data) { act(Object.assign({}, data, { type: 'select_runtime' })); },
     selectApp: function (appId) { act({ type: 'select_app', appId: appId }); },
     backToLauncher: function () { act({ type: 'back_to_launcher' }); }
+  });
+
+  window.usage = Object.freeze({
+    onReading: function (cb) { follow('usage_next', cb); }
   });
 })();

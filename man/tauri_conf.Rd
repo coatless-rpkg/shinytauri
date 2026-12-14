@@ -41,6 +41,7 @@ gets WebView2 (see \link{WEBVIEW2_INSTALL_MODES}); every mode but \code{skip}
 installs it silently.
 
 With \code{menu.show_dev_tools} set to true, \code{build.features} selects the
-wrapper crate's \code{devtools} feature, so the app is built with DevTools.
+wrapper crate's \code{devtools} feature, so the app is built with DevTools, and
+with \code{tray.enabled} set to true its \code{tray} feature.
 }
 \keyword{internal}

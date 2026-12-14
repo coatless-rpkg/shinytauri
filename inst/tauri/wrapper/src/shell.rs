@@ -1,34 +1,36 @@
-//! The main window: its pages, navigation rules and visibility, and a suite's
-//! Apps menu.
+//! The main window: its pages, navigation rules and visibility.
 
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
 use std::io;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Command, ExitStatus, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::Duration;
 
-use tauri::menu::{Menu, MenuItem, Submenu};
 use tauri::webview::{NewWindowResponse, PageLoadEvent};
-use tauri::{AppHandle, Manager, Runtime, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+use tauri::{
+    AppHandle, LogicalPosition, LogicalSize, Manager, PhysicalPosition, Position, Runtime, Theme,
+    WebviewUrl, WebviewWindow, WebviewWindowBuilder,
+};
 use url::Url;
 
 use crate::app::AppState;
-use crate::config::WindowSize;
+use crate::config::WindowTheme;
 use crate::crash;
 use crate::debug::{self, Level, mark};
 use crate::permissions::permission_answer;
 use crate::process::{apply_env, user_env_changes};
-use crate::prompt::LifecycleAction;
 use crate::r_launch::Os;
 use crate::relay::RELAY_JS;
 use crate::session::Session;
 use crate::suite::{Page, Suite, SuiteShell};
 use crate::urls::{NavDecision, NavPolicy, shell_page_url, shorten_for_log, with_app};
+use crate::usage_window;
 #[cfg(not(windows))]
 use crate::web_downloads::{self, DownloadPaths};
+use crate::window_state::Placement;
 
 /// The link script every frame in the main window gets on Linux and
 /// Windows. macOS's proxy navigation
@@ -44,47 +46,6 @@ pub const LAUNCHER_PAGE: &str = "launcher.html";
 /// shows anyway.
 pub const SHOW_AFTER: Duration = Duration::from_secs(5);
 
-/// The title of a suite's Apps menu.
-pub const APPS_MENU_TEXT: &str = "Apps";
-/// The id of the Apps menu's one item, the name of the action it takes.
-pub const BACK_ITEM_ID: &str = "back_to_launcher";
-/// The text of the Apps menu's one item.
-pub const BACK_ITEM_TEXT: &str = "Back to Launcher";
-/// The key of the Apps menu's one item: `Cmd+L` on macOS, `Ctrl+L`
-/// elsewhere (muda-0.22.2 `src/accelerator/mod.rs:256-258`).
-pub const BACK_ACCELERATOR: &str = "CmdOrCtrl+L";
-
-/// A suite's menu: on macOS, Tauri's default menu with the Apps menu between
-/// Window and Help, where shinyelectron puts it; on Windows and Linux, a menu
-/// bar that holds only the Apps menu.
-pub fn suite_menu<R: Runtime>(handle: &AppHandle<R>) -> tauri::Result<Menu<R>> {
-    let back = MenuItem::with_id(
-        handle,
-        BACK_ITEM_ID,
-        BACK_ITEM_TEXT,
-        true,
-        Some(BACK_ACCELERATOR),
-    )?;
-    let apps = Submenu::with_items(handle, APPS_MENU_TEXT, true, &[&back])?;
-    if cfg!(target_os = "macos") {
-        // The default menu ends with Window, then Help (tauri-2.13.0
-        // `src/menu/menu.rs:235-236`); appending would put Apps after Help.
-        let menu = Menu::default(handle)?;
-        let at = menu.items()?.len().saturating_sub(1);
-        menu.insert(&apps, at)?;
-        Ok(menu)
-    } else {
-        Menu::with_items(handle, &[&apps])
-    }
-}
-
-/// The action of the menu item `id`: the action a page's
-/// `back_to_launcher` button sends for the Back item, so the two meet in
-/// `Suite::act`; `None` for any other item.
-pub fn menu_action(id: &str) -> Option<LifecycleAction> {
-    (id == BACK_ITEM_ID).then_some(LifecycleAction::BackToLauncher)
-}
-
 /// Builds the hidden main window on the shell page `first_page`, the
 /// lifecycle page or a suite's launcher, with the navigation,
 /// new-window, page-load and title handlers. Each main-frame
@@ -99,10 +60,12 @@ pub fn menu_action(id: &str) -> Option<LifecycleAction> {
 /// comes, and failed loads are logged. Only while the window shows the app
 /// page does a permission request get the engine's prompt, and a download is
 /// let through only from there, into `downloads`, the system's Downloads
-/// folder.
+/// folder. The window opens as `placement` says, in the theme
+/// `SHINYTAURI_THEME` names, if it names one. On Windows the menu's keys work
+/// in a focused page, and WebView2's own, such as F5, do not.
 pub fn create_main_window(
     app: &AppHandle,
-    size: &WindowSize,
+    placement: &Placement,
     state: &AppState,
     first_page: &'static str,
     downloads: Option<PathBuf>,
@@ -125,9 +88,16 @@ pub fn create_main_window(
 
     let mut builder =
         WebviewWindowBuilder::new(app, MAIN_LABEL, WebviewUrl::App(first_page.into()))
-            .inner_size(size.width, size.height)
+            .inner_size(placement.width, placement.height)
+            .theme(state.window_theme.map(|theme| match theme {
+                WindowTheme::Light => Theme::Light,
+                WindowTheme::Dark => Theme::Dark,
+            }))
             .visible(false)
             .disable_drag_drop_handler()
+            // WebView2 would reload a shell page on F5 or Ctrl+R, and zoom
+            // out of step with the menu. Editing keys stay.
+            .browser_accelerator_keys(false)
             // DevTools only in a build with the feature, which
             // `menu.show_dev_tools` or `run_tauri_app()` selects.
             .devtools(cfg!(feature = "devtools"))
@@ -177,6 +147,9 @@ pub fn create_main_window(
                     debug::log(Level::Error, &format!("Could not set the title: {e}"));
                 }
             });
+    if placement.position.is_none() {
+        builder = builder.center();
+    }
     // The link script runs in every frame on Linux and Windows, where the
     // navigation hook cannot judge a frame's link; macOS's
     // proxy navigation delegate tells a frame from a link. The relay runs in the main frame only, on macOS and Linux;
@@ -204,6 +177,7 @@ pub fn create_main_window(
     lock(&state.nav).permit_shell(shell_page_url(first_page, cfg!(windows)));
     mark("first_navigation", None);
     let window = builder.build()?;
+    place(&window, placement)?;
     #[cfg(target_os = "macos")]
     crate::frames_macos::install(&window, Arc::clone(&state.nav), no_open);
     #[cfg(target_os = "linux")]
@@ -216,15 +190,7 @@ pub fn create_main_window(
         );
     }
     #[cfg(any(target_os = "linux", windows))]
-    {
-        let app = app.clone();
-        if let Err(e) = window.with_webview(move |webview| page_process::watch(webview, app)) {
-            debug::log(
-                Level::Warn,
-                &format!("Could not watch the window's page process: {e}"),
-            );
-        }
-    }
+    watch_page_process(&window);
     #[cfg(windows)]
     {
         let session = Arc::clone(&state.session);
@@ -236,6 +202,10 @@ pub fn create_main_window(
                 Level::Warn,
                 &format!("Could not watch the window's downloads: {e}"),
             );
+        }
+        let app = app.clone();
+        if let Err(e) = window.with_webview(move |webview| page_keys::watch(webview, app)) {
+            debug::log(Level::Warn, &page_keys::not_watched_line(&e));
         }
     }
 
@@ -255,11 +225,45 @@ pub fn create_main_window(
     Ok(window)
 }
 
-/// The main window's page process has ended, for `reason`, or for a reason
-/// the system does not give, as on macOS: the crash screen, as
-/// the startup page of a suite's current pick ([`crash::window_crashed`]).
+/// Finishes `placement` on the built window, which is still hidden.
+fn place(window: &WebviewWindow, placement: &Placement) -> tauri::Result<()> {
+    if let Some((x, y)) = placement.position {
+        // tao turns a physical position into macOS's logical one with the
+        // factor of the screen the new window is on, which need not be the
+        // screen the position is on.
+        let position: Position = if cfg!(target_os = "macos") {
+            LogicalPosition::new(
+                f64::from(x) / placement.scale,
+                f64::from(y) / placement.scale,
+            )
+            .into()
+        } else {
+            PhysicalPosition::new(x, y).into()
+        };
+        window.set_position(position)?;
+    }
+    // Windows takes the menu bar's height from the page area when it adds
+    // the menu to the built window, and the saved size is the page area's:
+    // without this each run would open one menu bar shorter than the last.
+    if cfg!(windows) {
+        window.set_size(LogicalSize::new(placement.width, placement.height))?;
+    }
+    if placement.maximized {
+        window.maximize()?;
+    }
+    Ok(())
+}
+
+/// The page process of the window `label` has ended, for `reason`, or for a
+/// reason the system does not give, as on macOS. The main window
+/// gets the crash screen, as the startup page of a suite's current pick
+/// ([`crash::window_crashed`]); the Resource Usage window closes.
 /// Each system's hook calls this on the main thread.
-pub fn page_process_gone(app: &AppHandle, reason: Option<&str>) {
+pub fn page_process_gone(app: &AppHandle, label: &str, reason: Option<&str>) {
+    if label == usage_window::LABEL {
+        usage_window::page_process_gone(app, reason);
+        return;
+    }
     let state = app.state::<AppState>();
     let pick = state.suite.as_deref().and_then(Suite::current);
     crash::window_crashed(
@@ -269,6 +273,20 @@ pub fn page_process_gone(app: &AppHandle, reason: Option<&str>) {
         pick.as_deref(),
         reason,
     );
+}
+
+/// Linux and Windows: has [`page_process_gone`] called when `window`'s page
+/// process ends. macOS watches every window through the builder
+/// (`app::run`).
+#[cfg(any(target_os = "linux", windows))]
+pub(crate) fn watch_page_process(window: &WebviewWindow) {
+    let (app, label) = (window.app_handle().clone(), window.label().to_owned());
+    if let Err(e) = window.with_webview(move |webview| page_process::watch(webview, app, label)) {
+        debug::log(
+            Level::Warn,
+            &format!("Could not watch the window's page process: {e}"),
+        );
+    }
 }
 
 /// Linux: WebKitGTK's `web-process-terminated`, which needs webkit2gtk's
@@ -284,11 +302,11 @@ mod page_process {
 
     /// Connects the signal, which GTK raises on the main thread, with the
     /// reason in Electron's words.
-    pub(super) fn watch(webview: PlatformWebview, app: AppHandle) {
+    pub(super) fn watch(webview: PlatformWebview, app: AppHandle, label: String) {
         webview
             .inner()
             .connect_web_process_terminated(move |_, reason| {
-                super::page_process_gone(&app, Some(linux_reason(reason.into_glib())));
+                super::page_process_gone(&app, &label, Some(linux_reason(reason.into_glib())));
             });
     }
 }
@@ -313,7 +331,10 @@ mod page_process {
     /// browser process's cannot be recovered in this window, so the app
     /// exits with status 1, through `RunEvent::ExitRequested`, whose
     /// `shutdown` stops the backend; an unresponsive page is left alone.
-    pub(super) fn watch(webview: PlatformWebview, app: AppHandle) {
+    /// The helpers and the browser process serve every window, and each
+    /// window hears of their end, so only the main window acts on it.
+    pub(super) fn watch(webview: PlatformWebview, app: AppHandle, label: String) {
+        let main = label == super::MAIN_LABEL;
         let handler = ProcessFailedEventHandler::create(Box::new(move |_, args| {
             let Some(args) = args else {
                 return Ok(());
@@ -323,14 +344,18 @@ mod page_process {
             // event.
             unsafe { args.ProcessFailedKind(&mut kind)? };
             match crash::windows_failure(kind.0) {
-                WindowsFailure::Renderer => super::page_process_gone(&app, render_reason(&args)),
-                WindowsFailure::Helper(name) => debug::log(Level::Warn, &crash::helper_line(name)),
-                WindowsFailure::Browser => {
+                WindowsFailure::Renderer => {
+                    super::page_process_gone(&app, &label, render_reason(&args));
+                }
+                WindowsFailure::Helper(name) if main => {
+                    debug::log(Level::Warn, &crash::helper_line(name));
+                }
+                WindowsFailure::Browser if main => {
                     debug::log(Level::Error, &crash::gone_line(crash::BROWSER_GONE));
                     debug::log(Level::Error, crash::CANNOT_RECOVER);
                     app.exit(1);
                 }
-                WindowsFailure::Ignored => {}
+                WindowsFailure::Helper(_) | WindowsFailure::Browser | WindowsFailure::Ignored => {}
             }
             Ok(())
         }));
@@ -467,6 +492,126 @@ mod download_watch {
                 &format!("Could not watch the window's downloads: {e}"),
             );
         }
+    }
+}
+
+/// The accelerator, as [`menus::spec`](crate::menus::spec) spells it, of a
+/// key pressed in a focused page on Windows, or `None` for a key
+/// that is no menu's. `key` is the virtual-key code, which for a letter or a
+/// digit is its ASCII code. A key held down counts once, and Alt is in none
+/// of them, as AltGr comes as Ctrl and Alt.
+pub fn page_accel(
+    key: u32,
+    ctrl: bool,
+    shift: bool,
+    alt: bool,
+    repeat: bool,
+) -> Option<&'static str> {
+    /// `VK_F11`, `VK_OEM_PLUS` (the `=` key) and `VK_OEM_MINUS`.
+    const F11: u32 = 0x7A;
+    const EQUALS: u32 = 0xBB;
+    const MINUS: u32 = 0xBD;
+
+    if alt || repeat {
+        return None;
+    }
+    Some(match (key, ctrl, shift) {
+        (F11, false, false) => "F11",
+        (EQUALS, true, false) => "CmdOrCtrl+=",
+        (MINUS, true, false) => "CmdOrCtrl+-",
+        // 0, I, L, M, R and W.
+        (0x30, true, false) => "CmdOrCtrl+0",
+        (0x49, true, true) => "Ctrl+Shift+I",
+        (0x4C, true, false) => "CmdOrCtrl+L",
+        (0x4D, true, false) => "CmdOrCtrl+M",
+        (0x52, true, false) => "CmdOrCtrl+R",
+        (0x52, true, true) => "Shift+CmdOrCtrl+R",
+        (0x57, true, false) => "Ctrl+W",
+        _ => return None,
+    })
+}
+
+/// Windows: the menu's keys pressed in a focused page. Tauri
+/// translates accelerators in the event loop's message hook, which keys
+/// typed into WebView2 do not reach.
+#[cfg(windows)]
+mod page_keys {
+    use std::fmt::Display;
+
+    use tauri::webview::PlatformWebview;
+    use tauri::{AppHandle, Manager};
+    use webview2_com::AcceleratorKeyPressedEventHandler;
+    use webview2_com::Microsoft::Web::WebView2::Win32::{
+        COREWEBVIEW2_KEY_EVENT_KIND, COREWEBVIEW2_KEY_EVENT_KIND_KEY_DOWN,
+        COREWEBVIEW2_PHYSICAL_KEY_STATUS,
+    };
+    use windows::Win32::UI::Input::KeyboardAndMouse::{
+        GetKeyState, VIRTUAL_KEY, VK_CONTROL, VK_MENU, VK_SHIFT,
+    };
+
+    use crate::app::{self, AppState};
+    use crate::debug::{self, Level};
+    use crate::menus::id_for_accel;
+
+    /// Adds the handler, which WebView2 calls on the UI thread. A key of a
+    /// menu item is marked handled and does what the item does; any other
+    /// goes on to the page.
+    pub(super) fn watch(webview: PlatformWebview, app: AppHandle) {
+        let handler = AcceleratorKeyPressedEventHandler::create(Box::new(move |_, args| {
+            let Some(args) = args else {
+                return Ok(());
+            };
+            let mut kind = COREWEBVIEW2_KEY_EVENT_KIND::default();
+            let mut key = 0u32;
+            let mut status = COREWEBVIEW2_PHYSICAL_KEY_STATUS::default();
+            // SAFETY: COM calls on the UI thread, where WebView2 raises the
+            // event.
+            unsafe {
+                args.KeyEventKind(&mut kind)?;
+                args.VirtualKey(&mut key)?;
+                args.PhysicalKeyStatus(&mut status)?;
+            }
+            if kind != COREWEBVIEW2_KEY_EVENT_KIND_KEY_DOWN {
+                return Ok(());
+            }
+            let repeat = status.WasKeyDown.as_bool();
+            let accel = super::page_accel(
+                key,
+                is_down(VK_CONTROL),
+                is_down(VK_SHIFT),
+                is_down(VK_MENU),
+                repeat,
+            );
+            let entries = &app.state::<AppState>().menu_entries;
+            if let Some(id) = accel.and_then(|accel| id_for_accel(entries, accel)) {
+                // SAFETY: as above.
+                unsafe { args.SetHandled(true)? };
+                app::on_menu_id(&app, id);
+            }
+            Ok(())
+        }));
+        let mut token = 0i64;
+        // SAFETY: a COM call on the UI thread, where `with_webview` runs
+        // this.
+        let added = unsafe {
+            webview
+                .controller()
+                .add_AcceleratorKeyPressed(&handler, &mut token)
+        };
+        if let Err(e) = added {
+            debug::log(Level::Warn, &not_watched_line(&e));
+        }
+    }
+
+    /// The WARN when the handler could not be added.
+    pub(super) fn not_watched_line(error: &dyn Display) -> String {
+        format!("Could not watch the window's keys: {error}")
+    }
+
+    /// Whether `key` was down when the key event now handled was sent.
+    fn is_down(key: VIRTUAL_KEY) -> bool {
+        // SAFETY: reads this thread's key state and has no preconditions.
+        unsafe { GetKeyState(i32::from(key.0)) < 0 }
     }
 }
 
@@ -969,17 +1114,18 @@ pub(crate) fn warn_and_debug(line: &str) {
     debug::debug(line);
 }
 
-/// Logs, at INFO and as a debug line, a loopback address refused while no
-/// app is shown.
-pub(crate) fn log_blocked(url: &Url) {
-    let line = blocked_line(url);
+/// Logs, at INFO and as a debug line, a loopback address refused while no app
+/// is shown, or a help address that is no web or mail address, which need not
+/// be an address at all.
+pub(crate) fn log_blocked(url: &impl AsRef<str>) {
+    let line = blocked_line(url.as_ref());
     debug::log(Level::Info, &line);
     debug::debug(&line);
 }
 
 /// `Blocked <url>: no app is open`, the address cut.
-fn blocked_line(url: &Url) -> String {
-    format!("Blocked {}: no app is open", shorten_for_log(url.as_str()))
+fn blocked_line(url: &str) -> String {
+    format!("Blocked {}: no app is open", shorten_for_log(url))
 }
 
 /// Opens `url` in the browser or mail client, or only prints it when
@@ -994,6 +1140,17 @@ pub(crate) fn open_in_browser(url: &Url, no_open: bool) {
     open_off_thread(url.to_string(), open_as_user, debug::log);
 }
 
+/// Opens the folder `path` in the system's file manager, or only prints it
+/// when `no_open` is set. A folder that does not open leaves
+/// [`open_off_thread`]'s WARN.
+pub fn open_path(path: &Path, no_open: bool) {
+    if no_open {
+        debug::debug(&format!("Would open the folder: {}", path.display()));
+        return;
+    }
+    open_off_thread(path.to_path_buf(), open_as_user, debug::log);
+}
+
 /// Opens `target` with the system's default handler, as `open::that` does.
 ///
 /// On Linux, each launcher `open` tries (`xdg-open`, then `gio`, `gnome-open`
@@ -1002,7 +1159,7 @@ pub(crate) fn open_in_browser(url: &Url, no_open: bool) {
 /// image's libraries. `open` leaves that to its caller (open 5.4.5
 /// `src/unix.rs`:50-52). macOS and Windows keep `open::that`, which there
 /// stops at the first launcher that fails.
-fn open_as_user(target: &str) -> io::Result<()> {
+fn open_as_user<T: AsRef<OsStr>>(target: &T) -> io::Result<()> {
     match Os::current() {
         Os::Linux => first_launcher_that_works(
             launchers_on(Os::Linux, target, |name| std::env::var_os(name)),
@@ -1016,7 +1173,11 @@ fn open_as_user(target: &str) -> io::Result<()> {
 /// stdin, stdout and stderr null, as `open::that` runs them, and with the
 /// changes of [`user_env_changes`] for `os`, `var` reading the wrapper's
 /// environment.
-fn launchers_on(os: Os, target: &str, var: impl Fn(&str) -> Option<OsString>) -> Vec<Command> {
+fn launchers_on(
+    os: Os,
+    target: impl AsRef<OsStr>,
+    var: impl Fn(&str) -> Option<OsString>,
+) -> Vec<Command> {
     let changes = user_env_changes(os, var);
     open::commands(target)
         .into_iter()
@@ -1059,21 +1220,24 @@ fn first_launcher_that_works(
         .unwrap_or_else(|| io::Error::other("no launcher to open it with")))
 }
 
-/// Runs `opener` on `target` in a thread of its own and logs its error as
-/// upstream's WARN `Could not open <url>: <message>`, the address cut, so a failed launch leaves a trace. The handlers run on
-/// the UI thread, and the opener waits for the launcher, which can block.
-/// This is what `open::that_in_background` does, with the result read, not
-/// dropped.
-fn open_off_thread<O, L>(target: String, opener: O, log: L)
+/// Runs `opener` on `target`, an address or a folder, in a thread of its own
+/// and logs its error as upstream's WARN `Could not open <url>: <message>`,
+/// the target cut, so a failed launch leaves a trace.
+/// The handlers run on the UI thread, and the opener waits for the launcher,
+/// which can block. This is what `open::that_in_background` does, with the
+/// result read, not dropped.
+fn open_off_thread<T, O, L>(target: T, opener: O, log: L)
 where
-    O: FnOnce(&str) -> io::Result<()> + Send + 'static,
+    T: AsRef<OsStr> + Send + 'static,
+    O: FnOnce(&T) -> io::Result<()> + Send + 'static,
     L: FnOnce(Level, &str) + Send + 'static,
 {
     thread::spawn(move || {
         if let Err(e) = opener(&target) {
+            let shown = target.as_ref().to_string_lossy();
             log(
                 Level::Warn,
-                &format!("Could not open {}: {e}", shorten_for_log(&target)),
+                &format!("Could not open {}: {e}", shorten_for_log(&shown)),
             );
         }
     });
@@ -1155,6 +1319,38 @@ mod tests {
             (
                 Level::Warn,
                 format!("Could not open {}: 320 characters", shorten_for_log(&long))
+            )
+        );
+    }
+
+    /// `SHINYTAURI_NO_OPEN` prints the folder instead of opening it.
+    #[test]
+    fn open_path_prints_under_no_open() {
+        debug::set_quiet_stderr(true);
+        let watch = debug::watch_log();
+        let folder = Path::new("open-path-test").join("logs");
+        open_path(&folder, true);
+        let line = format!("DEBUG Would open the folder: {}", folder.display());
+        let lines = watch.lines();
+        assert!(lines.contains(&line), "{lines:#?}");
+    }
+
+    /// A folder that does not open leaves the opener's WARN.
+    #[test]
+    fn open_path_warns_of_a_folder_that_does_not_open() {
+        let folder = Path::new("open-path-test").join("gone");
+        let (tx, rx) = mpsc::channel();
+        open_off_thread(
+            folder.clone(),
+            |target| Err(io::Error::other(format!("no folder {}", target.display()))),
+            log_to(tx),
+        );
+        let shown = folder.display();
+        assert_eq!(
+            rx.recv_timeout(WAIT).unwrap(),
+            (
+                Level::Warn,
+                format!("Could not open {shown}: no folder {shown}")
             )
         );
     }
@@ -1371,31 +1567,48 @@ mod tests {
         assert_eq!(SHOW_AFTER, Duration::from_secs(5));
     }
 
-    /// The Apps menu and its one item. `MenuItem::with_id` drops an
-    /// accelerator it cannot parse without an error, and tauri re-exports
-    /// no `Accelerator` to parse it with here, so the key is pinned as text;
-    /// the hand check and the key rows check that it works.
+    /// A key pressed in a focused page on Windows, by its virtual-key code,
+    /// gives the accelerator as the menu spells it.
     #[test]
-    fn the_menu_item_names_back_to_launcher() {
-        assert_eq!(APPS_MENU_TEXT, "Apps");
-        assert_eq!(BACK_ITEM_ID, "back_to_launcher");
-        assert_eq!(BACK_ITEM_TEXT, "Back to Launcher");
-        assert_eq!(BACK_ACCELERATOR, "CmdOrCtrl+L");
-    }
+    fn page_keys_name_the_menus_accelerators() {
+        let ctrl = |key| page_accel(key, true, false, false, false);
+        let ctrl_shift = |key| page_accel(key, true, true, false, false);
+        assert_eq!(ctrl(0x52), Some("CmdOrCtrl+R"));
+        assert_eq!(ctrl_shift(0x52), Some("Shift+CmdOrCtrl+R"));
+        assert_eq!(ctrl(0x30), Some("CmdOrCtrl+0"));
+        assert_eq!(ctrl(0xBB), Some("CmdOrCtrl+="));
+        assert_eq!(ctrl(0xBD), Some("CmdOrCtrl+-"));
+        assert_eq!(page_accel(0x7A, false, false, false, false), Some("F11"));
+        assert_eq!(ctrl(0x4D), Some("CmdOrCtrl+M"));
+        assert_eq!(ctrl(0x57), Some("Ctrl+W"));
+        assert_eq!(ctrl_shift(0x49), Some("Ctrl+Shift+I"));
+        assert_eq!(ctrl(0x4C), Some("CmdOrCtrl+L"));
 
-    /// The menu item gives the action a page's
-    /// `back_to_launcher` button sends, which `Suite::act` takes. No other
-    /// id is a menu action.
-    #[test]
-    fn the_menu_item_and_the_command_reach_one_function() {
-        let from_menu = menu_action(BACK_ITEM_ID);
-        let from_page =
-            serde_json::from_str::<LifecycleAction>(r#"{"type":"back_to_launcher"}"#).ok();
-        assert_eq!(from_menu, Some(LifecycleAction::BackToLauncher));
-        assert_eq!(from_page, Some(LifecycleAction::BackToLauncher));
-        assert_eq!(from_menu, from_page);
-        assert_eq!(menu_action("other"), None);
-        assert_eq!(menu_action("retry"), None);
+        for key in [
+            0x52, 0x30, 0xBB, 0xBD, 0x7A, 0x4D, 0x57, 0x49, 0x4C, 0x74, 0x50,
+        ] {
+            for shift in [false, true] {
+                // A key held down, and Alt, which is also how AltGr comes.
+                for with_ctrl in [false, true] {
+                    assert_eq!(page_accel(key, with_ctrl, shift, false, true), None);
+                    assert_eq!(page_accel(key, with_ctrl, shift, true, false), None);
+                }
+                if key != 0x7A {
+                    assert_eq!(
+                        page_accel(key, false, shift, false, false),
+                        None,
+                        "{key:#x}"
+                    );
+                }
+            }
+        }
+        // Keys of WebView2's own that no menu has: F5, Ctrl+P.
+        assert_eq!(page_accel(0x74, false, false, false, false), None);
+        assert_eq!(ctrl(0x50), None);
+        // A menu key with one modifier more or less is another key.
+        assert_eq!(ctrl_shift(0x4C), None);
+        assert_eq!(ctrl(0x49), None);
+        assert_eq!(ctrl(0x7A), None);
     }
 
     /// The page a finished load shows, as the suite
@@ -1577,14 +1790,13 @@ mod tests {
 
     #[test]
     fn the_blocked_line_names_the_url() {
-        let url = Url::parse("http://127.0.0.1:3838/").unwrap();
         assert_eq!(
-            blocked_line(&url),
+            blocked_line("http://127.0.0.1:3838/"),
             "Blocked http://127.0.0.1:3838/: no app is open"
         );
         let long = format!("http://127.0.0.1:3838/{}", "y".repeat(300));
         assert_eq!(
-            blocked_line(&Url::parse(&long).unwrap()),
+            blocked_line(&long),
             format!("Blocked {}: no app is open", shorten_for_log(&long))
         );
     }

@@ -9,12 +9,12 @@ use std::time::Duration;
 use serde_json::json;
 use tokio::task::JoinHandle;
 
-use super::StartError;
 use super::generation::Attempt;
 use super::native::{
     Core, Found, Libraries, Limits, R_TEXTS, Settings, SystemLibraries, folder, succeeded,
     unless_cancelled,
 };
+use super::{StartError, UsageTarget};
 use crate::bioc::{
     BiocChoice, PromptList, bioc_repos, biocversion_timeout_line, choose_bioc_release,
     chosen_release_line, fetch_config, no_release_message, prompt_list, prompt_reads_biocversion,
@@ -199,6 +199,11 @@ impl NativeR {
     /// The current R's process id.
     pub fn current_pid(&self) -> Option<u32> {
         self.core.current_pid()
+    }
+
+    /// What Resource Usage reads: the R whose server is ready.
+    pub fn usage_target(&self) -> UsageTarget {
+        self.core.usage_target()
     }
 
     /// Hands an answer to the prompt waiting, if any.

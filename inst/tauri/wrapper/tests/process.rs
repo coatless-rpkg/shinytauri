@@ -505,6 +505,103 @@ async fn run_short_returns_stdout() {
     assert!(why.starts_with("it ended with "), "{why}");
 }
 
+/// The engine's error text tells a container that has gone from an
+/// engine that fails, and `run_short` alone drops it.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_short_run_can_keep_the_error_text() {
+    use shinytauri_wrapper::process::run_short_or_stderr;
+
+    let spec = |script: &str| ChildSpec::new("/bin/sh").args(["-c", script]);
+    assert_eq!(
+        run_short_or_stderr(&spec("echo out; echo err >&2"), LIMIT).await,
+        Ok("out\n".to_owned())
+    );
+    let failed = run_short_or_stderr(&spec("echo out; echo err >&2; exit 3"), LIMIT).await;
+    let failed = failed.expect_err("a failed run gives the reason");
+    assert_eq!(failed.reason, "it ended with exit status: 3");
+    assert_eq!(failed.stderr, "err\n");
+
+    let limit = Duration::from_millis(100);
+    let late = run_short_or_stderr(&spec("echo err >&2; exec sleep 30"), limit).await;
+    let late = late.expect_err("a run past its limit gives the reason");
+    assert_eq!(late.reason, "no answer within 0.1 seconds");
+    assert_eq!(late.stderr, "");
+}
+
+/// A short run that prints one `stats` line once the file `go` is in its
+/// folder.
+#[cfg(unix)]
+fn waiting_stats() -> (TempDir, ChildSpec) {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let script = "echo $$ >pid.new; mv pid.new pid
+        while [ ! -e go ]; do sleep 0.02; done
+        echo '12.5%;100MiB / 1GiB'";
+    let spec = ChildSpec::new("/bin/sh")
+        .args(["-c", script])
+        .cwd(dir.path());
+    (dir, spec)
+}
+
+/// The process id of the [`waiting_stats`] in `dir`, once it runs.
+#[cfg(unix)]
+async fn waiting_pid(dir: &Path) -> u32 {
+    let file = dir.join("pid");
+    assert!(wait_until(|| file.exists(), LIMIT).await, "it never ran");
+    let pid = std::fs::read_to_string(file).expect("its process id");
+    pid.trim().parse().expect("a process id")
+}
+
+/// The App window row leaves the engine's `stats` and every other
+/// short run out while they run. One that has ended, run too long or been
+/// dropped is no longer listed.
+#[cfg(unix)]
+#[tokio::test]
+async fn the_app_window_row_leaves_out_a_short_run() {
+    use shinytauri_wrapper::backend::UsageTarget;
+    use shinytauri_wrapper::process::started_pids;
+    use shinytauri_wrapper::usage::{ServerReading, read_server, shell_pids};
+    use shinytauri_wrapper::usage_procs::read_table;
+
+    let (dir, spec) = waiting_stats();
+    let reading = tokio::spawn(read_server(UsageTarget::Container {
+        label: "Container",
+        spec,
+        id: "c1".to_owned(),
+    }));
+    let pid = waiting_pid(dir.path()).await;
+    let table = read_table().expect("the process table");
+    let app = |started: &[u32]| shell_pids(&table, std::process::id(), started, &[], None);
+    assert!(app(&[]).contains(&pid), "{pid} is not this process's child");
+    let started = started_pids();
+    assert!(!app(&started).contains(&pid), "{pid} is not in {started:?}");
+    std::fs::write(dir.path().join("go"), "").expect("let it end");
+    let reading = reading.await.expect("the reading ends");
+    assert!(
+        matches!(&reading, ServerReading::Running { reading, .. }
+            if reading.cpu_percent == Some(12.5)),
+        "{reading:?}"
+    );
+    assert!(!started_pids().contains(&pid), "{pid} has ended");
+
+    let (dir, spec) = waiting_stats();
+    let limit = Duration::from_secs(2);
+    let late = tokio::spawn(async move { run_short(&spec, limit).await });
+    let pid = waiting_pid(dir.path()).await;
+    assert!(started_pids().contains(&pid), "{pid} runs");
+    let late = late.await.expect("the run ends");
+    assert_eq!(late, Err("no answer within 2 seconds".to_owned()));
+    assert!(!started_pids().contains(&pid), "{pid} ran too long");
+
+    let (dir, spec) = waiting_stats();
+    let dropped = tokio::spawn(async move { run_short(&spec, LIMIT).await });
+    let pid = waiting_pid(dir.path()).await;
+    assert!(started_pids().contains(&pid), "{pid} runs");
+    dropped.abort();
+    assert!(dropped.await.is_err_and(|end| end.is_cancelled()));
+    assert!(!started_pids().contains(&pid), "{pid} was dropped");
+}
+
 /// On Linux, a child that the tool runner or the short runner starts inside an
 /// AppImage gets the user's own search paths and no `PYTHONHOME` under APPDIR,
 /// unless it is a bundled runtime's; elsewhere nothing changes. The spec

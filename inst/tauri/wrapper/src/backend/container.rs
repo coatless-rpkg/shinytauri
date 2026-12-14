@@ -26,9 +26,9 @@ use tokio::sync::watch;
 use tokio::task::AbortHandle;
 use tokio::time::{Instant, MissedTickBehavior, interval, timeout, timeout_at};
 
-use super::StartError;
 use super::generation::{Attempt, Current, Shared};
 use super::native::succeeded;
+use super::{StartError, UsageTarget};
 use crate::config::{DEFAULT_STARTUP_TIMEOUT_MS, ShellConfig};
 use crate::container::{
     BUILDX_LIMIT, CONTEXT_INSPECT_LIMIT, EngineKind, IMAGE_INSPECT_LIMIT, INSPECT_LIMIT,
@@ -64,6 +64,7 @@ use crate::process::{
 use crate::r_launch::Os;
 use crate::readiness::{Readiness, format_seconds, wait_for_server};
 use crate::status::{Phase, Status, StatusLog};
+use crate::usage;
 
 /// `finding_runtime`'s message.
 const DETECTING: &str = "Detecting container engine...";
@@ -112,6 +113,9 @@ const STARTING: &str = "Starting container...";
 
 /// `server_ready`'s message, with no `port` member.
 const READY: &str = "Container ready";
+
+/// The container's row in Resource Usage.
+const USAGE_LABEL: &str = "Container";
 
 /// The error when `port` gives no host port.
 const NO_HOST_PORT: &str = "Could not determine the container host port";
@@ -980,6 +984,23 @@ impl Container {
             .lock()
             .as_ref()
             .and_then(|current| current.held.id.clone())
+    }
+
+    /// What Resource Usage reads: the engine's `stats` of the
+    /// container whose server is ready, by the ID the start holds.
+    pub fn usage_target(&self) -> UsageTarget {
+        let serving = self.shared.serving();
+        match serving.and_then(|slot| slot.id.map(|id| (slot.engine, id))) {
+            Some((engine, id)) => {
+                let args = usage::stats_args(engine.kind == EngineKind::Podman, &id);
+                UsageTarget::Container {
+                    label: USAGE_LABEL,
+                    spec: engine.spec(args.into_iter().map(OsString::from).collect()),
+                    id,
+                }
+            }
+            None => UsageTarget::NotServing(USAGE_LABEL),
+        }
     }
 
     /// Starts the app in `<resources>/app`, of the settings' type, as
@@ -2130,12 +2151,8 @@ impl Container {
             let mut current = self.shared.lock();
             self.shared.check(attempt.generation)?;
             record(own);
-            let held = Current {
-                generation: attempt.generation,
-                held: own.clone(),
-            };
             current
-                .replace(held)
+                .replace(Current::new(attempt.generation, own.clone()))
                 .filter(|old| old.held.id.is_some())
                 .and_then(|old| self.removals.enter(old.held))
         };
@@ -2245,7 +2262,7 @@ impl Container {
                     "Container server ready on http://127.0.0.1:{host_port}"
                 ));
                 let ready = Status::new(Phase::ServerReady, READY);
-                match self.shared.push(attempt.generation, log, ready) {
+                match self.shared.push_ready(attempt.generation, log, ready) {
                     Ok(()) => Ok(host_port),
                     Err(_) => Err(None),
                 }
@@ -3899,10 +3916,7 @@ mod tests {
             .removals
             .enter(slot.clone())
             .expect("the removal in progress");
-        *backend.shared.lock() = Some(Current {
-            generation: 0,
-            held: slot,
-        });
+        *backend.shared.lock() = Some(Current::new(0, slot));
         let log = StatusLog::new();
 
         let remove = async {

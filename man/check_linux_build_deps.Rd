@@ -4,11 +4,14 @@
 \alias{check_linux_build_deps}
 \title{Check the Linux packages a Tauri build needs}
 \usage{
-check_linux_build_deps(os_release = "/etc/os-release")
+check_linux_build_deps(os_release = "/etc/os-release", tray = FALSE)
 }
 \arguments{
 \item{os_release}{Character string. Path to the os-release file, which
 names the distribution.}
+
+\item{tray}{Logical. Whether the app has a tray, which makes the app
+indicator library a required entry.}
 }
 \value{
 A list:

@@ -1,0 +1,7 @@
+{
+  "identifier": "usage-page",
+  "description": "The bundled Resource Usage page in its own window may ask for readings",
+  "local": true,
+  "windows": ["usage"],
+  "permissions": ["allow-usage-next"]
+}

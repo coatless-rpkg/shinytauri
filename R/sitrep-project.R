@@ -221,7 +221,8 @@ check_tauri_project <- function(results, project_dir, verbose) {
   }
 
   # The shell pages, and a suite's launcher
-  pages <- c("lifecycle.html", "bridge.js", if (!is.null(suite)) "launcher.html")
+  pages <- c("lifecycle.html", "bridge.js", "usage.html",
+             if (!is.null(suite)) "launcher.html")
   missing <- pages[!fs::file_exists(fs::path(project_dir, "ui", pages))]
   results$ui <- list(missing = missing)
   if (length(missing) > 0) {

@@ -53,6 +53,26 @@ test_that("the app indicator library is optional and either one will do, but pat
                character(0))
 })
 
+test_that("the app indicator is required for a Linux build with a tray", {
+  f <- withr::local_tempfile(lines = "ID=debian")
+  local_linux_probes(missing = c("ayatana-appindicator3-0.1", "appindicator3-0.1"))
+  cnd <- expect_error(validate_platform_build_tools("linux", f, "x64", tray = TRUE),
+                      class = "shinytauri_linux_deps_missing")
+  msg <- cli::ansi_strip(conditionMessage(cnd))
+  expect_match(msg, "an app indicator library", fixed = TRUE)
+  expect_match(msg, "libayatana-appindicator3-dev", fixed = TRUE)
+  expect_no_error(validate_platform_build_tools("linux", f, "x64", tray = FALSE))
+  expect_no_error(validate_platform_build_tools("linux", f, "x64"))
+
+  res <- check_linux_build_deps(f, tray = TRUE)
+  expect_equal(res$missing, "appindicator")
+  expect_equal(res$optional_missing, character(0))
+
+  # Either library will do.
+  local_linux_probes(missing = "ayatana-appindicator3-0.1")
+  expect_no_error(validate_platform_build_tools("linux", f, "x64", tray = TRUE))
+})
+
 test_that("an unknown distribution gets what to install instead of a command", {
   local_linux_probes(missing = c("webkit2gtk-4.1", "cc"))
   res <- check_linux_build_deps(withr::local_tempfile(lines = "ID=arch"))

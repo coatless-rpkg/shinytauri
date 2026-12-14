@@ -1,6 +1,10 @@
 fn main() {
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(
-        tauri_build::AppManifest::new().commands(&["lifecycle_action", "lifecycle_next"]),
+        tauri_build::AppManifest::new().commands(&[
+            "lifecycle_action",
+            "lifecycle_next",
+            "usage_next",
+        ]),
     ))
     .expect("failed to run tauri-build");
 }

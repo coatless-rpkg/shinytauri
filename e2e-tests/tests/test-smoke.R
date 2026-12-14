@@ -332,6 +332,67 @@ test_that("smoke_log_files finds each app's log files and nothing else", {
   expect_equal(normalizePath(smoke_log_files(home)), normalizePath(c(a, b)))
   expect_equal(smoke_log_files(withr::local_tempdir()), character(0))
 })
+test_that("--same-window-size compares two or more launches, and --wayland is for Linux", {
+  run <- c("--strategy", "system", "--launch", "run")
+  expect_false(smoke_args(run)$same_window_size)
+  expect_false(smoke_args(run)$wayland)
+  expect_true(smoke_args(c(run, "--launches", "2", "--same-window-size"))$same_window_size)
+  # One launch would pass with nothing compared, and a bundle keeps the real home.
+  expect_error(smoke_args(c(run, "--same-window-size")), "--same-window-size needs --launches 2 or more", fixed = TRUE)
+  expect_error(smoke_args(c("--strategy", "system", "--launches", "2", "--same-window-size")),
+               "--same-window-size and --wayland need --launch run", fixed = TRUE)
+  wayland <- c(run, "--wayland")
+  expect_true(smoke_args(wayland, "linux")$wayland)
+  expect_error(smoke_args(wayland, "mac"), "--wayland works on Linux only", fixed = TRUE)
+  expect_error(smoke_args(c(wayland, "--expect-title", "x", "--click-at", "1,1"), "linux"),
+               "--wayland takes no --click-at or --key", fixed = TRUE)
+  expect_error(smoke_args(c("--strategy", "system", "--wayland"), "linux"),
+               "--same-window-size and --wayland need --launch run", fixed = TRUE)
+})
+test_that("smoke_window_size reads the size the app saved", {
+  home <- withr::local_tempdir()
+  expect_null(smoke_window_size(home, "app"))
+  dir <- file.path(home, ".shinytauri", "apps", "app")
+  dir.create(dir, recursive = TRUE)
+  writeLines('{"bounds":{"x":10,"y":20,"width":1200.0,"height":800.5},"isMaximized":false}',
+             file.path(dir, "window-state.json"))
+  expect_equal(smoke_window_size(home, "app"), c(width = 1200, height = 800.5))
+  expect_null(smoke_window_size(home, "other"))
+})
+test_that("a window that grows or shrinks between launches fails", {
+  first <- c(width = 1200, height = 800)
+  expect_equal(smoke_window_size_failures(first, first), character(0))
+  expect_equal(smoke_window_size_failures(c(width = 1200, height = 846), first),
+               "the window's saved size is 1200x846, and launch 1's was 1200x800")
+  expect_equal(smoke_window_size_failures(c(width = 1199, height = 800), first),
+               "the window's saved size is 1199x800, and launch 1's was 1200x800")
+  expect_equal(smoke_window_size_failures(NULL, first), "the app saved no window size")
+  # Launch 1 failed on its own when it saved none.
+  expect_equal(smoke_window_size_failures(first, NULL), character(0))
+})
+test_that("GTK's own title bar must be on the display and not in the saved size", {
+  saved <- c(width = 1200, height = 800)
+  expect_equal(smoke_wayland_failures(c(width = 1200, height = 846), saved), character(0))
+  # No title bar was drawn, or the app saved the whole window's size.
+  for (size in list(saved, c(width = 1200, height = 846))) {
+    expect_match(smoke_wayland_failures(size, size), "the saved size counts GTK's title bar, or GTK drew none", fixed = TRUE)
+  }
+  expect_equal(smoke_wayland_failures(saved, NULL), character(0))
+  expect_equal(smoke_wayland_failures(NULL, saved),
+               "the app's window said no size to the Wayland display")
+})
+test_that("smoke_wayland_size reads the window's last size from libwayland's lines", {
+  lines <- c(
+    "[1234567.890]  -> xdg_wm_base@9.get_xdg_surface(new id xdg_surface@33, wl_surface@32)",
+    "[1234568.001]  -> xdg_surface@33.set_window_geometry(26, 23, 1200, 837)",
+    "[shinytauri] title set_window_geometry",
+    "[1234599.120]  -> xdg_surface@33.set_window_geometry(0, 0, 1200, 847)"
+  )
+  expect_equal(smoke_wayland_size(lines), c(width = 1200, height = 847))
+  expect_null(smoke_wayland_size(lines[c(1, 3)]))
+  expect_equal(smoke_is_wayland_line(lines), c(TRUE, TRUE, FALSE, TRUE))
+  expect_false(any(smoke_is_wayland_line(c("[2026-12-14T04:39:36.439Z] [INFO] App starting", "[ 12.5] x"))))
+})
 test_that("smoke_log_failures names each pattern no line of the log matches", {
   dir <- withr::local_tempdir()
   log <- file.path(dir, "app-2026-12-10.log")

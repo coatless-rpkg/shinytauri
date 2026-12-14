@@ -49,7 +49,8 @@ SMOKE_REPEATED <- c("expect_line", "expect_no_line", "expect_opened",
 SMOKE_LAUNCH_SPECS <- c("expect_line", "expect_no_line")
 
 # The options that take no value; each is TRUE when given.
-SMOKE_SWITCHES <- c("kill_container", "probe_download", "second_launch")
+SMOKE_SWITCHES <- c("kill_container", "probe_download", "second_launch",
+                    "same_window_size", "wayland")
 
 # The files the IPC probe downloads under --probe-download: its
 # downloadButton's and its downloadLink's.
@@ -70,7 +71,7 @@ smoke_args <- function(args, os = NULL) {
     home = NULL, answers = NULL, prefs = NULL,
     expect_line = NULL, expect_no_line = NULL, expect_log = NULL,
     engine = "docker", kill_container = FALSE, probe_download = FALSE,
-    second_launch = FALSE,
+    second_launch = FALSE, same_window_size = FALSE, wayland = FALSE,
     out = "smoke-out", timeout = 120
   )
   i <- 1L
@@ -134,6 +135,20 @@ smoke_args <- function(args, os = NULL) {
       stop("--click-at needs --expect-title: the click waits for a title ",
            "that matches it", call. = FALSE)
     }
+  }
+  if ((opts$same_window_size || opts$wayland) && opts$launch != "run") {
+    # A bundle saves the window's size in the real home.
+    stop("--same-window-size and --wayland need --launch run", call. = FALSE)
+  }
+  if (opts$same_window_size && opts$launches < 2) {
+    stop("--same-window-size needs --launches 2 or more", call. = FALSE)
+  }
+  if (opts$wayland && !identical(os, "linux")) {
+    stop("--wayland works on Linux only", call. = FALSE)
+  }
+  if (opts$wayland && (!is.null(opts$click_at) || !is.null(opts$key))) {
+    # xdotool reaches X windows only.
+    stop("--wayland takes no --click-at or --key", call. = FALSE)
   }
   if (!is.null(opts$key)) {
     # xdotool sends the key, as it does the click.
@@ -306,6 +321,66 @@ smoke_log_failures <- function(files, regexes) {
     }
   }
   failures
+}
+
+# The main window's size that the app `slug` saved in its window-state.json
+# in the home `home`, in logical pixels, or NULL without one.
+smoke_window_size <- function(home, slug) {
+  path <- file.path(home, ".shinytauri", "apps", slug, "window-state.json")
+  if (!file.exists(path)) {
+    return(NULL)
+  }
+  bounds <- jsonlite::read_json(path)$bounds
+  c(width = bounds$width, height = bounds$height)
+}
+
+# Why a launch that saved the window size `size` fails, given `first`, the
+# size launch 1 saved, or NULL to compare with none: nobody resizes the
+# window, so every launch must save the same size.
+smoke_window_size_failures <- function(size, first) {
+  if (is.null(size)) {
+    return("the app saved no window size")
+  }
+  if (is.null(first) || all(size == first)) {
+    return(character(0))
+  }
+  sprintf("the window's saved size is %s, and launch 1's was %s",
+          paste(size, collapse = "x"), paste(first, collapse = "x"))
+}
+
+# The pattern of the line that libwayland prints under WAYLAND_DEBUG when the
+# window says which part of it is not shadow: x, y, width and height.
+WAYLAND_GEOMETRY <- "set_window_geometry\\((-?[0-9]+), (-?[0-9]+), ([0-9]+), ([0-9]+)\\)"
+
+# Whether each line is one of libwayland's under WAYLAND_DEBUG, such as
+# `[1234567.890]  -> wl_surface@33.commit()`.
+smoke_is_wayland_line <- function(lines) {
+  grepl("^\\[ *[0-9]+\\.[0-9]+\\] +(-> )?[a-z0-9_]+@[0-9]+\\.", lines, perl = TRUE)
+}
+
+# The window's last size on a Wayland display, with the title bar that GTK
+# draws and without its shadow, or NULL when no line gives one.
+smoke_wayland_size <- function(lines) {
+  hits <- regmatches(lines, regexec(WAYLAND_GEOMETRY, lines))
+  hits <- hits[lengths(hits) > 0L]
+  if (length(hits) == 0L) return(NULL)
+  last <- as.numeric(hits[[length(hits)]][4:5])
+  c(width = last[[1]], height = last[[2]])
+}
+
+# Why a --wayland launch fails: the window on the display, `shown`, must be
+# taller than the size the app saved, `saved`, by GTK's title bar. `saved` is
+# NULL when there is none, which fails the launch elsewhere.
+smoke_wayland_failures <- function(shown, saved) {
+  if (is.null(shown)) {
+    return("the app's window said no size to the Wayland display")
+  }
+  if (is.null(saved) || shown[["height"]] > saved[["height"]]) {
+    return(character(0))
+  }
+  sprintf(paste("the window is %s on the display and its saved size is %s:",
+                "the saved size counts GTK's title bar, or GTK drew none"),
+          paste(shown, collapse = "x"), paste(saved, collapse = "x"))
 }
 
 # Why a --second-launch copy fails: it must exit

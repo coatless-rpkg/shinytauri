@@ -12,12 +12,13 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use shinytauri_wrapper::backend::native::{Limits, Settings};
 use shinytauri_wrapper::backend::native_r::{NativeR, RDiscovery};
-use shinytauri_wrapper::backend::{self, Backend, Discoveries, StartError};
+use shinytauri_wrapper::backend::{self, Backend, Discoveries, StartError, UsageTarget};
 use shinytauri_wrapper::bioc::{bioc_repos, no_release_message};
 use shinytauri_wrapper::config::ShellConfig;
 use shinytauri_wrapper::debug::{set_quiet_stderr, watch_log};
 use shinytauri_wrapper::download::DownloadLimits;
 use shinytauri_wrapper::ports::is_port_free;
+use shinytauri_wrapper::process::started_pids;
 use shinytauri_wrapper::prompt::{Delivery, LifecycleAction, PromptKind, Prompts, Source};
 use shinytauri_wrapper::quit::{QuitParts, run_quit};
 use shinytauri_wrapper::r_install::{LockLimits, lock_place, lock_text};
@@ -26,6 +27,7 @@ use shinytauri_wrapper::r_launch::{
 };
 use shinytauri_wrapper::shell::LIFECYCLE_PAGE;
 use shinytauri_wrapper::status::{Phase, Status, StatusLog};
+use shinytauri_wrapper::usage::{ServerReading, read_server, read_serving};
 use tempfile::TempDir;
 use tokio::runtime::Handle;
 use tokio::sync::Notify;
@@ -1030,6 +1032,77 @@ async fn a_newer_start_supersedes_the_old_one() {
     let new = fx.run_number(2).await.pid;
     assert!(pid_alive(new), "the second R is gone");
     assert_eq!(r.current_pid(), Some(new));
+    r.stop(&log).await;
+}
+
+/// Resource Usage reads the R that became ready, and none before
+/// that or from a stop, the next start or a crash on.
+#[tokio::test]
+async fn the_serving_pid_is_set_at_ready_and_cleared_by_stop() {
+    const NONE: UsageTarget = UsageTarget::NotServing("R server");
+    let _serial = ONE_AT_A_TIME.lock().await;
+    set_quiet_stderr(true);
+    let fx = Fixture::new(json!({"mode": "hang"}));
+    let r = Arc::new(fx.native_r(free_port()));
+    let log = StatusLog::new();
+    let start_aside = || {
+        let (r, log) = (Arc::clone(&r), Arc::clone(&log));
+        tokio::spawn(async move { start(&r, &log).await })
+    };
+    let superseded = async |start: JoinHandle<Result<u16, StartError>>| {
+        let result = start.await.expect("the start task");
+        assert_eq!(result, Err(StartError::Superseded));
+    };
+    assert_eq!(r.usage_target(), NONE);
+
+    let waiting = start_aside();
+    let pid = fx.run_number(1).await.pid;
+    assert!(wait_until(|| r.current_pid() == Some(pid), LIMIT).await);
+    assert_eq!(r.usage_target(), NONE, "R is not ready yet");
+    r.stop(&log).await;
+    superseded(waiting).await;
+
+    fx.set(json!({"mode": "serve"}));
+    assert!(start(&r, &log).await.is_ok(), "{:#?}", statuses(&log).await);
+    let pid = r.current_pid().expect("the current R");
+    let serving = UsageTarget::Process {
+        label: "R server",
+        pid,
+    };
+    assert_eq!(r.usage_target(), serving);
+    // The App window row leaves this R's tree out.
+    assert!(started_pids().contains(&pid), "{:?}", started_pids());
+    let reading = read_serving(|| r.usage_target()).await;
+    assert!(
+        matches!(&reading, ServerReading::Running { label: "R server", reading }
+            if reading.memory_bytes > 0.0
+                && reading.cpu_seconds.contains_key(&pid.to_string())),
+        "{reading:?}"
+    );
+    timeout(LIMIT, r.stop(&log)).await.expect("the stop ends");
+    assert_eq!(r.usage_target(), NONE);
+    assert_eq!(
+        read_server(serving).await,
+        ServerReading::NotRunning("R server")
+    );
+    assert!(!started_pids().contains(&pid), "{:?}", started_pids());
+
+    assert!(start(&r, &log).await.is_ok(), "{:#?}", statuses(&log).await);
+    fx.set(json!({"mode": "hang"}));
+    let waiting = start_aside();
+    fx.run_number(4).await;
+    assert_eq!(r.usage_target(), NONE, "the next R is not ready yet");
+    r.stop(&log).await;
+    superseded(waiting).await;
+
+    fx.set(json!({"mode": "serve"}));
+    assert!(start(&r, &log).await.is_ok(), "{:#?}", statuses(&log).await);
+    kill(r.current_pid().expect("the current R"));
+    assert!(
+        wait_until(|| r.usage_target() == NONE, LIMIT).await,
+        "{:?}",
+        r.usage_target()
+    );
     r.stop(&log).await;
 }
 

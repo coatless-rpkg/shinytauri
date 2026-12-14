@@ -338,7 +338,6 @@ pub fn start_group(spec: &ChildSpec) -> io::Result<(Supervised, Pipes)> {
         stderr: child.stderr().take(),
     };
     // Registered before the task starts, so its removal always comes after.
-    #[cfg(unix)]
     register(pid);
 
     let (exit_tx, exit_rx) = watch::channel(None);
@@ -364,7 +363,6 @@ async fn supervise(
         status = child.wait() => status,
         grace = stop_requested(&mut stop) => end_group(child.as_mut(), pid, grace).await,
     };
-    #[cfg(unix)]
     unregister(pid);
     exit.send_replace(Some(status.map_or(UNKNOWN_EXIT, exit_info)));
 }
@@ -473,19 +471,52 @@ pub fn signal_name(sig: i32) -> String {
     format!("SIG{name}")
 }
 
-/// The process groups of the running children, for
-/// [`kill_registered_groups`].
-#[cfg(unix)]
+/// The process ids of the running children of [`start_group`], which on
+/// Unix are also their process groups, for [`kill_registered_groups`] and
+/// [`started_pids`].
 static GROUPS: Mutex<Vec<u32>> = Mutex::new(Vec::new());
 
-#[cfg(unix)]
-fn register(pgid: u32) {
-    lock(&GROUPS).push(pgid);
+fn register(pid: u32) {
+    lock(&GROUPS).push(pid);
 }
 
-#[cfg(unix)]
-fn unregister(pgid: u32) {
-    lock(&GROUPS).retain(|&group| group != pgid);
+fn unregister(pid: u32) {
+    lock(&GROUPS).retain(|&group| group != pid);
+}
+
+/// The process ids of the running children of [`run_short`], for
+/// [`started_pids`] alone: they lead no process group, so
+/// [`kill_registered_groups`] must not see them.
+static SHORT: Mutex<Vec<u32>> = Mutex::new(Vec::new());
+
+/// Keeps a [`run_short`] child in [`SHORT`] until it is dropped, however the
+/// run ends.
+struct ShortPid(u32);
+
+impl ShortPid {
+    fn new(pid: u32) -> ShortPid {
+        lock(&SHORT).push(pid);
+        ShortPid(pid)
+    }
+}
+
+impl Drop for ShortPid {
+    fn drop(&mut self) {
+        lock(&SHORT).retain(|&pid| pid != self.0);
+    }
+}
+
+/// The process ids of the running children of [`start_group`] and
+/// [`run_short`]: the servers, installs and engine commands, whose trees
+/// Resource Usage leaves out of the app's own. A detached child is
+/// not among them.
+///
+/// A child can start or end while the process table is read, so a reader
+/// asks both before and after that and leaves out the trees of both lists.
+pub fn started_pids() -> Vec<u32> {
+    let mut pids = lock(&GROUPS).clone();
+    pids.extend(lock(&SHORT).iter());
+    pids
 }
 
 /// Sends SIGKILL to every running child's group, for the exit and panic
@@ -931,19 +962,53 @@ pub(crate) async fn run_out(limit: Option<Duration>) {
 /// reason instead. Only the child itself is killed at the limit, not any
 /// process it started.
 pub async fn run_short(spec: &ChildSpec, limit: Duration) -> Result<String, String> {
+    run_short_or_stderr(spec, limit)
+        .await
+        .map_err(|failed| failed.reason)
+}
+
+/// Why a [`run_short_or_stderr`] child gave no stdout.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ShortFailure {
+    /// [`run_short`]'s reason.
+    pub reason: String,
+    /// What a child that failed printed on stderr; empty for one that did
+    /// not start or ran too long.
+    pub stderr: String,
+}
+
+/// [`run_short`], whose failure also keeps the child's stderr, for a command
+/// whose error text says more than its code.
+pub async fn run_short_or_stderr(
+    spec: &ChildSpec,
+    limit: Duration,
+) -> Result<String, ShortFailure> {
+    let failed = |reason| ShortFailure {
+        reason,
+        stderr: String::new(),
+    };
     let mut command = spec.command();
-    command.kill_on_drop(true);
+    command
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .kill_on_drop(true);
     no_window(&mut command);
-    let output = match timeout(limit, command.output()).await {
+    let child = command.spawn().map_err(|err| failed(err.to_string()))?;
+    let _listed = child.id().map(ShortPid::new);
+    let output = match timeout(limit, child.wait_with_output()).await {
         Ok(Ok(output)) => output,
-        Ok(Err(err)) => return Err(err.to_string()),
+        Ok(Err(err)) => return Err(failed(err.to_string())),
         Err(_) => {
             let ms = u64::try_from(limit.as_millis()).unwrap_or(u64::MAX);
-            return Err(format!("no answer within {}", format_seconds(ms)));
+            let reason = format!("no answer within {}", format_seconds(ms));
+            return Err(failed(reason));
         }
     };
     if !output.status.success() {
-        return Err(format!("it ended with {}", output.status));
+        return Err(ShortFailure {
+            reason: format!("it ended with {}", output.status),
+            stderr: String::from_utf8_lossy(&output.stderr).into_owned(),
+        });
     }
     Ok(String::from_utf8_lossy(&output.stdout).into_owned())
 }

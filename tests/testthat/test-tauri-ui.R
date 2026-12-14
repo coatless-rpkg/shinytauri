@@ -67,13 +67,13 @@ head_script_of <- function(text) {
   scripts[[1]]
 }
 
-test_that("write_shell_pages writes both files into ui/ and returns their paths invisibly", {
+test_that("write_shell_pages writes its files into ui/ and returns their paths invisibly", {
   out <- withr::local_tempdir()
   result <- withVisible(write_shell_pages(out, shell_vars(list())))
   expect_false(result$visible)
   expect_equal(
     result$value,
-    as.character(fs::path(out, "ui", c("lifecycle.html", "bridge.js")))
+    as.character(fs::path(out, "ui", c("lifecycle.html", "bridge.js", "usage.html")))
   )
   expect_true(all(file.exists(result$value)))
 })
@@ -316,6 +316,62 @@ test_that("error messages keep their line breaks", {
   expect_match(rule, "white-space: pre-wrap; overflow-wrap: anywhere;", fixed = TRUE)
 })
 
+# The Resource Usage window's page and its side of bridge.js.
+
+test_that("write_shell_pages writes usage.html, which has no meta CSP and loads bridge.js first", {
+  out <- withr::local_tempdir()
+  write_shell_pages(out, shell_vars(list()))
+  path <- file.path(out, "ui", "usage.html")
+  source <- system.file("tauri", "ui", "usage.html", package = "shinytauri")
+  expect_equal(unname(tools::md5sum(path)), unname(tools::md5sum(source)))
+
+  page <- read_utf8(path)
+  expect_match(page, "<title>Resource Usage</title>", fixed = TRUE)
+  expect_false(grepl("Content-Security-Policy", page, fixed = TRUE))
+  scripts <- regmatches(page, gregexpr("<script[^>]*>", page))[[1]]
+  expect_equal(scripts, c('<script src="bridge.js">', "<script>"))
+  # Tauri's CSP blocks inline event-handler attributes.
+  expect_false(grepl("\\son[a-z]+=", page))
+})
+
+test_that("usage.html only listens for readings", {
+  script <- script_of(template_text("usage.html"))
+  expect_match(script, "window.usage.onReading(", fixed = TRUE)
+  for (absent in c("window.lifecycle", "innerHTML")) {
+    expect_no_match(script, absent, fixed = TRUE)
+  }
+})
+
+test_that("bridge.js offers window.usage over usage_next", {
+  bridge <- gsub("\\s+", " ", template_text("bridge.js"))
+  expect_match(
+    bridge,
+    paste(
+      "window.usage = Object.freeze({",
+      "onReading: function (cb) { follow('usage_next', cb); } });"
+    ),
+    fixed = TRUE
+  )
+})
+
+test_that("every command bridge.js follows takes an optional cursor", {
+  # follow() sends { after: null } first, which a command with a plain u64
+  # would refuse on every call, so its page would never hear anything.
+  bridge <- template_text("bridge.js")
+  followed <- regmatches(bridge, gregexpr("(?<=[^.\\w]follow\\(')[a-z_]+(?=')", bridge, perl = TRUE))[[1]]
+  expect_setequal(followed, c("lifecycle_next", "usage_next"))
+  commands <- read_utf8(
+    system.file("tauri", "wrapper", "src", "commands.rs", package = "shinytauri")
+  )
+  for (name in followed) {
+    command <- regmatches(
+      commands, regexpr(paste0("pub async fn ", name, "\\([^)]*\\)"), commands)
+    )
+    expect_length(command, 1L)
+    expect_match(command, "after: Option<u64>", fixed = TRUE, info = name)
+  }
+})
+
 # The suite launcher. LH is shinyelectron's launcher page,
 # afb9f1e:inst/electron/shared/launcher.html, which launcher.html ports.
 
@@ -359,12 +415,12 @@ test_that("a suite gets launcher.html beside the lifecycle page", {
   paths <- write_shell_pages(out, suite_vars())
   expect_equal(
     paths,
-    as.character(fs::path(out, "ui", c("lifecycle.html", "bridge.js", "launcher.html")))
+    as.character(fs::path(out, "ui", c("lifecycle.html", "bridge.js", "usage.html", "launcher.html")))
   )
   expect_true(file.exists(file.path(out, "ui", "launcher.html")))
 
   single <- withr::local_tempdir()
-  expect_length(write_shell_pages(single, shell_vars(list())), 2L)
+  expect_length(write_shell_pages(single, shell_vars(list())), 3L)
   expect_false(file.exists(file.path(single, "ui", "launcher.html")))
 })
 

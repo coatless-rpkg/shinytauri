@@ -34,6 +34,28 @@ test_that("the generated project grants the two commands to the shell pages only
   expect_snapshot(cat(readLines(file.path(out, "src-tauri", "capabilities", "shell-pages.json")), sep = "\n"))
 })
 
+test_that("the generated project grants usage_next to the usage window only", {
+  out <- withr::local_tempdir(); setup_tauri_project(out, verbose = FALSE)
+  capability <- function(name) {
+    jsonlite::read_json(file.path(out, "src-tauri", "capabilities", paste0(name, ".json")))
+  }
+  cap <- capability("usage-page")
+  expect_equal(cap$identifier, "usage-page")
+  expect_true(cap$local)
+  expect_equal(cap$windows, list("usage"))
+  expect_null(cap$remote)
+  expect_equal(cap$permissions, list("allow-usage-next"))
+
+  shell <- capability("shell-pages")
+  expect_equal(shell$windows, list("main"))
+  expect_setequal(unlist(shell$permissions), c("allow-lifecycle-action", "allow-lifecycle-next"))
+
+  # Tauri loads only the capabilities the settings list.
+  conf <- tauri_conf("Demo App", "demo-app", "1.0.0", "com.shinytauri.demo-app", list(), "nsis")
+  conf <- jsonlite::read_json(write_tauri_conf(out, conf))
+  expect_equal(conf$app$security$capabilities, list("shell-pages", "usage-page"))
+})
+
 test_that("copy_app_files turns a symlinked folder into real files", {
   skip_on_os("windows")
   root <- withr::local_tempdir()
@@ -111,7 +133,18 @@ test_that("shinytauri.json carries the backend settings", {
     },
     "shutdown_timeout": 10000,
     "log_level": "info",
-    "log_dir": ""
+    "log_dir": "",
+    "menu": {
+      "enabled": true,
+      "template": "default",
+      "show_dev_tools": false
+    },
+    "tray": {
+      "enabled": false,
+      "minimize_to_tray": true,
+      "close_to_tray": false,
+      "tooltip": "Demo App"
+    }
   }'
   out <- withr::local_tempdir()
   result <- withVisible(write_shinytauri_json(out, demo_vars()))
@@ -127,6 +160,135 @@ test_that("shinytauri.json keeps names with quotes, backslashes, backticks and n
   out <- withr::local_tempdir()
   path <- write_shinytauri_json(out, demo_vars(name))
   expect_identical(jsonlite::read_json(path)$app_name, name)
+})
+
+# shinytauri.json as the wrapper reads it, for an app with these settings.
+written_settings <- function(config = list(), app_name = "Demo App", icon = NULL) {
+  vars <- generate_template_variables(
+    app_name = app_name, app_slug = "demo-app", app_type = "r-shiny",
+    runtime_strategy = "system", icon = icon, backend_module = "native-r",
+    brand = NULL, config = config
+  )
+  path <- write_shinytauri_json(withr::local_tempdir(), vars)
+  jsonlite::read_json(path)
+}
+
+test_that("shinytauri.json carries the menu, tray and About settings", {
+  expect_no_warning(json <- written_settings())
+  expect_identical(json$menu, list(enabled = TRUE, template = "default", show_dev_tools = FALSE))
+  expect_identical(json$tray$tooltip, "Demo App")
+  expect_false(json$tray$enabled)
+  expect_true(json$tray$minimize_to_tray)
+  expect_false(json$tray$close_to_tray)
+  expect_null(json$tray$icon)
+  # An empty list would be written as [], which the wrapper cannot read.
+  expect_false("about" %in% names(json))
+
+  expect_no_warning(json <- written_settings(list(
+    app = list(homepage = "https://example.org/demo", copyright = "Copyright 2026 Jane",
+               author = "Jane <jane@example.org>"),
+    menu = list(enabled = FALSE, template = "minimal", show_dev_tools = TRUE,
+                help_url = "https://example.org/docs"),
+    tray = list(enabled = TRUE, minimize_to_tray = FALSE, close_to_tray = TRUE,
+                tooltip = "Demo tray")
+  )))
+  expect_identical(json$menu, list(enabled = FALSE, template = "minimal", show_dev_tools = TRUE,
+                                   help_url = "https://example.org/docs"))
+  expect_identical(json$tray, list(enabled = TRUE, minimize_to_tray = FALSE, close_to_tray = TRUE,
+                                   tooltip = "Demo tray"))
+  expect_identical(json$about, list(author = "Jane", email = "jane@example.org",
+                                    homepage = "https://example.org/demo",
+                                    copyright = "Copyright 2026 Jane"))
+})
+
+test_that("shinytauri.json keeps menu, tray and About text intact", {
+  name <- "A \"q\" \\ `b`\n\u00e9"
+  description <- paste0("It's <b>\"\\`\u00e9 ", strrep("x", 287))
+  expect_identical(nchar(description), 300L)
+  about <- list(description = description, author = "Jane \"J\" O'Hara \\ \u00e9",
+                homepage = "https://example.org/it's?a=1&b=\\2",
+                copyright = "\u00a9 2026 \"O'Hara\" & <Co>")
+  help_url <- "https://example.org/\u00e9?a=\"1\"&b=\\it's"
+  expect_no_warning(json <- written_settings(
+    list(app = about, menu = list(help_url = help_url)), app_name = name
+  ))
+  expect_identical(json$app_name, name)
+  # The tooltip is one line, the app name's line break included.
+  expect_identical(json$tray$tooltip, "A \"q\" \\ `b` \u00e9")
+  expect_identical(json$about, about)
+  expect_identical(json$menu$help_url, help_url)
+
+  json <- written_settings(list(tray = list(tooltip = "a\nb")))
+  expect_identical(json$tray$tooltip, "a b")
+})
+
+test_that("a help URL that is not http, https or mailto warns and is left out", {
+  bad <- list("file:///etc/passwd", "javascript:x", "example.org/docs",
+              c("https://example.org/a", "https://example.org/b"), 3)
+  for (url in bad) {
+    cnd <- expect_warning(json <- written_settings(list(menu = list(help_url = url))),
+                          class = "shinytauri_invalid_help_url")
+    expect_null(json$menu$help_url)
+  }
+  expect_identical(
+    cli::ansi_strip(conditionMessage(cnd)),
+    "menu.help_url must be an http, https or mailto address; the Help menu leaves out Documentation."
+  )
+  for (url in c("mailto:help@example.org", "http://example.org", "HTTPS://example.org/docs")) {
+    expect_no_warning(json <- written_settings(list(menu = list(help_url = url))))
+    expect_identical(json$menu$help_url, url)
+  }
+  # A blank setting counts as unset.
+  expect_no_warning(json <- written_settings(list(menu = list(help_url = ""))))
+  expect_null(json$menu$help_url)
+})
+
+test_that("an email with header characters leaves out the Email button", {
+  for (email in c("a@b.org?cc=x", "a b@c.org", "a@b@c.org", "jane", "a%0Ab@c.org")) {
+    cnd <- expect_warning(
+      json <- written_settings(list(app = list(author = list(name = "Jane", email = email)))),
+      class = "shinytauri_invalid_app_email"
+    )
+    expect_match(
+      cli::ansi_strip(conditionMessage(cnd)),
+      paste0("The author's email \"", email, "\" is not a plain address; About leaves out the Email button."),
+      fixed = TRUE
+    )
+    expect_null(json$about$email)
+    expect_identical(json$about$author, "Jane")
+  }
+})
+
+test_that("a tooltip that is not one text warns and takes the app name", {
+  for (tooltip in list(list(1, 2), c("a", "b"), TRUE, NA_character_, list())) {
+    cnd <- expect_warning(json <- written_settings(list(tray = list(tooltip = tooltip))),
+                          class = "shinytauri_invalid_tray_tooltip")
+    expect_identical(json$tray$tooltip, "Demo App")
+  }
+  expect_identical(cli::ansi_strip(conditionMessage(cnd)),
+                   "tray.tooltip must be one text; the tray shows the app name.")
+  expect_no_warning(json <- written_settings(list(tray = list(tooltip = 2048))))
+  expect_identical(json$tray$tooltip, "2048")
+})
+
+test_that("a menu template of two texts warns and takes default", {
+  two <- list(menu = list(template = c("default", "minimal")))
+  expect_warning(config <- validate_config(two), "Invalid menu template")
+  expect_identical(config$menu$template, "default")
+  # A config passed straight to build_tauri_app() skips validate_config().
+  expect_warning(json <- written_settings(two), "Invalid menu template")
+  expect_identical(json$menu$template, "default")
+  expect_warning(json <- written_settings(list(menu = list(template = list("minimal", 2)))),
+                 "Invalid menu template")
+  expect_identical(json$menu$template, "default")
+})
+
+test_that("shinytauri.json names the tray's icon only when it is a PNG", {
+  expect_identical(written_settings(list(tray = list(icon = "b/tray.png")))$tray$icon, "tray.png")
+  expect_null(written_settings(list(tray = list(icon = "b/tray.ico")))$tray$icon)
+  # Without tray.icon the tray takes the app icon's copy.
+  expect_identical(written_settings(icon = "b/Logo.PNG")$tray$icon, "icon.png")
+  expect_null(written_settings(icon = "b/logo.icns")$tray$icon)
 })
 
 test_that("bad log settings warn with a class and fall back", {
