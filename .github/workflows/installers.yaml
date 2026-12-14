@@ -3,7 +3,7 @@
 # certificates and keys are made during the run, and nothing is a secret.
 on:
   push:
-    branches: [main]
+    branches: [main, signing-updates]
     paths: &covered
       - "DESCRIPTION"
       - "R/build*.R"
