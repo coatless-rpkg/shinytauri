@@ -16,9 +16,7 @@ that runs on macOS, Windows, and Linux. No web server, no browser tab,
 no deployment infrastructure. Just an `.app`, `.exe`, or AppImage your
 users double-click to open.
 
-> [!WARNING]
->
-> shinytauri is experimental. It brings
+> **shinytauri is experimental.** It brings
 > [shinyelectron](https://github.com/coatless-rpkg/shinyelectron) to
 > [Tauri](https://tauri.app/): single apps and multi-app suites, in R
 > and Python, build and run under all five runtime strategies, for the
@@ -83,14 +81,11 @@ to the end user:
 guide](https://r-pkg.thecoatlessprofessor.com/shinytauri/articles/runtime-strategies.html)
 for the full decision matrix.
 
-> [!NOTE]
->
-> **Linux note for `r-shiny`:** the `bundled` and `auto-download`
-> strategies rely on the [portable-r](https://github.com/portable-r)
-> project, which currently publishes builds for macOS and Windows only.
-> On Linux, use `shinylive`, `system` (the user has R installed), or
-> `container` (Docker or Podman). Python apps work with all strategies
-> on Linux via
+> **R apps on Linux:** the `bundled` and `auto-download` strategies rely
+> on the [portable-r](https://github.com/portable-r) project, which
+> currently publishes builds for macOS and Windows only. On Linux, use
+> `shinylive`, `system` (the user has R installed), or `container`
+> (Docker or Podman). Python apps work with all strategies on Linux via
 > [python-build-standalone](https://github.com/astral-sh/python-build-standalone).
 
 ## Prerequisites
@@ -112,10 +107,8 @@ Platform build tools:
 | Windows | Visual Studio Build Tools |
 | Linux | A C compiler, WebKitGTK 4.1 and a few libraries. [Getting Started](https://r-pkg.thecoatlessprofessor.com/shinytauri/articles/getting-started.html) has the `apt` and `dnf` commands |
 
-> [!TIP]
->
-> Run `sitrep_shinytauri()` to verify your system is ready before your
-> first export. It checks everything above and tells you what’s missing.
+Run `sitrep_shinytauri()` before your first export. It checks everything
+above and tells you what’s missing.
 
 ## Learn more
 

@@ -26,9 +26,7 @@ application that runs on macOS, Windows, and Linux. No web server, no
 browser tab, no deployment infrastructure. Just an `.app`, `.exe`, or
 AppImage your users double-click to open.
 
-:::{.callout-warning}
-shinytauri is experimental. It brings [shinyelectron][shinyelectron] to [Tauri](https://tauri.app/): single apps and multi-app suites, in R and Python, build and run under all five runtime strategies, for the system they are built on, and installed apps can update themselves. Every change is tested on macOS, Windows and Linux.
-:::
+> **shinytauri is experimental.** It brings [shinyelectron][shinyelectron] to [Tauri](https://tauri.app/): single apps and multi-app suites, in R and Python, build and run under all five runtime strategies, for the system they are built on, and installed apps can update themselves. Every change is tested on macOS, Windows and Linux.
 
 ## Install
 
@@ -86,14 +84,12 @@ to the end user:
 [Runtime Strategies guide][runtime-strategies] for the full decision
 matrix.
 
-:::{.callout-note}
-**Linux note for `r-shiny`:** the `bundled` and `auto-download`
-strategies rely on the [portable-r][portable-r] project, which currently
-publishes builds for macOS and Windows only. On Linux, use `shinylive`,
-`system` (the user has R installed), or `container` (Docker or Podman).
-Python apps work with all strategies on Linux via
-[python-build-standalone][python-build-standalone].
-:::
+> **R apps on Linux:** the `bundled` and `auto-download`
+> strategies rely on the [portable-r][portable-r] project, which currently
+> publishes builds for macOS and Windows only. On Linux, use `shinylive`,
+> `system` (the user has R installed), or `container` (Docker or Podman).
+> Python apps work with all strategies on Linux via
+> [python-build-standalone][python-build-standalone].
 
 ## Prerequisites
 
@@ -113,11 +109,8 @@ Platform build tools:
 | Windows   | Visual Studio Build Tools            |
 | Linux     | A C compiler, WebKitGTK 4.1 and a few libraries. [Getting Started][getting-started] has the `apt` and `dnf` commands |
 
-:::{.callout-tip}
-Run `sitrep_shinytauri()` to verify your system is ready before
-your first export. It checks everything above and tells you what's
-missing.
-:::
+Run `sitrep_shinytauri()` before your first export. It checks everything
+above and tells you what's missing.
 
 ## Learn more
 
