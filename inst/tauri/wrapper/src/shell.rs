@@ -9,6 +9,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::Duration;
 
+use tauri::utils::config::BackgroundThrottlingPolicy;
 use tauri::webview::{NewWindowResponse, PageLoadEvent};
 use tauri::{
     AppHandle, LogicalPosition, LogicalSize, Manager, PhysicalPosition, Position, Runtime, Theme,
@@ -185,6 +186,10 @@ pub fn create_main_window(
     if placement.position.is_none() {
         builder = builder.center();
     }
+    // macOS stops the page of a window that is covered, minimized or in the
+    // tray within seconds, and shinylive's R with it. This has no effect
+    // before macOS 14, or on Windows and Linux.
+    builder = builder.background_throttling(BackgroundThrottlingPolicy::Disabled);
     // The link script runs in every frame on Linux and Windows, where the
     // navigation hook cannot judge a frame's link; macOS's
     // proxy navigation delegate tells a frame from a link. The relay runs in the main frame only, on macOS and Linux;
