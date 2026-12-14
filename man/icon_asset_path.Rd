@@ -14,9 +14,9 @@ Character. The icon path relative to the project's \code{resources}
 directory, such as \code{"assets/icon.png"}.
 }
 \description{
-\code{\link[=copy_brand_assets]{copy_brand_assets()}} copies the app icon under this name, and the tray
-shows the copy when \code{tray.icon} is unset. The extension is kept, in lower
-case. The app's own icons do not come from the copy: \code{\link[=write_tauri_icons]{write_tauri_icons()}}
+\code{\link[=copy_brand_assets]{copy_brand_assets()}} copies the app icon under this name when the tray
+shows it, which takes a PNG file and no \code{tray.icon}. The extension is kept,
+in lower case. The app's own icons do not come from the copy: \code{\link[=write_tauri_icons]{write_tauri_icons()}}
 makes them from the icon file itself.
 }
 \keyword{internal}

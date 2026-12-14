@@ -177,6 +177,23 @@ test_that("the tray icon is tray.icon, or else the app icon", {
   expect_null(tray_vars(list(enabled = TRUE)))
 })
 
+test_that("the app icon is copied into the resources only when the tray shows it", {
+  copied <- function(tray, icon = "app.png") {
+    out <- withr::local_tempdir()
+    config <- list(tray = tray)
+    if (!is.null(tray$icon)) config$tray$icon <- local_icon(tray$icon)
+    copy_brand_assets(out, local_icon(icon), config)
+    list.files(file.path(out, "resources"), recursive = TRUE)
+  }
+  expect_identical(copied(list(enabled = TRUE)), "assets/icon.png")
+  expect_identical(copied(list(enabled = TRUE), "app.PNG"), "assets/icon.png")
+  expect_identical(copied(list(enabled = FALSE)), character(0))
+  expect_identical(copied(NULL), character(0))
+  # The tray shows tray.icon instead, and no icon that is not a PNG.
+  expect_identical(copied(list(enabled = TRUE, icon = "tray.png")), "assets/tray.png")
+  expect_identical(copied(list(enabled = TRUE), "app.ico"), character(0))
+})
+
 test_that("check_tray_icon reads only PNG files", {
   tray_on <- list(tray = list(enabled = TRUE))
   platforms <- c("mac", "win", "linux")
