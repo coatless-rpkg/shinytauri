@@ -6,6 +6,7 @@ mod common;
 
 use std::net::TcpListener;
 use std::path::Path;
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
@@ -41,11 +42,18 @@ struct Started {
     pipes: Pipes,
 }
 
+/// A port nothing listens on, another one at each call. It is below the ports
+/// that a system picks from (32768 on Linux, 49152 elsewhere), so no test that
+/// runs at the same time gets it before the fake does. Two runs of these tests
+/// start at different ports.
 fn free_port() -> u16 {
-    TcpListener::bind("127.0.0.1:0")
-        .and_then(|listener| listener.local_addr())
+    static NEXT: AtomicU32 = AtomicU32::new(0);
+    let first = std::process::id() % 100 * 100;
+    (0..1000)
+        .map(|_| 20_000 + (first + NEXT.fetch_add(1, Ordering::Relaxed)) % 10_000)
+        .filter_map(|port| u16::try_from(port).ok())
+        .find(|port| TcpListener::bind(("127.0.0.1", *port)).is_ok())
         .expect("a free port")
-        .port()
 }
 
 /// A fake `Rscript` in a new temporary folder, with these settings, and the
@@ -73,16 +81,19 @@ fn stderr_lines(started: &mut Started) -> Lines<BufReader<ChildStderr>> {
 }
 
 async fn wait_for_line(lines: &mut Lines<BufReader<ChildStderr>>, text: &str) {
+    let mut said = Vec::new();
     let found = timeout(LIMIT, async {
         while let Some(line) = lines.next_line().await.expect("read stderr") {
-            if line.contains(text) {
+            let hit = line.contains(text);
+            said.push(line);
+            if hit {
                 return true;
             }
         }
         false
     })
     .await;
-    assert_eq!(found, Ok(true), "stderr never said {text:?}");
+    assert_eq!(found, Ok(true), "stderr never said {text:?}, but {said:?}");
 }
 
 /// The pid in the first `<kind> <pid> ...` line of the fake's log.
