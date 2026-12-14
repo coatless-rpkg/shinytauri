@@ -157,6 +157,28 @@ test_that("the key waits for the app page, then takes the title it set", {
   # Back at the launcher, the key's work is done.
   expect_null(smoke_key_title(c(live, suite_lines[[6]]), expected))
 })
+test_that("smoke_page_env reads the environment of WebKit's page processes", {
+  proc <- withr::local_tempdir()
+  process <- function(pid, cmdline, environ) {
+    dir.create(file.path(proc, pid))
+    write <- function(texts, file) {
+      writeBin(unlist(lapply(texts, function(x) c(charToRaw(x), as.raw(0)))),
+               file.path(proc, pid, file))
+    }
+    write(cmdline, "cmdline")
+    write(environ, "environ")
+  }
+  process("10", c("/usr/bin/app", "WebKitWebProcess"), "A=1")
+  expect_match(smoke_page_env("A=1", proc), "no WebKit page process")
+  process("11", c("/usr/lib/webkit2gtk-4.1/WebKitWebProcess", "7", "20"),
+          c("HOME=/h", "A=1"))
+  expect_null(smoke_page_env("A=1", proc))
+  expect_match(smoke_page_env("A=", proc), "process 11 has no A=$")
+  # One whose files cannot be read.
+  dir.create(file.path(proc, "12"))
+  expect_null(smoke_page_env("A=1", proc))
+})
+
 test_that("smoke_stop_pids signals the AppImage's child only for a Linux bundle", {
   expect_equal(smoke_stop_pids(42L, "mac", "bundle"), 42L)
   expect_equal(smoke_stop_pids(42L, "linux", "run"), 42L)
@@ -202,6 +224,10 @@ test_that("smoke_args reads the options and fills the defaults", {
   expect_equal(smoke_args(c("--strategy", "system", "--launches", "2", "--stop", "kill"))[c("launches", "stop")],
                list(launches = 2, stop = "kill"))
   expect_null(a$expect_opened)
+  expect_equal(smoke_args(c("--strategy", "shinylive", "--wait-line", "plot shown$"))$wait_line, "plot shown$")
+  page_env <- c("--strategy", "shinylive", "--page-env", "A=1")
+  expect_equal(smoke_args(page_env, "linux")$page_env, "A=1")
+  expect_error(smoke_args(page_env, "mac"), "Linux only")
   expect_equal(smoke_args(c("--strategy", "system", "--expect-opened", "link", "--expect-frame", "frame"))[c("expect_opened", "expect_frame")],
                list(expect_opened = "link", expect_frame = "frame"))
   expect_equal(smoke_args(c("--strategy", "system", "--stop", "early"))$stop, "early")

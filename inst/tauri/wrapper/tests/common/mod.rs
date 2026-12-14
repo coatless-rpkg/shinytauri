@@ -65,6 +65,8 @@ pub fn fake_py(dir: &Path, cfg: Value) -> PathBuf {
 /// (ETXTBSY), and a child that another test thread starts during the copy
 /// keeps a duplicate of the copy's write descriptor until it runs its own
 /// program. So a copied fake can fail to start when tests run in parallel.
+/// macOS gets a copy all the same: now and then it kills a program started
+/// from a new link.
 #[cfg(unix)]
 fn place_fake(built: &Path, fake: &Path) {
     // An earlier fake here may be a link to `built`. Copying over it would
@@ -75,7 +77,9 @@ fn place_fake(built: &Path, fake: &Path) {
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
         Err(err) => panic!("remove the earlier fake {}: {err}", fake.display()),
     }
-    if let Err(err) = std::fs::hard_link(built, fake) {
+    if cfg!(target_os = "macos") {
+        std::fs::copy(built, fake).expect("copy the fake");
+    } else if let Err(err) = std::fs::hard_link(built, fake) {
         // The test harness shows this only for a failing test, which is
         // where an ETXTBSY would need explaining.
         eprintln!(
