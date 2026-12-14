@@ -18,9 +18,8 @@ Invisibly \code{TRUE}. Stops with an error of class
 is not.
 }
 \description{
-electron-builder makes macOS apps and their disk images only on macOS.
-Elsewhere a \code{mac} build fails, and \code{\link[=build_for_platforms]{build_for_platforms()}} only reports
-the failure, so \code{\link[=export]{export()}} would finish without an installer. It calls
-this before anything is converted instead.
+Tauri builds macOS apps and their disk images only on macOS. \code{\link[=export]{export()}}
+calls this before anything is converted. \code{\link[=check_tauri_build_host]{check_tauri_build_host()}} stops a
+target for any other system than this one.
 }
 \keyword{internal}

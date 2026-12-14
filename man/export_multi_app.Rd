@@ -30,6 +30,6 @@ before the call.}
 \description{
 \code{export()} settles the suite's slug before it calls this function. When
 called directly without \code{app.slug}, the slug comes from the resolved
-suite name, as it did in earlier releases.
+suite name.
 }
 \keyword{internal}

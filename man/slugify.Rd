@@ -14,6 +14,6 @@ Character string. The slugified name.
 }
 \description{
 Converts an application display name to a lowercase, hyphen-separated
-string safe for use in file paths, container names, and npm package names.
+string safe for use in file paths, container names, and app identifiers.
 }
 \keyword{internal}

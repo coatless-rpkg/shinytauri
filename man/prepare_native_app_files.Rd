@@ -41,7 +41,7 @@ List with elements \code{converted_app} (path) and
 }
 \description{
 Copies the app source into \verb{destdir/shiny-app/}, detects package
-dependencies, and writes runtime + dependency manifests that the
-Electron backends will consume at launch time.
+dependencies, and writes the runtime and dependency manifests that the
+build and the app read.
 }
 \keyword{internal}

@@ -278,8 +278,8 @@ r_expected_sha256 <- function(version, platform = NULL, arch = NULL) {
 
 #' Generate a runtime manifest for auto-download
 #'
-#' Creates a JSON manifest that the Electron app reads on first launch
-#' to download the R runtime.
+#' Creates the JSON manifest from which the app downloads the R runtime on
+#' its first launch.
 #'
 #' @param version Character string. R version.
 #' @param platform Character string. Target platform.
@@ -302,9 +302,9 @@ generate_runtime_manifest <- function(version, platform = NULL, arch = NULL) {
     arch = arch
   )
 
-  # Embed the published SHA-256 so the Electron runtime-downloader verifies the
-  # archive before extraction on first launch. Omitted when unavailable; the
-  # downloader treats an absent hash as "verification unavailable".
+  # The app checks the archive against the published SHA-256 before it
+  # extracts it. Omitted when unavailable: the app then logs a warning and
+  # extracts the archive unchecked.
   sha256 <- r_expected_sha256(version, platform, arch)
   if (!is.null(sha256)) manifest$sha256 <- sha256
 

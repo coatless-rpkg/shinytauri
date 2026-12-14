@@ -98,9 +98,10 @@ query_sysreqs <- function(pkgs, distribution = "ubuntu", release = "24.04",
 
 #' Generate a dependency manifest file
 #'
-#' Creates a JSON manifest describing the packages an app needs.
-#' This manifest is written into the Electron app and used by the
-#' auto-download and container strategies to install packages at runtime.
+#' Creates a JSON manifest describing the packages an app needs. With the
+#' system and auto-download strategies the app reads it at its start and
+#' installs what is missing. The bundled strategy installs the packages at
+#' build time, and the container strategy in the image.
 #'
 #' @param packages Character vector of package names.
 #' @param language Character string: "r" or "python".
@@ -164,8 +165,8 @@ generate_dependency_manifest <- function(packages, language,
 
   # Look up Linux system dependencies at build time. The service reports one
   # distribution per call, so query Debian/Ubuntu and Fedora/RedHat separately.
-  # as.list() forces JSON array shape so the JS consumer can iterate even when
-  # a distro has exactly one system package.
+  # as.list() keeps a JSON array, which the app expects, even when a distro
+  # has exactly one system package.
   if (language == "r" && length(packages) > 0) {
     sysreq_packages <- setdiff(packages, local_packages)
     bioc_release <- bioconductor$release

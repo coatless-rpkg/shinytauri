@@ -2,7 +2,7 @@
 % Please edit documentation in R/build-runtime.R
 \name{embed_python_runtime}
 \alias{embed_python_runtime}
-\title{Embed a portable Python runtime into a bundled Electron build}
+\title{Embed a portable Python runtime into a bundled app}
 \usage{
 embed_python_runtime(
   output_dir,
@@ -15,7 +15,7 @@ embed_python_runtime(
 )
 }
 \arguments{
-\item{output_dir}{Character. The Electron app output directory.}
+\item{output_dir}{Character. The project's \code{resources} directory.}
 
 \item{packages}{Character vector. Python package specs (may be empty/NULL).}
 
@@ -33,12 +33,11 @@ embed_python_runtime(
 Invisibly, the path to the embedded \code{runtime/Python} directory.
 }
 \description{
-Behavior-preserving extraction of the Python bundled-embedding block from
-\code{\link[=build_tauri_app]{build_tauri_app()}}. ALWAYS installs + copies the interpreter so the shared
-\code{runtime/Python} path exists for suite-wide bundled detection; only the pip
-install is gated on a non-empty \code{packages} set. Warn-only (not abort) on pip
-failure; the result is not verified, matching the original block. Reproduces
-the three \code{output_dir}-derived paths and the unix-only fallback glob so the
-\code{native-py.js} \code{sys.path} expectations hold.
+ALWAYS installs + copies the interpreter so the shared \code{runtime/Python}
+path exists for suite-wide bundled detection; only the pip install is gated
+on a non-empty \code{packages} set. Warn-only (not abort) on pip failure; the
+result is not verified. The packages go to
+\code{runtime/Python/lib/python/site-packages}, which the app puts on
+\code{PYTHONPATH} when it starts Python.
 }
 \keyword{internal}

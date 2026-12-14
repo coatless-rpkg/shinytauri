@@ -17,7 +17,7 @@ generate_runtime_manifest(version, platform = NULL, arch = NULL)
 Character string. JSON content.
 }
 \description{
-Creates a JSON manifest that the Electron app reads on first launch
-to download the R runtime.
+Creates the JSON manifest from which the app downloads the R runtime on
+its first launch.
 }
 \keyword{internal}

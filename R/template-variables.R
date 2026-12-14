@@ -7,15 +7,14 @@
 #' Most variables here correspond to a `{{...}}` placeholder in
 #' `inst/tauri/ui/lifecycle.html`, and [write_shinytauri_json()] writes some
 #' of them, such as `backend_config`, to `shinytauri.json` for the wrapper.
-#' The list is a superset: other entries are reserved for future
-#' placeholders. Adding a new placeholder requires adding it here.
+#' Some entries have no reader, among them every `*_js` one. Adding a new
+#' placeholder requires adding it here.
 #'
-#' A configuration string that a template's JavaScript (`main.js` or an
-#' inline `<script>` in an HTML template) places inside a single-quoted
-#' literal also has an escaped `*_js` entry (see [js_str()]), which the
-#' template renders with a triple mustache, as in `'{{{app_name_js}}}'`.
-#' JSON inlined into a script is built with [json_for_script()]. The plain
-#' entries are HTML-escaped by a double mustache and belong in HTML markup.
+#' A `*_js` entry is a configuration string escaped by [js_str()] for a
+#' single-quoted literal in a page's script, rendered with a triple mustache,
+#' as in `'{{{app_name_js}}}'`. JSON inlined into a script is built with
+#' [json_for_script()]. The plain entries are HTML-escaped by a double
+#' mustache and belong in HTML markup.
 #'
 #' The pages' colours and font reach them only as `theme_css` and
 #' `launcher_theme_css`, one `--se-<name>: <value>;` line per entry, which
@@ -54,17 +53,15 @@ generate_template_variables <- function(app_name, app_slug, app_type,
   # the homepage, and its Email button writes to the author's email.
   metadata <- app_metadata(config)
 
-  # Config strings that main.js or the lifecycle page script places inside
-  # single-quoted JavaScript literals. Each one also gets a js_str()-escaped
-  # `*_js` entry below.
+  # Each of these strings also gets a js_str()-escaped `*_js` entry below.
   app_version <- config$app$version %||% SHINYTAURI_DEFAULTS$app_version
   tray_tooltip <- config$tray$tooltip %||% app_name
   # copy_brand_assets() copies the app icon to icon_asset_path(), which keeps
   # its extension in lower case (icon.ico, icon.icns or icon.png).
   icon_file <- if (!is.null(icon)) basename(icon_asset_path(icon))
   # The tray shows tray.icon, which copy_brand_assets() copies to
-  # assets/<tray_icon_file()>, or else the app icon. main.js joins the name
-  # under assets/, so the template carries only the file name.
+  # assets/<tray_icon_file()>, or else the app icon. The wrapper looks for the
+  # name in assets/, so this is only the file name.
   tray_icon <- if (!is.null(config$tray$icon)) {
     tray_icon_file(config$tray$icon, icon)
   } else {
@@ -83,8 +80,7 @@ generate_template_variables <- function(app_name, app_slug, app_type,
     app_version = app_version,
     app_version_js = js_str(app_version),
 
-    # About dialog metadata. main.js renders each value only when its flag
-    # is set, so a blank setting leaves out its line or button.
+    # The app metadata, escaped, each with a flag that says whether it is set.
     app_description_js = js_str(metadata$description),
     has_app_description = is_nonempty_string(metadata$description),
     app_author_js = js_str(metadata$author$name),
@@ -105,7 +101,7 @@ generate_template_variables <- function(app_name, app_slug, app_type,
     has_about_credits = is_nonempty_string(metadata$description) ||
       is_nonempty_string(metadata$author$name),
     has_icon = !is.null(icon),
-    # Carry the real file name so the BrowserWindow icon path is not broken.
+    # The name of the app icon's copy in assets/.
     icon_file = icon_file %||% "icon.png",
     window_width = config$window$width %||% SHINYTAURI_DEFAULTS$window_width,
     window_height = config$window$height %||% SHINYTAURI_DEFAULTS$window_height,
@@ -228,11 +224,10 @@ backend_config <- function(runtime_strategy, app_type, app_slug, config,
 
 #' Escape a value for a single-quoted JavaScript string literal
 #'
-#' Rendered templates place configuration strings between single quotes in
-#' JavaScript, both in `main.js` and in the inline `<script>` of
-#' `lifecycle.html`, as in `title: 'Close {{{app_name_js}}}'`. This escapes
-#' backslashes and then single quotes, turns carriage returns and line feeds
-#' into spaces, and writes U+2028, U+2029, and every `<` as escape sequences
+#' For a configuration string that a page's script holds between single
+#' quotes, as in `title: 'Close {{{app_name_js}}}'`. This escapes backslashes
+#' and then single quotes, turns carriage returns and line feeds into spaces,
+#' and writes U+2028, U+2029, and every `<` as escape sequences
 #' (`<` becomes `\u003C`). No value can then end the literal early, change
 #' its meaning (a Windows path keeps its backslashes), or end or disturb an
 #' HTML `<script>` block. Double quotes are left alone, so use the result
@@ -269,8 +264,7 @@ js_str <- function(x) {
 #' writes every `<` as `\u003C`, and U+2028 and U+2029 as escape sequences,
 #' so the JSON stays valid and keeps its value. Templates use it for every
 #' JSON value they inline into script code, such as
-#' `var apps = {{{apps_json}}};` in `launcher.html` and the backend config in
-#' `main.js`.
+#' `var apps = {{{apps_json}}};` in `launcher.html`.
 #'
 #' @param x Value to serialize (with `auto_unbox = TRUE`).
 #' @return A single string of JSON.

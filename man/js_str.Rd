@@ -15,11 +15,10 @@ js_str(x)
 A character vector, or \code{NULL} when \code{x} is \code{NULL}.
 }
 \description{
-Rendered templates place configuration strings between single quotes in
-JavaScript, both in \code{main.js} and in the inline \verb{<script>} of
-\code{lifecycle.html}, as in \code{title: 'Close {{{app_name_js}}}'}. This escapes
-backslashes and then single quotes, turns carriage returns and line feeds
-into spaces, and writes U+2028, U+2029, and every \code{<} as escape sequences
+For a configuration string that a page's script holds between single
+quotes, as in \code{title: 'Close {{{app_name_js}}}'}. This escapes backslashes
+and then single quotes, turns carriage returns and line feeds into spaces,
+and writes U+2028, U+2029, and every \code{<} as escape sequences
 (\code{<} becomes \verb{\\u003C}). No value can then end the literal early, change
 its meaning (a Windows path keeps its backslashes), or end or disturb an
 HTML \verb{<script>} block. Double quotes are left alone, so use the result

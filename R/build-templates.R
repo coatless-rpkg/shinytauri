@@ -50,8 +50,8 @@ process_templates <- function(output_dir, app_name, app_type,
   app_slug <- config$app$slug %||% slugify(app_name)
   validate_slug(app_slug)
 
-  # Both package.json and main.js read app.author; normalize it once so a
-  # malformed value warns a single time.
+  # app.author is read more than once below; normalize it once so a malformed
+  # value warns a single time.
   if (!is.null(config$app$author)) {
     config$app$author <- normalize_app_author(config$app$author)
   }
@@ -403,8 +403,7 @@ copy_brand_assets <- function(output_dir, icon, config, apps = NULL) {
 #' [copy_brand_assets()] copies `tray.icon` into `resources/assets/` under
 #' this name. The file keeps its own name unless that is the name of the app
 #' icon's copy (see [icon_asset_path()]), ignoring case. Then it gets a
-#' `tray-` prefix, so that neither copy replaces the other: every platform's
-#' build takes its icon from the app icon's copy.
+#' `tray-` prefix, so that neither copy replaces the other.
 #'
 #' @param tray_icon Character. Path to the tray icon.
 #' @param icon Character path to the app icon, or `NULL`.

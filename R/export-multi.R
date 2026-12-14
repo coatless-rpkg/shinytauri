@@ -84,7 +84,7 @@ merge_dependency_sets <- function(sets) {
 #'
 #' `export()` settles the suite's slug before it calls this function. When
 #' called directly without `app.slug`, the slug comes from the resolved
-#' suite name, as it did in earlier releases.
+#' suite name.
 #'
 #' @param slug_pinned Logical. Whether the configuration sets `app.slug`, for
 #'   the progress output; `export()` passes it because it fills in the slug
@@ -698,7 +698,7 @@ warn_conflicting_requirements <- function(manifests) {
 
 #' Write a suite's apps manifest
 #'
-#' Writes `apps-manifest.json` as shinyelectron does: `schema_version`, the
+#' Writes `apps-manifest.json`, which holds `schema_version`, the
 #' app entries, the suite's default type and its runtime strategy. Both
 #' copies, the staging one under `destdir` and the project's under
 #' `resources/`, are written here, so they hold the same bytes.

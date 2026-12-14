@@ -2,7 +2,7 @@
 % Please edit documentation in R/icons.R
 \name{icon_asset_path}
 \alias{icon_asset_path}
-\title{Project path of the app icon}
+\title{Path of the app icon's copy in the resources}
 \usage{
 icon_asset_path(icon)
 }
@@ -10,15 +10,13 @@ icon_asset_path(icon)
 \item{icon}{Character. Path to the app icon.}
 }
 \value{
-Character. The icon path relative to the Electron project, such
-as \code{"assets/icon.png"}.
+Character. The icon path relative to the project's \code{resources}
+directory, such as \code{"assets/icon.png"}.
 }
 \description{
-\code{\link[=copy_brand_assets]{copy_brand_assets()}} copies the app icon into the generated project
-under this name, and package.json and \code{main.js} refer to the copy. The
-extension is kept, lowercased: up to version 26.14, electron-builder
-recognizes the format of an icon file only by a lower-case extension, and
-stops the build when asked to make a Linux icon set from a file named,
-say, \code{icon.PNG}.
+\code{\link[=copy_brand_assets]{copy_brand_assets()}} copies the app icon under this name, and the tray
+shows the copy when \code{tray.icon} is unset. The extension is kept, in lower
+case. The app's own icons do not come from the copy: \code{\link[=write_tauri_icons]{write_tauri_icons()}}
+makes them from the icon file itself.
 }
 \keyword{internal}

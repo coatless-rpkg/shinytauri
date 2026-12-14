@@ -2,7 +2,7 @@
 % Please edit documentation in R/build-runtime.R
 \name{embed_r_runtime}
 \alias{embed_r_runtime}
-\title{Embed a portable R runtime into a bundled Electron build}
+\title{Embed a portable R runtime into a bundled app}
 \usage{
 embed_r_runtime(
   output_dir,
@@ -17,7 +17,7 @@ embed_r_runtime(
 )
 }
 \arguments{
-\item{output_dir}{Character. The Electron app output directory.}
+\item{output_dir}{Character. The project's \code{resources} directory.}
 
 \item{packages}{Character vector. DIRECT R package names (may be empty/NULL).}
 
@@ -47,11 +47,10 @@ directory.}
 Invisibly, the path to the embedded \code{runtime/R} directory.
 }
 \description{
-Behavior-preserving extraction of the R bundled-embedding block from
-\code{\link[=build_tauri_app]{build_tauri_app()}}. ALWAYS installs + copies the interpreter (and resolves
-symlinks) so the shared \code{runtime/R} path exists for suite-wide bundled
-detection; only the package install is gated on a non-empty package set
-(\code{packages} plus any local packages and their declared dependencies).
+ALWAYS installs + copies the interpreter (and resolves symlinks) so the
+shared \code{runtime/R} path exists for suite-wide bundled detection; only the
+package install is gated on a non-empty package set (\code{packages} plus any
+local packages and their declared dependencies).
 \code{packages} is the DIRECT set (as stored in \code{dependencies.json}); the recursive
 dependency closure and the \code{pre_installed} setdiff are resolved here, against
 the freshly-created \code{runtime/R/library}. Local packages are installed last,

@@ -568,9 +568,8 @@ embed_python_or_stop <- function(resources, packages, index_urls, version,
 #'
 #' R's `timeout` option is raised to at least an hour for the call and put
 #' back afterwards. Its default of 60 seconds ends the download of a runtime
-#' of about 100 MB on a link slower than about 1.7 MB/s. The installers are
-#' shared with shinyelectron and use the option as they find it, so the
-#' build raises it here.
+#' of about 100 MB on a link slower than about 1.7 MB/s. The installers use
+#' the option as they find it, so the build raises it here.
 #'
 #' @param language Character. `"r"` or `"python"`.
 #' @param version Character. The runtime version.

@@ -18,10 +18,9 @@ falls back to \code{"latest"}.}
 Named list of container settings.
 }
 \description{
-Produces the container-specific settings that are merged into
-\code{backend_config} (see \code{\link[=generate_template_variables]{generate_template_variables()}}) and consumed by
-\code{inst/electron/backends/container.js} at runtime. The configured engine is
-passed through as-is; image selection and engine auto-detection happen on
-the end user's machine in \code{container.js}.
+Produces the container-specific settings that \code{\link[=backend_config]{backend_config()}} adds to
+the backend's settings, which the app reads from \code{shinytauri.json}. The
+configured engine is passed through as-is; image selection and engine
+auto-detection happen in the app, on the end user's machine.
 }
 \keyword{internal}

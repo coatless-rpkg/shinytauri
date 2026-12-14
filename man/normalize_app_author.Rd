@@ -15,10 +15,9 @@ A list with \code{name}, \code{email}, and \code{url} entries, each a string or
 returns \code{NULL}.
 }
 \description{
-\code{app.author} takes either form npm uses for a person: a string
-\code{"Name <email> (url)"}, where each part is optional, or a map with \code{name},
-\code{email}, and \code{url} entries. Both become the same list, which fills the
-\code{author} field of \code{package.json} and the About dialog. The string is split
-the way npm and electron-builder split it.
+\code{app.author} is a string \code{"Name <email> (url)"}, where each part is
+optional, or a map with \code{name}, \code{email}, and \code{url} entries. Both become the
+same list. Its name is the publisher in \code{tauri.conf.json}, and the About
+dialog shows the name and writes to the email.
 }
 \keyword{internal}

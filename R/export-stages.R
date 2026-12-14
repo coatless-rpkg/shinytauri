@@ -27,10 +27,9 @@ resolve_build_targets <- function(platform, arch, config) {
 
 #' Stop when a macOS target is built on another system
 #'
-#' electron-builder makes macOS apps and their disk images only on macOS.
-#' Elsewhere a `mac` build fails, and [build_for_platforms()] only reports
-#' the failure, so [export()] would finish without an installer. It calls
-#' this before anything is converted instead.
+#' Tauri builds macOS apps and their disk images only on macOS. [export()]
+#' calls this before anything is converted. [check_tauri_build_host()] stops a
+#' target for any other system than this one.
 #'
 #' @param platform Character vector. The resolved target platforms.
 #' @param from_config Character vector. The settings that supplied the
@@ -125,8 +124,8 @@ convert_app_to_shinylive <- function(appdir, destdir, app_type, verbose = TRUE) 
 #' Prepare native Shiny app files for packaging
 #'
 #' Copies the app source into `destdir/shiny-app/`, detects package
-#' dependencies, and writes runtime + dependency manifests that the
-#' Electron backends will consume at launch time.
+#' dependencies, and writes the runtime and dependency manifests that the
+#' build and the app read.
 #'
 #' @inheritParams convert_app_to_shinylive
 #' @param runtime_strategy Character. Resolved runtime strategy.

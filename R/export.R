@@ -97,7 +97,7 @@ export <- function(appdir, destdir, app_name = NULL, app_type = NULL,
                    overwrite = FALSE, build = TRUE, run_after = FALSE,
                    open_after = FALSE, verbose = TRUE) {
 
-  # Expand ~ in paths before passing to external tools (Python, npm, etc.)
+  # Expand ~ in paths before passing them to external tools such as Python.
   appdir <- path.expand(appdir)
   destdir <- path.expand(destdir)
 

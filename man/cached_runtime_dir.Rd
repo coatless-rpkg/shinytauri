@@ -31,8 +31,7 @@ checksum on every call, so a build fetches it twice: here, and again in
 \details{
 R's \code{timeout} option is raised to at least an hour for the call and put
 back afterwards. Its default of 60 seconds ends the download of a runtime
-of about 100 MB on a link slower than about 1.7 MB/s. The installers are
-shared with shinyelectron and use the option as they find it, so the
-build raises it here.
+of about 100 MB on a link slower than about 1.7 MB/s. The installers use
+the option as they find it, so the build raises it here.
 }
 \keyword{internal}

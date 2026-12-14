@@ -25,11 +25,12 @@ validate_app_name <- function(app_name, field = "app_name") {
   if (nchar(app_name) == 0) {
     cli::cli_abort(c("{.field {field}} cannot be empty", hint))
   }
-  # npm package names have a 214-character limit
+  # Tauri names the installers after the app, and a file name holds at most
+  # 255 characters, with the version and the architecture.
   if (nchar(app_name) > 200) {
     cli::cli_abort(c(
       "{.field {field}} is too long ({nchar(app_name)} characters)",
-      "i" = "Maximum 200 characters (npm limit is 214, slug adds overhead)",
+      "i" = "Maximum 200 characters: Tauri names the installers after the app, and a file name is limited to 255.",
       hint
     ))
   }

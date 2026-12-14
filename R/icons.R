@@ -1,17 +1,13 @@
-# Moved from shinyelectron afb9f1e R/build-package-json.R:274-440.
-
-#' Project path of the app icon
+#' Path of the app icon's copy in the resources
 #'
-#' [copy_brand_assets()] copies the app icon into the generated project
-#' under this name, and package.json and `main.js` refer to the copy. The
-#' extension is kept, lowercased: up to version 26.14, electron-builder
-#' recognizes the format of an icon file only by a lower-case extension, and
-#' stops the build when asked to make a Linux icon set from a file named,
-#' say, `icon.PNG`.
+#' [copy_brand_assets()] copies the app icon under this name, and the tray
+#' shows the copy when `tray.icon` is unset. The extension is kept, in lower
+#' case. The app's own icons do not come from the copy: [write_tauri_icons()]
+#' makes them from the icon file itself.
 #'
 #' @param icon Character. Path to the app icon.
-#' @return Character. The icon path relative to the Electron project, such
-#'   as `"assets/icon.png"`.
+#' @return Character. The icon path relative to the project's `resources`
+#'   directory, such as `"assets/icon.png"`.
 #' @keywords internal
 icon_asset_path <- function(icon) {
   paste0("assets/icon.", tolower(tools::file_ext(icon)))

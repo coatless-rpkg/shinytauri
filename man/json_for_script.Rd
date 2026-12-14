@@ -19,7 +19,6 @@ parser from ending the surrounding \verb{<script>} block at its closing tag. Thi
 writes every \code{<} as \verb{\\u003C}, and U+2028 and U+2029 as escape sequences,
 so the JSON stays valid and keeps its value. Templates use it for every
 JSON value they inline into script code, such as
-\verb{var apps = \{\{\{apps_json\}\}\};} in \code{launcher.html} and the backend config in
-\code{main.js}.
+\verb{var apps = \{\{\{apps_json\}\}\};} in \code{launcher.html}.
 }
 \keyword{internal}

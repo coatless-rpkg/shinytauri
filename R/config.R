@@ -579,9 +579,9 @@ validate_config <- function(config) {
     config$container$tag <- tag_text
   }
 
-  # Validate lifecycle timeouts. Both are milliseconds, and shutdown_timeout
-  # is written into main.js as a JavaScript literal, so a value such as "10s"
-  # would stop the app from launching.
+  # Validate lifecycle timeouts. Both are milliseconds, and the app reads both
+  # from shinytauri.json as numbers, so it would not start with a value such
+  # as "10s".
   for (key in c("startup_timeout", "shutdown_timeout")) {
     value <- config$lifecycle[[key]]
     if (!is.null(value) && !is_timeout_ms(value)) {
@@ -671,7 +671,7 @@ validate_config <- function(config) {
     (is.logical(bioc) && length(bioc) == 1L && !is.na(bioc)) ||
     (is.character(bioc) && length(bioc) == 1L && grepl("^[0-9]+\\.[0-9]+$", bioc))
   if (!bioc_ok) {
-    # Local difference: upstream's {.val \"3.24\"} prints "\"3.24\"".
+    # {.code}, since {.val \"3.24\"} prints "\"3.24\"".
     cli::cli_abort(c(
       "Invalid {.field dependencies.r.bioconductor} in config: {.val {bioc}}",
       "i" = "Must be {.code true}, {.code false}, or a release in quotes, such as {.code \"3.24\"}.",
@@ -758,7 +758,7 @@ validate_config <- function(config) {
     config$app$version <- version_text
   }
 
-  # Validate the app metadata that fills package.json and the About dialog.
+  # Validate the app metadata that fills tauri.conf.json and the About dialog.
   for (key in c("description", "copyright")) {
     value <- config$app[[key]]
     if (!is.null(value) && !(is.character(value) && length(value) == 1L)) {
@@ -771,8 +771,8 @@ validate_config <- function(config) {
     }
   }
 
-  # app.author is an npm person string or a map. A malformed value is
-  # dropped; normalize_app_author() explains why.
+  # app.author is a string such as "Name <email> (url)" or a map. A malformed
+  # value is dropped; normalize_app_author() explains why.
   if (!is.null(config$app$author) && is.null(normalize_app_author(config$app$author))) {
     config$app$author <- NULL
   }
@@ -1428,9 +1428,9 @@ read_brand_yml <- function(appdir) {
 #'
 #' In a brand.yml `color` block the semantic roles (`primary`, `background`,
 #' `foreground`, ...) may either hold a colour directly or name an entry in
-#' `color.palette`. shinytauri reads these roles verbatim for the Electron
-#' shell, so a reference such as `primary: plum` must be resolved to its palette
-#' value before use. Roles that already hold a literal colour are left untouched.
+#' `color.palette`. The startup page and the launcher need a colour, so a
+#' reference such as `primary: plum` must be resolved to its palette value
+#' before use. Roles that already hold a literal colour are left untouched.
 #'
 #' @param brand List or NULL. Parsed `_brand.yml` contents.
 #' @return The brand list with `color` roles resolved against `color.palette`.

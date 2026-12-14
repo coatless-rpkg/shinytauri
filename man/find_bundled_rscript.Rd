@@ -7,7 +7,7 @@
 find_bundled_rscript(runtime_dir)
 }
 \arguments{
-\item{runtime_dir}{Character path to \code{runtime/R} inside the Electron app.}
+\item{runtime_dir}{Character path to \code{runtime/R} in the app's resources.}
 }
 \value{
 Character path to Rscript, or NULL if not found.

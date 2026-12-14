@@ -15,7 +15,7 @@ entries, each \code{NULL} when unset.
 }
 \description{
 Reads \code{app.description}, \code{app.author}, \code{app.homepage}, and \code{app.copyright}
-for \code{package.json} and the About dialog, keeping only usable values: text
+for \code{tauri.conf.json} and the About dialog, keeping only usable values: text
 is reduced to one line with \code{\link[=metadata_text]{metadata_text()}}, so blank text counts as
 unset, the author is normalized with \code{\link[=normalize_app_author]{normalize_app_author()}}, and a
 homepage must be an http or https URL (\code{validate_config()} rejects any

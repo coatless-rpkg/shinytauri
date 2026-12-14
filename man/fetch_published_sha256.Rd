@@ -31,7 +31,6 @@ asset. Pass \code{asset_filename} and the matching line's hash is returned.
 
 Returns \code{NULL} when the checksum cannot be fetched or no matching entry is
 found, so callers can continue without verification rather than failing on a
-transient network error (the same graceful-skip behavior as the Node.js
-installer).
+transient network error.
 }
 \keyword{internal}

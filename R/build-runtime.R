@@ -1,16 +1,15 @@
-#' Embed a portable R runtime into a bundled Electron build
+#' Embed a portable R runtime into a bundled app
 #'
-#' Behavior-preserving extraction of the R bundled-embedding block from
-#' [build_tauri_app()]. ALWAYS installs + copies the interpreter (and resolves
-#' symlinks) so the shared `runtime/R` path exists for suite-wide bundled
-#' detection; only the package install is gated on a non-empty package set
-#' (`packages` plus any local packages and their declared dependencies).
+#' ALWAYS installs + copies the interpreter (and resolves symlinks) so the
+#' shared `runtime/R` path exists for suite-wide bundled detection; only the
+#' package install is gated on a non-empty package set (`packages` plus any
+#' local packages and their declared dependencies).
 #' `packages` is the DIRECT set (as stored in `dependencies.json`); the recursive
 #' dependency closure and the `pre_installed` setdiff are resolved here, against
 #' the freshly-created `runtime/R/library`. Local packages are installed last,
 #' with [install_local_r_packages()].
 #'
-#' @param output_dir Character. The Electron app output directory.
+#' @param output_dir Character. The project's `resources` directory.
 #' @param packages Character vector. DIRECT R package names (may be empty/NULL).
 #' @param repos Character vector. CRAN-like repository URLs. `NULL` uses the
 #'   default CRAN mirror.
@@ -53,8 +52,8 @@ embed_r_runtime <- function(output_dir, packages, repos, version,
   direct_pkgs <- unique(c(unlist(packages), local_names, local_declared))
 
   # Resolve the effective version ONCE and pass it to both install_r_portable and
-  # r_executable, replacing the two independent NULL-fallbacks that could
-  # otherwise make two GitHub API calls that disagree.
+  # r_executable: each would look up the newest release itself, and the two
+  # answers could differ.
   effective_version <- version %||% r_portable_latest_version(platform)
 
   r_path <- install_r_portable(
@@ -64,13 +63,12 @@ embed_r_runtime <- function(output_dir, packages, repos, version,
     verbose = verbose
   )
 
-  # Copy runtime into the Electron app
+  # Copy the runtime into the app's resources
   runtime_dest <- fs::path(output_dir, "runtime", "R")
   copy_dir_contents(r_path, runtime_dest)
 
-  # Resolve symlinks that point outside the package directory.
-  # Portable R may contain fontconfig symlinks pointing to system R,
-  # which electron-builder refuses to package (security protection).
+  # Replace each linked file with the file itself and remove dead links, at
+  # which Tauri's build stops.
   runtime_files <- list.files(runtime_dest, recursive = TRUE,
                               full.names = TRUE, all.files = TRUE)
   for (f in runtime_files) {
@@ -96,8 +94,8 @@ embed_r_runtime <- function(output_dir, packages, repos, version,
     # NOT into portable-r-*/library/. On macOS, installing into the
     # bundled R's own library triggers hardened-runtime library
     # validation at dyn.load() time, causing segfaults on unsigned
-    # CRAN binaries. The sibling-library layout avoids that; the
-    # Electron runtime (native-r.js) prepends this path to .libPaths().
+    # CRAN binaries. The sibling-library layout avoids that; the app puts
+    # this path first in .libPaths() when it starts R.
     # The full path: the install below runs from another working directory,
     # where a path relative to the caller's would not be found.
     lib_path <- fs::path_abs(fs::path(runtime_dest, "library"))
@@ -274,17 +272,16 @@ r_library_priorities <- function(lib) {
   stats::setNames(priority, pkgs)
 }
 
-#' Embed a portable Python runtime into a bundled Electron build
+#' Embed a portable Python runtime into a bundled app
 #'
-#' Behavior-preserving extraction of the Python bundled-embedding block from
-#' [build_tauri_app()]. ALWAYS installs + copies the interpreter so the shared
-#' `runtime/Python` path exists for suite-wide bundled detection; only the pip
-#' install is gated on a non-empty `packages` set. Warn-only (not abort) on pip
-#' failure; the result is not verified, matching the original block. Reproduces
-#' the three `output_dir`-derived paths and the unix-only fallback glob so the
-#' `native-py.js` `sys.path` expectations hold.
+#' ALWAYS installs + copies the interpreter so the shared `runtime/Python`
+#' path exists for suite-wide bundled detection; only the pip install is gated
+#' on a non-empty `packages` set. Warn-only (not abort) on pip failure; the
+#' result is not verified. The packages go to
+#' `runtime/Python/lib/python/site-packages`, which the app puts on
+#' `PYTHONPATH` when it starts Python.
 #'
-#' @param output_dir Character. The Electron app output directory.
+#' @param output_dir Character. The project's `resources` directory.
 #' @param packages Character vector. Python package specs (may be empty/NULL).
 #' @param index_urls Character vector. PyPI-like index URLs.
 #' @param version Character. Resolved Python version (non-NULL from callers).

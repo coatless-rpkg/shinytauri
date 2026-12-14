@@ -14,11 +14,7 @@ smart_quotes(x)
 quote, or \code{NULL} when \code{x} is \code{NULL}.
 }
 \description{
-electron-builder writes the product name, the copyright, and the author's
-name into double-quoted strings of the Windows installer (NSIS) script
-without escaping them, so a straight double quote ends the string and the
-installer build fails. electron-builder already turns the quotes in the
-description into typographic ones; this applies the same rule to the other
-values \code{generate_package_json()} writes.
+Tauri does not allow a straight double quote in the product name, so
+\code{\link[=tauri_product_name]{tauri_product_name()}} uses this.
 }
 \keyword{internal}

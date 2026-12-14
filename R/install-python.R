@@ -379,8 +379,9 @@ generate_python_runtime_manifest <- function(version, platform = NULL, arch = NU
     arch = arch
   )
 
-  # Embed the published SHA-256 so the Electron runtime-downloader verifies the
-  # archive before extraction on first launch. Omitted when unavailable.
+  # The app checks the archive against the published SHA-256 before it
+  # extracts it. Omitted when unavailable: the app then logs a warning and
+  # extracts the archive unchecked.
   sha256 <- python_expected_sha256(version, platform, arch, release_date)
   if (!is.null(sha256)) manifest$sha256 <- sha256
 
