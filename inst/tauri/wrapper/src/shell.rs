@@ -36,6 +36,41 @@ use crate::window_state::Placement;
 /// Windows. macOS's proxy navigation
 /// delegate tells a frame from a link, so it needs none there.
 pub const OUTSIDE_LINKS_JS: &str = include_str!("outside_links.js");
+
+/// Runs shinylive's R on the page's thread, which has the stack that a
+/// worker lacks from macOS 27 on.
+#[cfg(target_os = "macos")]
+const R_ON_PAGE_JS: &str = include_str!("r_on_page.js");
+
+/// Whether a worker has too little stack for an R plot on the macOS with
+/// this kernel release, such as "27.2.0". macOS 27 has kernel 27. The kernel
+/// is asked because macOS can tell an app that was built on an older system
+/// an older version of its own.
+#[cfg(target_os = "macos")]
+fn needs_r_on_page(kernel_release: &str) -> bool {
+    kernel_release
+        .split('.')
+        .next()
+        .and_then(|major| major.parse::<u32>().ok())
+        .is_some_and(|major| major >= 27)
+}
+
+/// The release of the running kernel, or nothing when it cannot be read.
+#[cfg(target_os = "macos")]
+fn kernel_release() -> String {
+    // SAFETY: all zeros is a valid `utsname`, and `uname` fills it with text
+    // that ends in a zero.
+    unsafe {
+        let mut names: libc::utsname = std::mem::zeroed();
+        if libc::uname(&mut names) != 0 {
+            return String::new();
+        }
+        std::ffi::CStr::from_ptr(names.release.as_ptr())
+            .to_string_lossy()
+            .into_owned()
+    }
+}
+
 /// The main window's label, the only one the capability names.
 pub const MAIN_LABEL: &str = "main";
 /// The shell page that follows the app's start.
@@ -160,6 +195,10 @@ pub fn create_main_window(
     }
     if cfg!(not(windows)) {
         builder = builder.initialization_script(RELAY_JS);
+    }
+    #[cfg(target_os = "macos")]
+    if needs_r_on_page(&kernel_release()) {
+        builder = builder.initialization_script(R_ON_PAGE_JS);
     }
     // macOS and Linux decide downloads in Tauri's hook, which macOS needs,
     // as wry cancels every download without one. Windows sets none, so
@@ -1277,6 +1316,20 @@ mod tests {
     use crate::suite::SuiteParts;
     use serde_json::json;
     use std::sync::mpsc;
+
+    /// Workers of macOS 15 (kernel 24) and 26 (kernel 25) have the room.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn r_runs_on_the_page_from_macos_27_on() {
+        for release in ["24.6.0", "25.0.0", "25.6.1", "", "x"] {
+            assert!(!needs_r_on_page(release), "{release}");
+        }
+        for release in ["27.0.0", "27.2.0", "28.0.0", "100.1"] {
+            assert!(needs_r_on_page(release), "{release}");
+        }
+        let major = kernel_release().split('.').next().map(str::parse::<u32>);
+        assert!(matches!(major, Some(Ok(20..))), "{}", kernel_release());
+    }
 
     /// How long a test waits for the launcher's thread.
     const WAIT: Duration = Duration::from_secs(10);
