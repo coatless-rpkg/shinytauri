@@ -4785,7 +4785,7 @@ async fn a_container_gone_while_unwatched_shows_the_followed_log() {
     let _serial = ONE_AT_A_TIME.lock().await;
     let fixture = with_current_image(json!({
         "wait": "fail",
-        "container": {"mode": "never", "stdout": ["hello"], "exit_after_ms": 200, "code": 3},
+        "container": {"mode": "never", "stdout": ["hello"], "exit_after_ms": 500, "code": 3},
     }));
     let backend = fixture.backend(timing_out_in(&fixture, Duration::from_secs(60)));
     let log = StatusLog::new();
@@ -4815,7 +4815,7 @@ async fn a_container_gone_at_the_timeout_shows_the_followed_log() {
         let fixture = with_current_image(json!({
             "logs_tail": logs_tail,
             "wait_delay_ms": 5000,
-            "container": {"mode": "never", "stdout": ["hello"], "exit_after_ms": 200, "code": 3},
+            "container": {"mode": "never", "stdout": ["hello"], "exit_after_ms": 500, "code": 3},
         }));
         let backend = fixture.backend(timing_out_in(&fixture, Duration::from_secs(1)));
         let log = StatusLog::new();
@@ -4854,7 +4854,7 @@ async fn a_container_gone_before_port_reports_its_output() {
             "container": {
                 "mode": "never",
                 "stdout": ["app line 1"],
-                "exit_after_ms": 100,
+                "exit_after_ms": 500,
                 "code": 4,
             },
         }));
