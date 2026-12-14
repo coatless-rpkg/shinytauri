@@ -1,5 +1,6 @@
 //! The console relay's rules: the page's console errors and warnings, and its
 //! uncaught errors and rejections, as ERROR `[renderer]` lines in the log,
+//! and what R or Python writes under shinylive ([`OUTPUT`]) as INFO ones,
 //! with control characters escaped, cut at [`MESSAGE_MAX`] characters, and
 //! capped per page load and per run. Also the line for a page that failed to
 //! load. No Tauri types: `shell.rs` connects each system's source to a
@@ -29,6 +30,10 @@ pub const RUN_CAP: u32 = 1000;
 pub const MESSAGE_MAX: usize = 2000;
 /// The name of the wrapper's script message handler.
 pub const HANDLER: &str = "shinytauriConsole";
+/// How shinylive starts the `console.error` for each line that R or Python
+/// writes to its error output. R's messages go there too, such as "Loading
+/// required package: shiny".
+pub const OUTPUT: &str = "preload error:";
 /// The WARN once a cap is reached.
 pub const CAPPED: &str = "[renderer] Further console messages are not logged";
 /// A failed WebView2 load's description.
@@ -131,12 +136,15 @@ pub fn from_exception_thrown(params: &str) -> Option<RelayMessage> {
     })
 }
 
-/// The ERROR line for `m`: the message cut, then escaped to one line.
-pub fn relay_line(m: &RelayMessage) -> String {
-    format!(
-        "[renderer] {}",
-        escape_controls(&cut(&m.message, MESSAGE_MAX))
-    )
+/// The level and the line for `m`: the message cut, then escaped to one line.
+/// A line of R's or Python's output is INFO and goes without [`OUTPUT`].
+pub fn relay_line(m: &RelayMessage) -> (Level, String) {
+    let (level, text) = match m.message.strip_prefix(OUTPUT) {
+        Some(output) if m.level == RelayLevel::Error => (Level::Info, output),
+        _ => (Level::Error, m.message.as_str()),
+    };
+    let line = format!("[renderer] {}", escape_controls(&cut(text, MESSAGE_MAX)));
+    (level, line)
 }
 
 /// The ERROR line for a page that failed to load.
@@ -232,7 +240,10 @@ impl Relay {
         };
         let admit = lock(&self.caps).admit();
         match admit {
-            Admit::Write => debug::log(Level::Error, &relay_line(&m)),
+            Admit::Write => {
+                let (level, line) = relay_line(&m);
+                debug::log(level, &line);
+            }
             Admit::WarnThenDrop => debug::log(Level::Warn, CAPPED),
             Admit::Drop => {}
         }
@@ -285,14 +296,14 @@ mod tests {
     /// escaped.
     #[test]
     fn lines_are_escaped_and_cut() {
-        let line = relay_line(&RelayMessage {
+        let (_, line) = relay_line(&RelayMessage {
             level: RelayLevel::Error,
             message: "a\nb".to_string(),
         });
         assert_eq!(line, "[renderer] a\\u{a}b");
 
         let long = "x".repeat(2500);
-        let line = relay_line(&RelayMessage {
+        let (_, line) = relay_line(&RelayMessage {
             level: RelayLevel::Warn,
             message: long,
         });
@@ -392,6 +403,27 @@ mod tests {
             "{}",
             load_failure_line(&long, "d", 1)
         );
+    }
+
+    /// R's messages under shinylive are no errors of the page.
+    #[test]
+    fn output_of_r_or_python_is_info() {
+        let line = |level, text: &str| relay_line(&message(level, text).unwrap());
+        let (level, text) = line(
+            RelayLevel::Error,
+            "preload error:Loading required package: shiny",
+        );
+        assert!(matches!(level, Level::Info));
+        assert_eq!(text, "[renderer] Loading required package: shiny");
+
+        for (kind, text) in [
+            (RelayLevel::Error, "a preload error:x"),
+            (RelayLevel::Exception, "preload error:x"),
+        ] {
+            let (level, line) = line(kind, text);
+            assert!(matches!(level, Level::Error), "{text}");
+            assert_eq!(line, format!("[renderer] {text}"));
+        }
     }
 
     /// Each taken message is an ERROR line until a cap, which gives
