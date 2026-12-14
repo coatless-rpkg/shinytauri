@@ -52,12 +52,15 @@ jobs:
       # DevTools are a crate feature: the crate is checked and
       # tested with it too.
       - run: cargo clippy --all-targets --features devtools -- -D warnings
+      # The tray is one too.
+      - run: cargo clippy --all-targets --features "tray devtools" -- -D warnings
       - run: cargo test
         env:
           SHINYTAURI_TEST_REAL_R: "1"
       - run: cargo test --features devtools
         env:
           SHINYTAURI_TEST_REAL_R: "1"
+      - run: cargo test --lib --features "tray devtools"
 
       - name: Build with the oldest Rust the crate declares (RUST_MIN_VERSION)
         if: runner.os == 'Linux'
@@ -164,6 +167,21 @@ jobs:
           if [ "$RUNNER_OS" != "Windows" ]; then
             smoke --strategy system --launch run --second-launch --out "$SMOKE_OUT" || status=1
           fi
+          # The second run opens the window where the first left it, just as
+          # large.
+          smoke --strategy system --launch run --launches 2 --same-window-size --out "$SMOKE_OUT" \
+            --expect-line '2:\[shinytauri\] window state: restored$' || status=1
+          # On Linux also where GTK draws the title bar itself, as on GNOME
+          # under Wayland: a saved size that counted it would make the
+          # window grow at each launch.
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            smoke --strategy system --launch run --launches 3 --same-window-size --out "$SMOKE_OUT" \
+              --gtk-csd --expect-title '^shinytauri R Shiny System$' \
+              --expect-line '3:\[shinytauri\] window state: restored$' || status=1
+          fi
+          # The line comes only from a tray that was built.
+          smoke --app e2e-tests/tray-app --strategy system --launch run --out "$SMOKE_OUT" \
+            --expect-line '1:\[shinytauri\] tray Running$' || status=1
           # A hard kill must leave no R on Windows; elsewhere it is reported.
           smoke --strategy system --launch run --stop kill --out "$SMOKE_OUT" || status=1
           # A quit signal before the window is up must stop R too.

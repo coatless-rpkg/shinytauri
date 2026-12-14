@@ -34,6 +34,9 @@ pub const QUIT_ANSWER_ENV: &str = "SHINYTAURI_QUIT_ANSWER";
 /// shows, in a binary that runs from a cargo output folder and was built
 /// with the `devtools` feature.
 pub const DEVTOOLS_ENV: &str = "SHINYTAURI_DEVTOOLS";
+/// `light` or `dark`: the main window's theme, in a binary that runs from a
+/// cargo output folder.
+pub const THEME_ENV: &str = "SHINYTAURI_THEME";
 
 /// The start-up limit when `startup_timeout` gives none.
 pub(crate) const DEFAULT_STARTUP_TIMEOUT_MS: u64 = 180_000;
@@ -63,6 +66,16 @@ pub struct ShellConfig {
     /// The log folder, or `""` for the default; read as `log_level` is.
     #[serde(default)]
     pub log_dir: Option<Value>,
+    /// The application menu's settings, as JSON so that a mistyped member
+    /// never refuses the file; [`shell_settings`] reads them.
+    #[serde(default)]
+    pub menu: Option<Value>,
+    /// The tray's settings; read as `menu` is.
+    #[serde(default)]
+    pub tray: Option<Value>,
+    /// The About text; read as `menu` is.
+    #[serde(default)]
+    pub about: Option<Value>,
 }
 
 /// Which backend serves the app.
@@ -145,6 +158,115 @@ fn setting_text<'a>(
     };
     warnings.push(format!("Ignored the log setting {name}: {reason}"));
     None
+}
+
+/// Which application menu the app gets.
+#[derive(Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum Template {
+    Minimal,
+    /// Upstream's full menu, which any name but `minimal` gives.
+    #[default]
+    #[serde(other)]
+    Default,
+}
+
+/// The application menu's settings. A missing member takes upstream's
+/// default (`R/constants.R`).
+#[derive(Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(default)]
+pub struct MenuSettings {
+    pub enabled: bool,
+    pub template: Template,
+    pub show_dev_tools: bool,
+    /// The address Help > Documentation opens; `None` leaves the item out.
+    pub help_url: Option<String>,
+}
+
+impl Default for MenuSettings {
+    fn default() -> Self {
+        MenuSettings {
+            enabled: true,
+            template: Template::Default,
+            show_dev_tools: false,
+            help_url: None,
+        }
+    }
+}
+
+/// The tray's settings. A missing member takes upstream's default
+/// (`R/constants.R`).
+#[derive(Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(default)]
+pub struct TraySettings {
+    pub enabled: bool,
+    pub minimize_to_tray: bool,
+    pub close_to_tray: bool,
+    /// The tray's first tooltip; `None` is the app's name.
+    pub tooltip: Option<String>,
+    /// A file name under `resources/assets/`; `None` is the default icon.
+    pub icon: Option<String>,
+}
+
+impl Default for TraySettings {
+    fn default() -> Self {
+        TraySettings {
+            enabled: false,
+            minimize_to_tray: true,
+            close_to_tray: false,
+            tooltip: None,
+            icon: None,
+        }
+    }
+}
+
+/// The text About shows, besides the app's name and version.
+#[derive(Deserialize, Clone, Debug, Default, PartialEq, Eq)]
+#[serde(default)]
+pub struct AboutSettings {
+    pub description: Option<String>,
+    pub author: Option<String>,
+    pub email: Option<String>,
+    pub homepage: Option<String>,
+    pub copyright: Option<String>,
+}
+
+/// The menu, tray and About settings of a run.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ShellSettings {
+    pub menu: MenuSettings,
+    pub tray: TraySettings,
+    pub about: AboutSettings,
+}
+
+/// The menu, tray and About settings of `cfg`, and the WARN texts for the
+/// sections that do not parse. Such a section takes its defaults,
+/// as a missing one does with no text. The texts are returned, not logged,
+/// as [`log_settings`] returns its own.
+pub fn shell_settings(cfg: &ShellConfig) -> (ShellSettings, Vec<String>) {
+    let mut warnings = Vec::new();
+    let settings = ShellSettings {
+        menu: section("menu", cfg.menu.as_ref(), &mut warnings),
+        tray: section("tray", cfg.tray.as_ref(), &mut warnings),
+        about: section("about", cfg.about.as_ref(), &mut warnings),
+    };
+    (settings, warnings)
+}
+
+/// The settings section `name`, or its defaults when it is missing, or when
+/// it does not parse, with the WARN text.
+fn section<'a, T: Deserialize<'a> + Default>(
+    name: &str,
+    value: Option<&'a Value>,
+    warnings: &mut Vec<String>,
+) -> T {
+    let Some(value) = value else {
+        return T::default();
+    };
+    T::deserialize(value).unwrap_or_else(|err| {
+        warnings.push(format!("Ignored the {name} settings: {err}"));
+        T::default()
+    })
 }
 
 /// The backend's own settings. Every member has a default.
@@ -485,6 +607,28 @@ pub fn quit_answer(env: Option<&str>, from_cargo_output: bool) -> Option<QuitAns
     match env? {
         "quit" => Some(QuitAnswer::Quit),
         "cancel" => Some(QuitAnswer::Cancel),
+        _ => None,
+    }
+}
+
+/// A theme for the main window, given by `SHINYTAURI_THEME`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WindowTheme {
+    Light,
+    Dark,
+}
+
+/// The main window's theme from `SHINYTAURI_THEME`: only when the
+/// binary runs from a cargo output folder, and only for `light` or `dark`.
+/// Any other window takes the system's theme, as an installed app's always
+/// does.
+pub fn window_theme(env: Option<&str>, from_cargo_output: bool) -> Option<WindowTheme> {
+    if !from_cargo_output {
+        return None;
+    }
+    match env? {
+        "light" => Some(WindowTheme::Light),
+        "dark" => Some(WindowTheme::Dark),
         _ => None,
     }
 }
@@ -868,6 +1012,20 @@ mod tests {
         assert!(!devtools_requested(None, true));
     }
 
+    /// A bundle ignores the variable, as it does every other test
+    /// variable.
+    #[test]
+    fn the_theme_variable_counts_only_from_cargo_output() {
+        assert_eq!(THEME_ENV, "SHINYTAURI_THEME");
+        assert_eq!(window_theme(Some("dark"), true), Some(WindowTheme::Dark));
+        assert_eq!(window_theme(Some("light"), true), Some(WindowTheme::Light));
+        for v in [Some("Dark"), Some(""), None] {
+            assert_eq!(window_theme(v, true), None, "{v:?}");
+        }
+        assert_eq!(window_theme(Some("dark"), false), None);
+        assert_eq!(window_theme(Some("light"), false), None);
+    }
+
     /// A home that is a full path on the system the tests run on.
     fn home() -> PathBuf {
         if cfg!(windows) {
@@ -984,6 +1142,159 @@ mod tests {
                 "{raw}"
             );
         }
+    }
+
+    /// The shell settings of a file with these members, and the warnings.
+    fn shell(members: &str) -> (ShellSettings, Vec<String>) {
+        shell_settings(&log_config(members))
+    }
+
+    /// An app built by an earlier version has none of the three sections.
+    /// Upstream's defaults stand, with no line in its log.
+    #[test]
+    fn missing_sections_take_upstreams_defaults() {
+        for members in ["", r#","menu":null,"tray":null,"about":null"#] {
+            let (settings, warnings) = shell(members);
+            assert_eq!(
+                settings.menu,
+                MenuSettings {
+                    enabled: true,
+                    template: Template::Default,
+                    show_dev_tools: false,
+                    help_url: None,
+                },
+                "{members}"
+            );
+            assert_eq!(
+                settings.tray,
+                TraySettings {
+                    enabled: false,
+                    minimize_to_tray: true,
+                    close_to_tray: false,
+                    tooltip: None,
+                    icon: None,
+                },
+                "{members}"
+            );
+            assert_eq!(
+                settings.about,
+                AboutSettings {
+                    description: None,
+                    author: None,
+                    email: None,
+                    homepage: None,
+                    copyright: None,
+                },
+                "{members}"
+            );
+            assert_eq!(settings, ShellSettings::default(), "{members}");
+            assert!(warnings.is_empty(), "{members}: {warnings:?}");
+        }
+        // A section without members, as R writes an empty list, or with some.
+        assert_eq!(shell(r#","menu":{},"tray":[]"#), shell(""));
+        let (settings, warnings) = shell(r#","tray":{"enabled":true}"#);
+        assert!(settings.tray.enabled && settings.tray.minimize_to_tray);
+        assert!(warnings.is_empty(), "{warnings:?}");
+    }
+
+    /// A section that does not parse takes its defaults, and the
+    /// other sections and the rest of the file still read.
+    #[test]
+    fn a_mistyped_section_takes_defaults_with_a_warning() {
+        let cfg = log_config(r#","server_port":4000,"tray":3,"menu":{"enabled":false}"#);
+        assert_eq!(cfg.server_port, 4000);
+        let (settings, warnings) = shell_settings(&cfg);
+        assert_eq!(settings.tray, TraySettings::default());
+        assert!(!settings.menu.enabled);
+        assert_eq!(warnings.len(), 1, "{warnings:?}");
+        assert!(
+            warnings[0].starts_with("Ignored the tray settings: "),
+            "{warnings:?}"
+        );
+
+        // One mistyped member gives up its whole section.
+        let (settings, warnings) = shell(
+            r#","menu":{"enabled":false,"template":4},"tray":{"enabled":"yes\nno"},"about":{"author":[]}"#,
+        );
+        assert_eq!(settings, ShellSettings::default());
+        assert_eq!(warnings.len(), 3, "{warnings:?}");
+        for (warning, section) in warnings.iter().zip(["menu", "tray", "about"]) {
+            let start = format!("Ignored the {section} settings: ");
+            assert!(
+                warning.starts_with(&start) && warning.len() > start.len(),
+                "{warning}"
+            );
+            assert!(!warning.contains('\n'), "{warning}");
+        }
+    }
+
+    /// As upstream, which tests for `minimal` only; the section's other
+    /// members still count.
+    #[test]
+    fn an_unknown_template_is_default() {
+        for name in ["fancy", "Minimal", ""] {
+            let members = format!(r#","menu":{{"template":"{name}","show_dev_tools":true}}"#);
+            let (settings, warnings) = shell(&members);
+            assert_eq!(settings.menu.template, Template::Default, "{name}");
+            assert!(settings.menu.show_dev_tools, "{name}");
+            assert!(warnings.is_empty(), "{name}: {warnings:?}");
+        }
+    }
+
+    /// Every member away from its default, and text with quotes, a
+    /// backslash and letters outside ASCII as it was written.
+    #[test]
+    fn a_full_file_reads_every_member() {
+        let (settings, warnings) = shell(
+            r#",
+  "menu": {
+    "enabled": false,
+    "template": "minimal",
+    "show_dev_tools": true,
+    "help_url": "https://example.org/help?a=1&b=2"
+  },
+  "tray": {
+    "enabled": true,
+    "minimize_to_tray": false,
+    "close_to_tray": true,
+    "tooltip": "Zo\u00eb's \"app\" C:\\x",
+    "icon": "tray.png"
+  },
+  "about": {
+    "description": "Shows \"x\" \\ y",
+    "author": "Zo\u00eb O'Neil",
+    "email": "zoe@example.org",
+    "homepage": "https://example.org/",
+    "copyright": "\u00a9 2026 Zo\u00eb"
+  }"#,
+        );
+        assert!(warnings.is_empty(), "{warnings:?}");
+        let text = |text: &str| Some(text.to_owned());
+        assert_eq!(
+            settings,
+            ShellSettings {
+                menu: MenuSettings {
+                    enabled: false,
+                    template: Template::Minimal,
+                    show_dev_tools: true,
+                    help_url: text("https://example.org/help?a=1&b=2"),
+                },
+                tray: TraySettings {
+                    enabled: true,
+                    minimize_to_tray: false,
+                    close_to_tray: true,
+                    tooltip: text("Zo\u{eb}'s \"app\" C:\\x"),
+                    icon: text("tray.png"),
+                },
+                about: AboutSettings {
+                    description: text("Shows \"x\" \\ y"),
+                    author: text("Zo\u{eb} O'Neil"),
+                    email: text("zoe@example.org"),
+                    homepage: text("https://example.org/"),
+                    copyright: text("\u{a9} 2026 Zo\u{eb}"),
+                },
+            }
+        );
     }
 
     /// The start-up line names the backend as the file does.

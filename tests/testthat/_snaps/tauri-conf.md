@@ -17,7 +17,7 @@
           "security": {
             "csp": "default-src 'self'; connect-src ipc: http://ipc.localhost; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-src 'none'; object-src 'none'",
             "dangerousDisableAssetCspModification": ["style-src"],
-            "capabilities": ["shell-pages"]
+            "capabilities": ["shell-pages", "usage-page"]
           }
         },
         "bundle": {

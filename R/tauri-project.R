@@ -89,10 +89,11 @@ copy_app_files <- function(app_dir, output_dir, app_type,
 #'
 #' Writes `<output_dir>/resources/shinytauri.json`, which the wrapper reads at
 #' start-up: the app's name, slug and version, the backend and its settings,
-#' the server port, the window size, the shutdown timeout and the log
-#' settings, which [check_log_settings()] checks first. The version is the
-#' one Tauri reads (see [tauri_app_version()]). Creates the `resources/`
-#' folder when it is missing.
+#' the server port, the window size, the shutdown timeout, the log settings,
+#' which [check_log_settings()] checks first, and the menu, tray and About
+#' settings from [check_shell_settings()]. An app with no About text gets no
+#' `about` member. The version is the one Tauri reads (see
+#' [tauri_app_version()]). Creates the `resources/` folder when it is missing.
 #'
 #' @param output_dir Character. The generated Tauri project directory.
 #' @param vars Named list from [generate_template_variables()].
@@ -103,6 +104,7 @@ copy_app_files <- function(app_dir, output_dir, app_type,
 #' @keywords internal
 write_shinytauri_json <- function(output_dir, vars, platform = NULL) {
   logging <- check_log_settings(vars$log_level, vars$log_dir, platform)
+  shell <- check_shell_settings(vars)
   settings <- list(
     app_name = vars$app_name,
     app_slug = vars$app_slug,
@@ -113,8 +115,12 @@ write_shinytauri_json <- function(output_dir, vars, platform = NULL) {
     window = list(width = vars$window_width, height = vars$window_height),
     shutdown_timeout = vars$shutdown_timeout,
     log_level = logging$log_level,
-    log_dir = logging$log_dir
+    log_dir = logging$log_dir,
+    menu = shell$menu,
+    tray = shell$tray
   )
+  # jsonlite writes an empty list as [], not as an object.
+  if (length(shell$about) > 0) settings$about <- shell$about
 
   resources <- fs::path(output_dir, "resources")
   fs::dir_create(resources)
@@ -160,6 +166,94 @@ check_log_settings <- function(log_level, log_dir, platform = NULL) {
     log_dir <- ""
   }
   list(log_level = log_level, log_dir = log_dir)
+}
+
+#' Check the menu, tray and About settings written to shinytauri.json
+#'
+#' Takes the settings as they were given, never the `*_js` entries of `vars`,
+#' which are escaped for JavaScript, and checks the four that nothing else
+#' checks:
+#' * `menu.template`, with [check_menu_template()].
+#' * `menu.help_url` must be one text that starts with `http://`, `https://`
+#'   or `mailto:`; otherwise this warns with class
+#'   `shinytauri_invalid_help_url` and leaves it out. `""` counts as unset.
+#' * `tray.tooltip` must be one text or one number; otherwise this warns with
+#'   class `shinytauri_invalid_tray_tooltip` and gives the app name. Line
+#'   breaks become spaces, in the app name too.
+#' * the author's email must hold one `@`, and no whitespace or any of
+#'   `?&#%<>`, which could add headers to the `mailto:` link; otherwise this
+#'   warns with class `shinytauri_invalid_app_email` and leaves it out.
+#'
+#' @param vars Named list from [generate_template_variables()].
+#' @return `list(menu, tray, about)`, each a list without `NULL` members:
+#'   * `menu`: `enabled`, `template`, `show_dev_tools` and `help_url`.
+#'   * `tray`: `enabled`, `minimize_to_tray`, `close_to_tray`, `tooltip` and
+#'     `icon`, the file name under `resources/assets/`, only for a `.png`.
+#'   * `about`: `description`, `author`, `email`, `homepage` and `copyright`.
+#'     Empty when none is set.
+#' @keywords internal
+check_shell_settings <- function(vars) {
+  help_url <- vars$help_url
+  if (identical(help_url, "")) help_url <- NULL
+  if (!is.null(help_url) &&
+      !(is_single_text(help_url) &&
+          grepl("^(https?://|mailto:)[^[:space:]]", help_url, ignore.case = TRUE))) {
+    cli::cli_warn(
+      "{.field menu.help_url} must be an http, https or mailto address; the Help menu leaves out Documentation.",
+      class = "shinytauri_invalid_help_url"
+    )
+    help_url <- NULL
+  }
+
+  tooltip <- vars$tray_tooltip
+  # YAML reads a tooltip such as 2048 as a number.
+  if (is.numeric(tooltip) && length(tooltip) == 1L && !is.na(tooltip)) {
+    tooltip <- as.character(tooltip)
+  }
+  if (!is_single_text(tooltip)) {
+    cli::cli_warn(
+      "{.field tray.tooltip} must be one text; the tray shows the app name.",
+      class = "shinytauri_invalid_tray_tooltip"
+    )
+    tooltip <- vars$app_name
+  }
+
+  email <- vars$about_email
+  if (!is.null(email) && !grepl("^[^@?&#%<>[:space:]]+@[^@?&#%<>[:space:]]+$", email)) {
+    cli::cli_warn(
+      "The author's email {.val {email}} is not a plain address; About leaves out the Email button.",
+      class = "shinytauri_invalid_app_email"
+    )
+    email <- NULL
+  }
+
+  menu <- list(
+    enabled = vars$menu_enabled,
+    template = check_menu_template(vars$menu_template),
+    show_dev_tools = vars$show_dev_tools,
+    help_url = help_url
+  )
+  tray <- list(
+    enabled = vars$tray_enabled,
+    minimize_to_tray = vars$minimize_to_tray,
+    close_to_tray = vars$close_to_tray,
+    tooltip = gsub("[\r\n]", " ", tooltip),
+    icon = if (is_png_file(vars$tray_icon)) vars$tray_icon
+  )
+  about <- list(
+    description = vars$about_description,
+    author = vars$about_author,
+    email = email,
+    homepage = vars$about_homepage,
+    copyright = vars$about_copyright
+  )
+  lapply(list(menu = menu, tray = tray, about = about),
+         function(section) Filter(Negate(is.null), section))
+}
+
+# Whether `path` is one file name with a .png extension, in any case.
+is_png_file <- function(path) {
+  is_single_text(path) && tolower(tools::file_ext(path)) == "png"
 }
 
 # Whether `x` is one string that is not NA.

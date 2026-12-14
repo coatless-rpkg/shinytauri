@@ -7,8 +7,9 @@
 # <command.json> is a `--launch run` command file from smoke.R, such as
 # smoke-out/linux-demo-single-system-run.command.json. Each configuration
 # launches that binary once under xvfb-run, waits up to 60 s for the app
-# page, then stops it. Configurations C0, C1, C2, C3, C5 and C6 run in that
-# order; C4 is kept for a run with a window theme set.
+# page, then stops it. Configurations C0, C1, C2, C3, C4, C5 and C6 run in
+# that order. C4 sets the window theme, so only GTK's wait is left: its first
+# navigation is expected at about 25.7 s.
 #
 # Writes into <out dir>:
 #   stall-diagnostics.txt  the session bus and portal state
@@ -121,7 +122,13 @@ launch C2 "${base[@]}" NO_AT_BRIDGE=1 GTK_A11Y=none "$command"
 
 # C3: WebKit without DMA-BUF and compositing; spaced from C2 likewise.
 wait_since 125 "$c2_started"
+c3_started=$SECONDS
 launch C3 "${base[@]}" WEBKIT_DISABLE_DMABUF_RENDERER=1 WEBKIT_DISABLE_COMPOSITING_MODE=1 "$command"
+
+# C4: the window theme set, so tao does not ask the portal for it; spaced
+# from C3 likewise.
+wait_since 125 "$c3_started"
+launch C4 "${base[@]}" SHINYTAURI_THEME=dark "$command"
 
 # C5: a private session bus.
 launch C5 "${base[@]}" dbus-run-session -- "$command"

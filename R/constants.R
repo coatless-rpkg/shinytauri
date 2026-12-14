@@ -4,11 +4,10 @@
 # warns on mismatch; see inst/electron/backends/utils.js.
 MANIFEST_SCHEMA_VERSION <- "2"
 
-# Oldest Rust the pinned Tauri and the crates the wrapper adds build with:
-# rfd 0.18.0 and tauri 2.13.0 declare 1.92, and 1.94 leaves room for
-# tauri-plugin-window-state 2.5.1, which declares it. The only place the minimum is written
-# in code (DESCRIPTION repeats it, and a test keeps the two equal); bump it
-# with runtime_versions$tauri and with the wrapper's crate pins.
+# Oldest Rust shinytauri builds with. rfd 0.18.0 and tauri 2.13.0 declare
+# 1.92, the newest that any of the wrapper's crates asks for. The only place
+# the minimum is written in code (DESCRIPTION repeats it, and a test keeps the
+# two equal); bump it with runtime_versions$tauri and with the crate pins.
 RUST_MIN_VERSION <- "1.94.0"
 
 # shinytauri builds Tauri 2 apps only.

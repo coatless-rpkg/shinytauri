@@ -205,6 +205,21 @@ test_that("unset or blank About metadata leaves its flag off", {
   expect_false(any(unlist(about_variables(blank)[about_flags])))
 })
 
+test_that("About metadata gets raw entries, NULL when unset", {
+  fields <- c("about_description", "about_author", "about_email", "about_homepage",
+              "about_copyright")
+  vars <- about_variables(about_metadata())
+  expect_identical(
+    vars[fields],
+    list(about_description = "It's a \"test\" \\ with <b>markup</b> and a second line",
+         about_author = "Jane O'Hara", about_email = "jane@example.org",
+         about_homepage = "https://example.org/it's?a=1&b=2",
+         about_copyright = "Copyright 2026 O'Hara & Co \\ Ltd")
+  )
+  expect_true(all(vapply(about_variables(list())[fields], is.null, logical(1))))
+  expect_true(all(fields %in% names(about_variables(list()))))
+})
+
 # --- System tray icon ---
 
 # An empty app icon file called `name`, which lives until `env` exits.
@@ -249,32 +264,37 @@ test_that("the tray icon is tray.icon, or else the app icon", {
   )
 })
 
-test_that("check_tray_icon() warns for the platforms that cannot read the tray's file", {
+test_that("check_tray_icon reads only PNG files", {
   tray_on <- list(tray = list(enabled = TRUE))
   platforms <- c("mac", "win", "linux")
 
-  # PNG and JPEG files work everywhere.
+  # PNG files work everywhere, whatever the case of their extension.
   expect_no_warning(expect_equal(
     check_tray_icon(tray_on, "b/icon.png", platforms), character(0)
   ))
-  expect_no_warning(check_tray_icon(tray_on, "b/icon.JPG", platforms))
+  expect_no_warning(check_tray_icon(tray_on, "b/icon.PNG", platforms))
 
-  # ICO files work only on Windows, and .icns files nowhere.
+  # No other format works anywhere: the wrapper decodes only PNG.
   expect_warning(
-    ico <- check_tray_icon(tray_on, "b/icon.ico", platforms),
+    ico <- check_tray_icon(tray_on, "b/icon.ico", "win"),
     class = "shinytauri_tray_icon_unsupported"
   )
-  expect_equal(ico, c("mac", "linux"))
-  expect_no_warning(check_tray_icon(tray_on, "b/icon.ico", "win"))
+  expect_equal(ico, "win")
   w <- expect_warning(
-    icns <- check_tray_icon(tray_on, "b/icon.icns", "mac"),
+    jpg <- check_tray_icon(tray_on, "b/icon.jpg", "mac"),
     class = "shinytauri_tray_icon_unsupported"
   )
-  expect_equal(icns, "mac")
+  expect_equal(jpg, "mac")
   msg <- cli::ansi_strip(conditionMessage(w))
   expect_match(msg, "app icon", fixed = TRUE)
-  expect_match(msg, "icon.icns", fixed = TRUE)
+  expect_match(msg, "icon.jpg", fixed = TRUE)
+  expect_match(msg, "Tauri reads tray icons from PNG files only.", fixed = TRUE)
   expect_match(msg, "Set tray.icon to a PNG file", fixed = TRUE)
+  expect_warning(
+    icns <- check_tray_icon(tray_on, "b/icon.icns", platforms),
+    class = "shinytauri_tray_icon_unsupported"
+  )
+  expect_equal(icns, platforms)
 
   # tray.icon wins over the app icon, and a warning about it names the key.
   expect_no_warning(check_tray_icon(
@@ -293,15 +313,15 @@ test_that("check_tray_icon() warns for the platforms that cannot read the tray's
 })
 
 test_that("process_templates() checks the tray icon for the target platforms", {
-  icon <- local_icon("icon.ico")
   out <- withr::local_tempdir()
   config <- list(tray = list(enabled = TRUE))
-  expect_no_warning(process_templates(out, "Test App", "r-shiny", "system", icon = icon,
+  expect_no_warning(process_templates(out, "Test App", "r-shiny", "system",
+                                      icon = local_icon("icon.png"),
                                       config = config, platform = "win", verbose = FALSE))
   expect_warning(
-    process_templates(out, "Test App", "r-shiny", "system", icon = icon,
-                      config = config, platform = c("win", "linux"), verbose = FALSE),
-    "linux", class = "shinytauri_tray_icon_unsupported"
+    process_templates(out, "Test App", "r-shiny", "system", icon = local_icon("icon.ico"),
+                      config = config, platform = "win", verbose = FALSE),
+    "win", class = "shinytauri_tray_icon_unsupported"
   )
 })
 

@@ -2,15 +2,17 @@
 #'
 #' Renders the `lifecycle.html` template with the template variables into
 #' `<output_dir>/ui/lifecycle.html`, written as UTF-8, and copies `bridge.js`
-#' unchanged beside it. For a suite (`vars$is_multi_app` is `TRUE`) it also
-#' renders `launcher.html` there. The `ui/` folder is the project's
-#' `frontendDist`. The pages load `bridge.js` with a script tag, so only the
-#' shell pages get the bridge to the wrapper, never the app's own page.
+#' and the Resource Usage window's `usage.html` unchanged beside it. For a
+#' suite (`vars$is_multi_app` is `TRUE`) it also renders `launcher.html`
+#' there. The `ui/` folder is the project's `frontendDist`. The pages load
+#' `bridge.js` with a script tag, so only the shell pages get the bridge to
+#' the wrapper, never the app's own page.
 #'
 #' @param output_dir Character. The generated Tauri project directory.
 #' @param vars Named list from [generate_template_variables()].
 #' @return Invisibly, the paths of the rendered `lifecycle.html`, of
-#'   `bridge.js` and, for a suite, of the rendered `launcher.html`.
+#'   `bridge.js`, of `usage.html` and, for a suite, of the rendered
+#'   `launcher.html`.
 #' @keywords internal
 write_shell_pages <- function(output_dir, vars) {
   ui_dir <- fs::path(output_dir, "ui")
@@ -18,14 +20,15 @@ write_shell_pages <- function(output_dir, vars) {
 
   page <- render_shell_page(ui_dir, "lifecycle.html", vars)
 
-  bridge <- fs::path(ui_dir, "bridge.js")
+  # These two take nothing from the app's settings.
+  copied <- c("bridge.js", "usage.html")
   fs::file_copy(
-    system.file("tauri", "ui", "bridge.js", package = "shinytauri", mustWork = TRUE),
-    bridge,
+    system.file("tauri", "ui", copied, package = "shinytauri", mustWork = TRUE),
+    fs::path(ui_dir, copied),
     overwrite = TRUE
   )
 
-  paths <- c(page, bridge)
+  paths <- c(page, fs::path(ui_dir, copied))
   if (isTRUE(vars$is_multi_app)) {
     paths <- c(paths, render_shell_page(ui_dir, "launcher.html", vars))
   }

@@ -51,7 +51,8 @@ is \code{TRUE}.
 \item \code{app.author}, normalized once, since \code{\link[=process_templates]{process_templates()}} and
 \code{\link[=tauri_conf]{tauri_conf()}} both read it and a malformed value should warn once.
 \item \code{\link[=validate_rust_toolchain]{validate_rust_toolchain()}} for each target's Rust triple,
-\code{\link[=ensure_tauri_cli]{ensure_tauri_cli()}} and \code{\link[=validate_platform_build_tools]{validate_platform_build_tools()}}.
+\code{\link[=ensure_tauri_cli]{ensure_tauri_cli()}} and \code{\link[=validate_platform_build_tools]{validate_platform_build_tools()}}, which on
+Linux also checks the app indicator library when \code{tray.enabled} is true.
 }
 }
 \keyword{internal}

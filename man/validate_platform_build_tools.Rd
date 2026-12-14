@@ -7,7 +7,8 @@
 validate_platform_build_tools(
   platform = detect_current_platform(),
   os_release = "/etc/os-release",
-  arch = detect_current_arch()
+  arch = detect_current_arch(),
+  tray = FALSE
 )
 }
 \arguments{
@@ -18,6 +19,8 @@ names the Linux distribution.}
 
 \item{arch}{Character vector. The architectures the build is for, such as
 \code{c("x64", "arm64")}.}
+
+\item{tray}{Logical. Whether the app has a tray. Only Linux reads it.}
 }
 \value{
 Invisibly, \code{list(platform, tool)}, where \code{tool} is
@@ -30,7 +33,8 @@ Invisibly, \code{list(platform, tool)}, where \code{tool} is
 On macOS, the Xcode Command Line Tools (\code{\link[=xcode_clt_path]{xcode_clt_path()}}); on Windows,
 the Microsoft C++ Build Tools (\code{\link[=find_msvc]{find_msvc()}}), and clang
 (\code{\link[=find_arm64_clang]{find_arm64_clang()}}) when \code{arch} holds \code{"arm64"}; on Linux, the
-required packages (\code{\link[=check_linux_build_deps]{check_linux_build_deps()}}). An optional Linux package
-that is missing does not fail the check.
+required packages (\code{\link[=check_linux_build_deps]{check_linux_build_deps()}}), with the app indicator
+library among them for an app with a tray. An optional Linux package that
+is missing does not fail the check.
 }
 \keyword{internal}

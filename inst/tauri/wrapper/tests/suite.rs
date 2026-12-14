@@ -16,16 +16,18 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, UNIX_EPOCH};
 
 use serde_json::{Value, json};
+use shinytauri_wrapper::backend::UsageTarget;
 use shinytauri_wrapper::container::app_fingerprint;
 use shinytauri_wrapper::crash::{show_crash_screen, window_crashed};
 use shinytauri_wrapper::debug::{LogWatch, set_quiet_stderr, watch_log};
 use shinytauri_wrapper::instance::InstanceTag;
+use shinytauri_wrapper::menus::{self, MenuAction, ids};
 #[cfg(unix)]
 use shinytauri_wrapper::process::{ChildSpec, kill_registered_groups, start_group};
 use shinytauri_wrapper::prompt::{Delivery, LifecycleAction, Presets, PromptKind, Source};
 use shinytauri_wrapper::quit::{QuitParts, run_quit};
 use shinytauri_wrapper::session::Session;
-use shinytauri_wrapper::shell::{BACK_ITEM_ID, LAUNCHER_PAGE, LIFECYCLE_PAGE, menu_action};
+use shinytauri_wrapper::shell::{LAUNCHER_PAGE, LIFECYCLE_PAGE};
 use shinytauri_wrapper::status::{Phase, Status, StatusLog};
 #[cfg(unix)]
 use shinytauri_wrapper::suite::not_stopped_line;
@@ -187,6 +189,8 @@ async fn a_native_pick_shows_the_lifecycle_page_then_the_app() {
         assert_eq!(shell.origins_at_load(), [Some(fx.origin())]);
         assert!(phases(&fx).await.contains(&Phase::ServerReady));
         assert_eq!(suite.current().as_deref(), Some("dash"));
+        // The tray's tooltip names the app, not its id.
+        assert_eq!(suite.current_name().as_deref(), Some("DASH"));
         finish(&suite, &fx).await;
     })
     .await;
@@ -319,6 +323,38 @@ async fn back_keeps_the_shared_server() {
         back_at_the_launcher(&shell).await;
         assert_eq!(http_status(port, "/a/").await, Some(200));
         assert_eq!(fx.nav.lock().unwrap().app_origin(), None);
+        finish(&suite, &fx).await;
+    })
+    .await;
+}
+
+/// Resource Usage has a server row only for a pick with a server of
+/// its own: none at the launcher, before a pick or after Back, and none for
+/// a shinylive pick, whose shared server runs inside the wrapper.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_launcher_has_no_server_row() {
+    one_at_a_time(async {
+        set_quiet_stderr(true);
+        let fx = SuiteFixture::new(json!({"mode": "serve"}));
+        let (suite, shell) = fx.attached();
+        suite.sw_cleared();
+        assert_eq!(suite.usage_target(), UsageTarget::None);
+
+        suite.act(select("dash"), Sender::Launcher);
+        nth_app(&shell, 1).await;
+        let pid = run_of(&fx, "dash").await.pid;
+        let serving = UsageTarget::Process {
+            label: "R server",
+            pid,
+        };
+        assert_eq!(suite.usage_target(), serving);
+        suite.act(back(), Sender::Menu);
+        back_at_the_launcher(&shell).await;
+        assert_eq!(suite.usage_target(), UsageTarget::None);
+
+        suite.act(select("a"), Sender::Launcher);
+        nth_app(&shell, 2).await;
+        assert_eq!(suite.usage_target(), UsageTarget::None);
         finish(&suite, &fx).await;
     })
     .await;
@@ -580,6 +616,7 @@ async fn back_between_ready_and_navigation_leaves_no_origin() {
         assert_eq!(shell.origins_at_load(), [Some(fx.origin())]);
         assert_eq!(fx.nav.lock().unwrap().app_origin(), None);
         assert_eq!(suite.current(), None);
+        assert_eq!(suite.current_name(), None);
         finish(&suite, &fx).await;
     })
     .await;
@@ -1345,7 +1382,9 @@ async fn back_through(action: LifecycleAction, sender: Sender) -> AfterBack {
 #[tokio::test(flavor = "multi_thread")]
 async fn back_from_the_menu_and_from_a_page_do_the_same() {
     one_at_a_time(async {
-        let menu = menu_action(BACK_ITEM_ID).expect("the Back item's action");
+        let menu = menus::action(ids::BACK_TO_LAUNCHER)
+            .and_then(MenuAction::lifecycle)
+            .expect("the Back item's action");
         let page = serde_json::from_str(r#"{"type":"back_to_launcher"}"#)
             .expect("the page's back_to_launcher");
         let from_menu = back_through(menu, Sender::Menu).await;
@@ -1864,6 +1903,11 @@ async fn pick_one_then_two(fixture: &SuiteFixture) -> TwoPicks {
     suite.act(select("one"), Sender::Launcher);
     nth_app(&shell, 1).await;
     let first = only_container(engine);
+    let target = suite.usage_target();
+    assert!(
+        matches!(&target, UsageTarget::Container { id, .. } if first.starts_with(id)),
+        "{target:?}"
+    );
     let one_text = mounted_app_r(engine, 0);
     suite.act(back(), Sender::Menu);
     back_at_the_launcher(&shell).await;

@@ -1,3 +1,4 @@
+pub mod about;
 pub mod app;
 pub mod apps_manifest;
 pub mod backend;
@@ -17,6 +18,7 @@ pub mod instance;
 pub mod lines;
 pub mod logfile;
 pub mod manifest;
+pub mod menus;
 pub mod permissions;
 pub mod ports;
 pub mod preferences;
@@ -35,10 +37,15 @@ pub mod shell;
 pub mod static_server;
 pub mod status;
 pub mod suite;
+pub mod tray;
 pub mod urls;
+pub mod usage;
+pub mod usage_procs;
+pub mod usage_window;
 pub mod versions;
 pub mod web_downloads;
 pub mod webdata;
+pub mod window_state;
 
 /// Start the wrapper app.
 pub fn run() {

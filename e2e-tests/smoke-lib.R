@@ -49,7 +49,8 @@ SMOKE_REPEATED <- c("expect_line", "expect_no_line", "expect_opened",
 SMOKE_LAUNCH_SPECS <- c("expect_line", "expect_no_line")
 
 # The options that take no value; each is TRUE when given.
-SMOKE_SWITCHES <- c("kill_container", "probe_download", "second_launch")
+SMOKE_SWITCHES <- c("kill_container", "probe_download", "second_launch",
+                    "same_window_size", "gtk_csd")
 
 # The files the IPC probe downloads under --probe-download: its
 # downloadButton's and its downloadLink's.
@@ -70,7 +71,7 @@ smoke_args <- function(args, os = NULL) {
     home = NULL, answers = NULL, prefs = NULL,
     expect_line = NULL, expect_no_line = NULL, expect_log = NULL,
     engine = "docker", kill_container = FALSE, probe_download = FALSE,
-    second_launch = FALSE,
+    second_launch = FALSE, same_window_size = FALSE, gtk_csd = FALSE,
     out = "smoke-out", timeout = 120
   )
   i <- 1L
@@ -134,6 +135,20 @@ smoke_args <- function(args, os = NULL) {
       stop("--click-at needs --expect-title: the click waits for a title ",
            "that matches it", call. = FALSE)
     }
+  }
+  if ((opts$same_window_size || opts$gtk_csd) && opts$launch != "run") {
+    # A bundle saves the window's size in the real home.
+    stop("--same-window-size and --gtk-csd need --launch run", call. = FALSE)
+  }
+  if (opts$same_window_size && opts$launches < 2) {
+    stop("--same-window-size needs --launches 2 or more", call. = FALSE)
+  }
+  if (opts$gtk_csd && !identical(os, "linux")) {
+    stop("--gtk-csd works on Linux only", call. = FALSE)
+  }
+  if (opts$gtk_csd && is.null(opts$expect_title)) {
+    stop("--gtk-csd needs --expect-title: it finds the window by its title",
+         call. = FALSE)
   }
   if (!is.null(opts$key)) {
     # xdotool sends the key, as it does the click.
@@ -306,6 +321,44 @@ smoke_log_failures <- function(files, regexes) {
     }
   }
   failures
+}
+
+# The main window's size that the app `slug` saved in its window-state.json
+# in the home `home`, in logical pixels, or NULL without one.
+smoke_window_size <- function(home, slug) {
+  path <- file.path(home, ".shinytauri", "apps", slug, "window-state.json")
+  if (!file.exists(path)) {
+    return(NULL)
+  }
+  bounds <- jsonlite::read_json(path)$bounds
+  c(width = bounds$width, height = bounds$height)
+}
+
+# Why a launch that saved the window size `size` fails, given `first`, the
+# size launch 1 saved, or NULL to compare with none: nobody resizes the
+# window, so every launch must save the same size.
+smoke_window_size_failures <- function(size, first) {
+  if (is.null(size)) {
+    return("the app saved no window size")
+  }
+  if (is.null(first) || all(size == first)) {
+    return(character(0))
+  }
+  sprintf("the window's saved size is %s, and launch 1's was %s",
+          paste(size, collapse = "x"), paste(first, collapse = "x"))
+}
+
+# Why a --gtk-csd launch fails: the window on the display, `shown`, must be
+# taller than the size the app saved, `saved`, by GTK's title bar. Either is
+# NULL when it could not be read, which fails the launch elsewhere.
+smoke_gtk_csd_failures <- function(shown, saved) {
+  if (is.null(shown) || is.null(saved) ||
+      shown[["height"]] > saved[["height"]]) {
+    return(character(0))
+  }
+  sprintf(paste("the window is %s on the display and its saved size is %s:",
+                "the saved size counts GTK's title bar, or GTK drew none"),
+          paste(shown, collapse = "x"), paste(saved, collapse = "x"))
 }
 
 # Why a --second-launch copy fails: it must exit
@@ -522,6 +575,29 @@ smoke_find_window <- function(xdotool, title, wait) {
     }
   }
   list(ids = ids, why = why)
+}
+
+# The size on the X display of the visible window titled `title`, with the
+# title bar when GTK draws it: `size`, or NULL, and `error`, why there is
+# none, or NULL. `run` is processx::run; tests replace it.
+smoke_shown_size <- function(title, wait = CLICK_WAIT, run = processx::run) {
+  xdotool <- smoke_xdotool(run, wait)
+  found <- smoke_find_window(xdotool, title, wait)
+  if (!is.null(found$why)) {
+    return(list(size = NULL, error = found$why))
+  }
+  window <- found$ids[[1]]
+  got <- xdotool("getwindowgeometry", window)
+  size <- regmatches(got$stdout,
+                     regexec("Geometry: ([0-9]+)x([0-9]+)", got$stdout))[[1]]
+  if (length(size) == 0L) {
+    return(list(size = NULL, error = sprintf(
+      "xdotool gave no size for window %s (exit %s): %s", window, got$status,
+      smoke_one_line(got$stderr)
+    )))
+  }
+  list(size = c(width = as.numeric(size[[2]]), height = as.numeric(size[[3]])),
+       error = NULL)
 }
 
 # Click once at `point` (x and y in pixels from the window's top-left

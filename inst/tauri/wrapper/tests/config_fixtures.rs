@@ -14,7 +14,9 @@ use shinytauri_wrapper::backend::container::ContainerSettings;
 use shinytauri_wrapper::bioc::{
     BiocChoice, PromptList, choose_bioc_release, prompt_list, saved_rows,
 };
-use shinytauri_wrapper::config::{BackendKind, Pairs, ShellConfig, default_log_dir, log_settings};
+use shinytauri_wrapper::config::{
+    BackendKind, Pairs, ShellConfig, ShellSettings, default_log_dir, log_settings, shell_settings,
+};
 use shinytauri_wrapper::debug::Level;
 use shinytauri_wrapper::manifest::{
     BiocRelease, BiocStatus, Bioconductor, read_dependency_manifest,
@@ -109,6 +111,20 @@ fn the_fixtures_carry_the_default_log_settings() {
         let (settings, warnings) = log_settings(&read(fixture), &home);
         assert_eq!(settings.level, Level::Info);
         assert_eq!(settings.dir, default_log_dir(&home, "demo-app"));
+        assert!(warnings.is_empty(), "{warnings:?}");
+    }
+}
+
+/// R writes upstream's menu and tray defaults, the app's name as the
+/// tooltip, and no About text, which the wrapper reads as its own defaults
+/// with no warning.
+#[test]
+fn the_fixtures_carry_the_default_shell_settings() {
+    let mut defaults = ShellSettings::default();
+    defaults.tray.tooltip = Some("Demo App".to_owned());
+    for fixture in [PLAIN, VOLUMES_ENV] {
+        let (settings, warnings) = shell_settings(&read(fixture));
+        assert_eq!(settings, defaults);
         assert!(warnings.is_empty(), "{warnings:?}");
     }
 }

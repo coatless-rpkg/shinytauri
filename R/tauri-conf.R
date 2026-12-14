@@ -42,7 +42,8 @@ default_bundles <- function(platform) {
 #' installs it silently.
 #'
 #' With `menu.show_dev_tools` set to true, `build.features` selects the
-#' wrapper crate's `devtools` feature, so the app is built with DevTools.
+#' wrapper crate's `devtools` feature, so the app is built with DevTools, and
+#' with `tray.enabled` set to true its `tray` feature.
 #'
 #' @param product_name Character. The product name from
 #'   [tauri_product_name()].
@@ -88,9 +89,11 @@ tauri_conf <- function(product_name, app_slug, version, identifier, config,
   build <- list(frontendDist = "../ui")
   # The Tauri CLI passes these features to cargo. run_tauri_app() asks for
   # DevTools on the command line instead, never in this file.
-  if (isTRUE(config$menu$show_dev_tools)) {
-    build$features <- I("devtools")
-  }
+  features <- c(
+    if (isTRUE(config$menu$show_dev_tools)) "devtools",
+    if (isTRUE(config$tray$enabled)) "tray"
+  )
+  if (length(features) > 0) build$features <- I(features)
 
   list(
     "$schema" = "https://schema.tauri.app/config/2",
@@ -104,7 +107,7 @@ tauri_conf <- function(product_name, app_slug, version, identifier, config,
       security = list(
         csp = TAURI_CSP,
         dangerousDisableAssetCspModification = I("style-src"),
-        capabilities = I("shell-pages")
+        capabilities = I(c("shell-pages", "usage-page"))
       )
     ),
     bundle = Filter(Negate(is.null), bundle)

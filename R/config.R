@@ -527,14 +527,7 @@ validate_config <- function(config) {
 
   # Validate menu template
   if (!is.null(config$menu) && !is.null(config$menu$template)) {
-    valid_templates <- c("default", "minimal")
-    if (!config$menu$template %in% valid_templates) {
-      cli::cli_warn(c(
-        "Invalid menu template: {.val {config$menu$template}}",
-        "i" = "Valid templates: {.val {valid_templates}}"
-      ))
-      config$menu$template <- "default"
-    }
+    config$menu$template <- check_menu_template(config$menu$template)
   }
 
   # Validate preloader style
@@ -817,6 +810,24 @@ LOGICAL_SETTINGS <- c(
   "lifecycle.prompt_before_install",
   "lifecycle.prompt_runtime_version"
 )
+
+#' Check the menu template
+#'
+#' @param template The `menu.template` setting.
+#' @return `template` when it is `"default"` or `"minimal"`. Anything else,
+#'   more than one text included, warns and gives `"default"`.
+#' @keywords internal
+check_menu_template <- function(template) {
+  valid_templates <- c("default", "minimal")
+  if (is_single_text(template) && template %in% valid_templates) {
+    return(template)
+  }
+  cli::cli_warn(c(
+    "Invalid menu template: {.val {template}}",
+    "i" = "Valid templates: {.val {valid_templates}}"
+  ))
+  "default"
+}
 
 #' Check the settings that take only true or false
 #'

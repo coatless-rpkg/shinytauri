@@ -264,5 +264,5 @@ test_that("build_tauri_app checks the build tools for every target arch", {
   out <- file.path(withr::local_tempdir(), "out")
   build_tauri_app(local_stub_app(), out, runtime_strategy = "system", platform = "win",
                   arch = c("x64", "arm64"), verbose = FALSE)
-  expect_equal(seen$args, list("win", arch = c("x64", "arm64")))
+  expect_equal(seen$args, list("win", arch = c("x64", "arm64"), tray = FALSE))
 })

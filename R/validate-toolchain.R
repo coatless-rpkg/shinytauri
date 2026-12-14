@@ -204,14 +204,16 @@ validate_tauri_cli <- function() {
 #' On macOS, the Xcode Command Line Tools ([xcode_clt_path()]); on Windows,
 #' the Microsoft C++ Build Tools ([find_msvc()]), and clang
 #' ([find_arm64_clang()]) when `arch` holds `"arm64"`; on Linux, the
-#' required packages ([check_linux_build_deps()]). An optional Linux package
-#' that is missing does not fail the check.
+#' required packages ([check_linux_build_deps()]), with the app indicator
+#' library among them for an app with a tray. An optional Linux package that
+#' is missing does not fail the check.
 #'
 #' @param platform Character string. `"mac"`, `"win"` or `"linux"`.
 #' @param os_release Character string. Path to the os-release file, which
 #'   names the Linux distribution.
 #' @param arch Character vector. The architectures the build is for, such as
 #'   `c("x64", "arm64")`.
+#' @param tray Logical. Whether the app has a tray. Only Linux reads it.
 #' @return Invisibly, `list(platform, tool)`, where `tool` is
 #'   `"Xcode Command Line Tools"`, `"Microsoft C++ Build Tools at <path>"` or
 #'   `"Linux packages"`. Aborts with class `shinytauri_xcode_missing`,
@@ -220,7 +222,8 @@ validate_tauri_cli <- function() {
 #' @keywords internal
 validate_platform_build_tools <- function(platform = detect_current_platform(),
                                           os_release = "/etc/os-release",
-                                          arch = detect_current_arch()) {
+                                          arch = detect_current_arch(),
+                                          tray = FALSE) {
   tool <- switch(platform,
     mac = {
       if (is.null(xcode_clt_path())) {
@@ -242,7 +245,7 @@ validate_platform_build_tools <- function(platform = detect_current_platform(),
       paste0("Microsoft C++ Build Tools at ", msvc)
     },
     linux = {
-      deps <- check_linux_build_deps(os_release)
+      deps <- check_linux_build_deps(os_release, tray = tray)
       if (length(deps$missing) > 0) {
         labels <- linux_build_dep_labels(deps$missing)
         hint <- deps$hint

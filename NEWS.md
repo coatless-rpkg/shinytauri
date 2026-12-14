@@ -24,5 +24,10 @@ follows it up to commit `f22d49e`. Settings live in `_shinytauri.yml`.
   and run one copy at a time.
 * Links to other sites open in the browser, and downloads and web permissions
   are limited to the app's own page.
-* Not supported yet: code signing, automatic updates, the application menus
-  and the tray.
+* Apps have shinyelectron's menus, full or `minimal`. The Help menu opens the
+  documentation, the logs, Resource Usage and About.
+* `tray.enabled` adds a tray icon with the app's status. `tray.minimize_to_tray`
+  and `tray.close_to_tray` hide the window there. On Linux, building such an
+  app needs libayatana-appindicator3 or libappindicator3.
+* The window opens at the size and place it last had.
+* Not supported yet: code signing and automatic updates.

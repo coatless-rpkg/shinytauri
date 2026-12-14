@@ -69,6 +69,36 @@ test_that("run_tauri_app uses the Rust version the app was built with", {
   expect_equal(seen$version, "1.95.0")
 })
 
+test_that("run_tauri_app checks the app indicator when the project selects the tray", {
+  project <- function(features = NULL) {
+    dir <- withr::local_tempdir(.local_envir = parent.frame())
+    write_tauri_conf(dir, list(build = c(list(frontendDist = "../ui"),
+                                         if (!is.null(features)) list(features = I(features)))))
+    dir
+  }
+  expect_true(project_selects_tray(project("tray")))
+  expect_true(project_selects_tray(project(c("devtools", "tray"))))
+  expect_false(project_selects_tray(project("devtools")))
+  expect_false(project_selects_tray(project()))
+
+  app <- local_stub_app()
+  local_fake_tauri_build()
+  seen <- new.env()
+  local_mocked_bindings(
+    validate_platform_build_tools = function(..., tray = FALSE) assign("tray", tray, envir = seen)
+  )
+  mockery::stub(run_tauri_app, "processx::run", mockery::mock(list(status = 0L), cycle = TRUE))
+  for (tray in c(TRUE, FALSE)) {
+    out <- file.path(withr::local_tempdir(), "tauri-app")
+    build_tauri_app(app, out, runtime_strategy = "system",
+                    config = list(tray = list(enabled = tray)), verbose = FALSE)
+    expect_identical(seen$tray, tray)
+    seen$tray <- NULL
+    run_tauri_app(out, verbose = FALSE)
+    expect_identical(seen$tray, tray)
+  }
+})
+
 test_that("run_tauri_app clears the resource copy too", {
   app <- local_stub_app(); out <- file.path(withr::local_tempdir(), "tauri-app")
   rec <- local_fake_tauri_build()

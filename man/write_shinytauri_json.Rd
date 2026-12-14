@@ -21,9 +21,10 @@ The path of the file, invisibly.
 \description{
 Writes \verb{<output_dir>/resources/shinytauri.json}, which the wrapper reads at
 start-up: the app's name, slug and version, the backend and its settings,
-the server port, the window size, the shutdown timeout and the log
-settings, which \code{\link[=check_log_settings]{check_log_settings()}} checks first. The version is the
-one Tauri reads (see \code{\link[=tauri_app_version]{tauri_app_version()}}). Creates the \verb{resources/}
-folder when it is missing.
+the server port, the window size, the shutdown timeout, the log settings,
+which \code{\link[=check_log_settings]{check_log_settings()}} checks first, and the menu, tray and About
+settings from \code{\link[=check_shell_settings]{check_shell_settings()}}. An app with no About text gets no
+\code{about} member. The version is the one Tauri reads (see
+\code{\link[=tauri_app_version]{tauri_app_version()}}). Creates the \verb{resources/} folder when it is missing.
 }
 \keyword{internal}

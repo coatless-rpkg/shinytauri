@@ -80,6 +80,15 @@
 #                            already running.`, and the app must print `A
 #                            second launch asked for the window` for each
 #                            (--launch run on macOS or Linux)
+#   --same-window-size       every launch must save the window size that
+#                            launch 1 saved in window-state.json (--launch run
+#                            and --launches 2 or more)
+#   --gtk-csd                on Linux, set GTK_CSD=1, so GTK draws the window's
+#                            title bar itself, as it does under Wayland on
+#                            GNOME; the window that --expect-title names must
+#                            then be taller on the display, read through
+#                            xdotool, than the size the app saves (--launch
+#                            run only)
 #   --home <dir>             the wrapper's home, SHINYTAURI_HOME (default
 #                            <out>/<project folder>-home); deleted and made
 #                            again before launch 1, and kept across launches
@@ -200,6 +209,7 @@ label_for <- function(project, i) {
     # Each run's log apart from the plain run's of the same project.
     if (opts$second_launch) "-second-launch",
     if (opts$probe_download) "-download",
+    if (opts$gtk_csd) "-gtk-csd",
     if (opts$launches > 1) paste0("-", i)
   )
 }
@@ -668,6 +678,9 @@ r_left <- function(before, seconds) {
   }
 }
 
+# Launch 1's saved window size, `first$size`, for --same-window-size.
+first <- new.env()
+
 # --- One launch -------------------------------------------------------------
 
 launch <- function(i) {
@@ -707,11 +720,13 @@ launch <- function(i) {
              c(SHINYTAURI_ANSWERS = opts$answers)
            },
            # The IPC probe clicks its download controls.
-           if (opts$probe_download) c(SHINYTAURI_PROBE_DOWNLOAD = "1"))
+           if (opts$probe_download) c(SHINYTAURI_PROBE_DOWNLOAD = "1"),
+           if (opts$gtk_csd) c(GTK_CSD = "1"))
   p <- processx::process$new(cmd$command, env = env, stdout = "|",
                              stderr = "2>&1", cleanup_tree = TRUE)
 
   early <- NULL
+  shown <- NULL
   if (opts$stop == "early") {
     failures <- stop_early(p, log)
   } else {
@@ -722,6 +737,10 @@ launch <- function(i) {
       # Before the stop: once the app has exited, the copy would take the
       # lock itself.
       failures <- second_launch(p, log, env, "late")
+    }
+    if (is.null(failures) && opts$gtk_csd) {
+      shown <- smoke_shown_size(smoke_ready_title(log$lines, opts$expect_title))
+      failures <- shown$error
     }
     if (is.null(failures) && opts$kill_container) {
       failures <- kill_container(p, log)
@@ -769,6 +788,20 @@ launch <- function(i) {
     smoke_expect_lines(lines, i, opts$expect_line),
     smoke_expect_lines(lines, i, opts$expect_no_line, negate = TRUE)
   )
+  if (opts$same_window_size || opts$gtk_csd) {
+    # The size is saved by the time the app has exited.
+    size <- smoke_window_size(home, smoke_app_slug(backend))
+    cat(sprintf("SMOKE NOTE %s: the window's saved size is %s%s\n", label,
+                if (is.null(size)) "missing" else paste(size, collapse = "x"),
+                if (!is.null(shown$size)) {
+                  paste0(", and on the display ", paste(shown$size, collapse = "x"))
+                } else {
+                  ""
+                }))
+    if (opts$same_window_size && i == 1L) first$size <- size
+    failures <- c(failures, smoke_window_size_failures(size, first$size),
+                  smoke_gtk_csd_failures(shown$size, size))
+  }
   if (!is.null(opts$expect_log)) {
     # The run's home holds the log file, which is whole once the
     # app has exited.

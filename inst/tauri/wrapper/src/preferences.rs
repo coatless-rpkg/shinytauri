@@ -1,7 +1,7 @@
 //! The app's folders under `~/.shinytauri`, its `preferences.json`, and
 //! the library choices of the install prompt.
 
-use std::ffi::{OsStr, OsString};
+use std::ffi::OsString;
 use std::fs::{self, File};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
@@ -132,32 +132,38 @@ fn read_object(path: &Path) -> Option<Map<String, Value>> {
 }
 
 /// Set one key of the preferences in `path`, keeping every other key, the
-/// unknown ones included. The folder is created first. The JSON, two
-/// spaces deep with no newline at the end, goes to `.<file name>.<pid>.tmp`
-/// in the same folder, which is then renamed over the file, so a crash never
-/// leaves half a file.
+/// unknown ones included. The JSON is two spaces deep with no newline
+/// at the end, and is written by [`write_replacing`].
 ///
 /// Returns `true` when it replaced a file that existed but did not hold a
 /// readable JSON object; the caller logs `Replacing unreadable preferences
 /// <path>` at WARN.
 pub fn save_preference(path: &Path, key: &str, value: &str) -> io::Result<bool> {
-    let dir = path.parent().unwrap_or(Path::new("."));
-    fs::create_dir_all(dir)?;
     let (mut object, replaced) = match read_object(path) {
         Some(object) => (object, false),
         None => (Map::new(), path.exists()),
     };
     object.insert(key.to_string(), Value::String(value.to_string()));
     let text = serde_json::to_string_pretty(&Value::Object(object)).map_err(io::Error::other)?;
+    write_replacing(path, text.as_bytes())?;
+    Ok(replaced)
+}
+
+/// Write `bytes` to `path`, whose folder is created first. They go to
+/// `.<file name>.<pid>.tmp` in the same folder, which is then renamed over
+/// the file, so a crash never leaves half a file.
+pub(crate) fn write_replacing(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    let dir = path.parent().unwrap_or(Path::new("."));
+    fs::create_dir_all(dir)?;
     let mut tmp_name = OsString::from(".");
-    tmp_name.push(path.file_name().unwrap_or(OsStr::new(PREFERENCES_FILE)));
+    tmp_name.push(path.file_name().unwrap_or_default());
     tmp_name.push(format!(".{}.tmp", std::process::id()));
     let tmp = dir.join(tmp_name);
-    let written = write_synced(&tmp, text.as_bytes()).and_then(|()| fs::rename(&tmp, path));
+    let written = write_synced(&tmp, bytes).and_then(|()| fs::rename(&tmp, path));
     if written.is_err() {
         let _ = fs::remove_file(&tmp);
     }
-    written.map(|()| replaced)
+    written
 }
 
 /// Write `bytes` to a new or emptied `path` and flush it to the disk, so the

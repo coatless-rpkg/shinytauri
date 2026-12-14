@@ -1,36 +1,44 @@
 //! The wrapper app: reads the settings, starts a single app's backend
-//! before the window exists or makes a suite's controller and its Apps menu, shows the app once it answers, and stops every server
-//! on every way out.
+//! before the window exists or makes a suite's controller, gives
+//! the app its menu and its tray, shows the app once
+//! it answers, and stops every server on every way out.
 
 use std::env;
 use std::io::{self, Write};
 use std::panic::PanicHookInfo;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant, SystemTime};
 
 use tauri::async_runtime::{self, JoinHandle};
-use tauri::{AppHandle, Manager, PackageInfo, RunEvent, WebviewWindow, WindowEvent};
-use tokio::sync::Notify;
+use tauri::menu::Menu;
+use tauri::{
+    AppHandle, LogicalSize, Manager, PackageInfo, RunEvent, WebviewWindow, Window, WindowEvent,
+};
+use tokio::sync::{Notify, watch};
 use tokio::time::timeout;
 use url::Url;
 
+use crate::about::{self, AboutInput, panel_metadata};
 use crate::apps_manifest::{AppsManifest, read_apps_manifest, refusal_text};
 use crate::backend::{self, Backend, Discoveries, StartError};
 use crate::commands;
 use crate::config::{
     self, ANSWERS_ENV, ConfigError, DEVTOOLS_ENV, HOME_ENV, NO_OPEN_ENV, QUIT_ANSWER_ENV,
-    QuitAnswer, RESOURCES_ENV, ShellConfig, WindowSize, load_config, resolve_resources_dir,
+    QuitAnswer, RESOURCES_ENV, ShellConfig, ShellSettings, THEME_ENV, WindowSize, WindowTheme,
+    load_config, resolve_resources_dir,
 };
 use crate::crash::crash_observer;
 use crate::debug::{self, Level, mark};
 use crate::download;
 use crate::instance::{self, FocusTarget, InstanceLock, InstanceTag, LockOutcome};
 use crate::logfile;
+use crate::menus::{self, Entry, MenuAction, MenuInput, ZOOM_STEP};
+use crate::preferences::slug_or_default;
 use crate::process::{kill_registered_groups, lock};
 use crate::prompt::{LifecycleAction, Presets, preset_answers};
-use crate::quit::{self, AnswerStep, CloseStep, QuitParts, QuitRun};
+use crate::quit::{self, AnswerStep, CloseStep, QuitParts, QuitRun, TrayClose};
 use crate::r_install;
 use crate::r_launch::Os;
 use crate::relay::Relay;
@@ -38,8 +46,12 @@ use crate::session::Session;
 use crate::shell::{self, LAUNCHER_PAGE, LIFECYCLE_PAGE, MAIN_LABEL, WindowShell};
 use crate::status::{Phase, Status, StatusLog};
 use crate::suite::{Sender, Suite, SuiteParts};
+use crate::tray;
 use crate::urls::{NavPolicy, shell_page_url};
+use crate::usage;
+use crate::usage_window::{self, Feed};
 use crate::webdata::{self, CLEAR_LIMIT};
+use crate::window_state::{self, Observed, Rect, Saver};
 
 /// What a start whose task panicked reports.
 pub const START_PANICKED: &str = "The app's server stopped unexpectedly while starting.";
@@ -72,8 +84,37 @@ pub struct AppState {
     /// `SHINYTAURI_DEVTOOLS` in a `run_tauri_app()` build; only a build
     /// with the `devtools` feature acts on it.
     pub(crate) open_devtools: bool,
+    /// The main window's theme from `SHINYTAURI_THEME`, else the system's.
+    pub(crate) window_theme: Option<WindowTheme>,
+    /// Saves the main window's size and place. Set just before
+    /// the window is built; never when the settings were refused.
+    pub(crate) window_saver: OnceLock<Arc<Saver>>,
     /// The app's name, which the quit question's title gives.
     pub(crate) app_name: String,
+    /// The app's version, which About gives.
+    pub(crate) app_version: String,
+    /// The menu, tray and About settings.
+    pub(crate) settings: ShellSettings,
+    /// The menu the run was given, which the keys pressed in a focused page
+    /// are looked up in on Windows; empty with no menu.
+    #[cfg_attr(
+        not(windows),
+        expect(dead_code, reason = "only Windows looks keys up in it")
+    )]
+    pub(crate) menu_entries: Vec<Entry>,
+    /// The main window's zoom level, which View's zoom items move.
+    pub(crate) zoom: Mutex<f64>,
+    /// The folder of the run's log, which Help > View Logs opens;
+    /// `None` when the settings were refused.
+    pub(crate) log_dir: Option<PathBuf>,
+    /// What the tray makes of a close of the main window; `None`
+    /// until the tray is built, and for the whole run when it is not.
+    pub(crate) tray_close: Mutex<TrayClose>,
+    /// The readings the Resource Usage page pulls.
+    pub(crate) usage: Arc<Feed>,
+    /// The task that takes them, while the Resource Usage window is open;
+    /// nothing waits for it. Set and taken on the main thread.
+    pub(crate) usage_sampler: Mutex<Option<JoinHandle<()>>>,
     /// The quit question's answer from `SHINYTAURI_QUIT_ANSWER`, which is
     /// then not shown.
     pub(crate) quit_answer: Option<QuitAnswer>,
@@ -113,19 +154,48 @@ pub(crate) enum Startup {
 }
 
 impl Startup {
-    /// Whether the run gets the Apps menu: a suite does, and nothing after a
-    /// refusal does.
-    pub(crate) fn wants_menu(&self) -> bool {
-        matches!(self, Startup::Suite { .. })
+    /// The settings, or `None` when they were refused.
+    fn config(&self) -> Option<&ShellConfig> {
+        match self {
+            Startup::Single { cfg, .. } | Startup::Suite { cfg, .. } => Some(cfg),
+            Startup::Refused(_) => None,
+        }
+    }
+
+    /// The resources folder, or `None` when the settings were refused.
+    fn resources(&self) -> Option<&Path> {
+        match self {
+            Startup::Single { resources, .. } | Startup::Suite { resources, .. } => Some(resources),
+            Startup::Refused(_) => None,
+        }
     }
 
     /// The app's name in a second launch's line: the settings' `app_name`,
     /// or Tauri's `product_name` when the settings were refused.
     pub(crate) fn app_name<'a>(&'a self, product_name: &'a str) -> &'a str {
-        match self {
-            Startup::Single { cfg, .. } | Startup::Suite { cfg, .. } => &cfg.app_name,
-            Startup::Refused(_) => product_name,
-        }
+        self.config().map_or(product_name, |cfg| &cfg.app_name)
+    }
+
+    /// The app's version: the settings' `app_version`, or Tauri's
+    /// `package_version` when the settings were refused.
+    fn app_version<'a>(&'a self, package_version: &'a str) -> &'a str {
+        self.config()
+            .map_or(package_version, |cfg| &cfg.app_version)
+    }
+
+    /// The main window's state file; `None` when the settings were
+    /// refused, as they name the app's folder.
+    fn window_file(&self, home: &Path) -> Option<PathBuf> {
+        let slug = slug_or_default(Some(&self.config()?.app_slug));
+        Some(window_state::path(home, &slug))
+    }
+
+    /// The menu, tray and About settings and their WARN texts;
+    /// upstream's defaults when the settings were refused.
+    fn shell_settings(&self) -> (ShellSettings, Vec<String>) {
+        self.config()
+            .map(config::shell_settings)
+            .unwrap_or_default()
     }
 }
 
@@ -174,6 +244,8 @@ pub(crate) fn first_page(suite: bool) -> &'static str {
 
 /// Runs the wrapper until it exits.
 pub fn run() {
+    // Resource Usage's uptime counts from here.
+    usage::start_clock();
     // Before any download client exists: without a provider reqwest panics.
     download::install_crypto_provider();
     mark("main_start", None);
@@ -198,6 +270,7 @@ pub fn run() {
     let quit_answer = config::quit_answer(env::var(QUIT_ANSWER_ENV).ok().as_deref(), from_cargo);
     let open_devtools =
         config::devtools_requested(env::var(DEVTOOLS_ENV).ok().as_deref(), from_cargo);
+    let window_theme = config::window_theme(env::var(THEME_ENV).ok().as_deref(), from_cargo);
     let home = config::wrapper_home(env::var_os(HOME_ENV).as_deref(), from_cargo);
 
     let log = StatusLog::new();
@@ -217,13 +290,33 @@ pub fn run() {
     let app_name = started.app_name(product_name).to_owned();
     let (_instance_lock, instance, instance_warning) =
         single_instance(&ctx.config().identifier, &home, &app_name, &focus);
-    open_log(&started, &home);
+    let log_dir = open_log(&started, &home);
+    // Read before `started` gives its settings to the backend or the suite.
+    let app_version = started
+        .app_version(&ctx.package_info().version.to_string())
+        .to_owned();
+    let window_file = started.window_file(&home);
+    let resources = started.resources().map(Path::to_path_buf);
+    let (settings, settings_warnings) = started.shell_settings();
     // Under the threshold the settings set, after the start-up lines.
-    if let Some(warning) = &instance_warning {
+    for warning in instance_warning.iter().chain(&settings_warnings) {
         debug::log(Level::Warn, warning);
     }
     let in_suite = matches!(started, Startup::Suite { .. });
-    let wants_menu = started.wants_menu();
+    let menu_input = MenuInput {
+        os: Os::current(),
+        name: app_name.clone(),
+        menu: settings.menu.clone(),
+        suite: in_suite,
+        devtools_built: cfg!(feature = "devtools"),
+        refused: matches!(started, Startup::Refused(_)),
+    };
+    let menu_entries = menus::spec(&menu_input).unwrap_or_default();
+    let about = panel_metadata(&AboutInput {
+        name: app_name.clone(),
+        version: app_version.clone(),
+        about: settings.about.clone(),
+    });
     let shell_urls = shell_urls(in_suite, cfg!(windows));
     // macOS's frames go to the proxy navigation delegate, not to Tauri's
     // navigation hook.
@@ -292,13 +385,15 @@ pub fn run() {
         }
     };
     // Set before the backend starts, so no `server_ready` or
-    // `server_crashed` goes unseen.
-    log.set_observer(crash_observer(
+    // `server_crashed` goes unseen. The log takes one observer, so
+    // the tray's statuses come through it too.
+    let (tray_feed, tray_phases) = tray::feed();
+    log.set_observer(tray_feed.observer(crash_observer(
         Arc::clone(&session),
         Arc::downgrade(&log),
         Arc::clone(&nav),
         suite.clone(),
-    ));
+    )));
     // Started before the builder, so the Linux start-up stall overlaps R's
     // start.
     let start: Option<StartTask> = backend.as_ref().map(|backend| {
@@ -326,7 +421,17 @@ pub fn run() {
         shell_urls,
         no_open,
         open_devtools,
+        window_theme,
+        window_saver: OnceLock::new(),
         app_name,
+        app_version,
+        settings,
+        menu_entries: menu_entries.clone(),
+        zoom: Mutex::new(0.0),
+        log_dir,
+        tray_close: Mutex::new(TrayClose::None),
+        usage: Arc::new(Feed::default()),
+        usage_sampler: Mutex::new(None),
         quit_answer,
         shutdown_timeout,
         shut_down: AtomicBool::new(false),
@@ -338,50 +443,71 @@ pub fn run() {
     let mut builder = tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
             commands::lifecycle_action,
-            commands::lifecycle_next
+            commands::lifecycle_next,
+            commands::usage_next
         ])
         .manage(state);
-    // A suite gets the Apps menu, whose Back item acts as a page's Back
-    // button does, the crashed app address forgotten included. A
-    // single app, and a run whose settings were refused, keep Tauri's
-    // default menu on macOS and no menu elsewhere.
-    if wants_menu {
-        builder = builder.menu(shell::suite_menu).on_menu_event(|app, event| {
-            let state = app.state::<AppState>();
-            if let Some(action) = shell::menu_action(event.id().as_ref())
-                && let Some(suite) = &state.suite
-            {
-                if commands::forgets_crashed_address(&action) {
-                    state.session.clear_crashed_app_url();
-                }
-                suite.act(action, Sender::Menu);
-            }
-        });
+    // Windows and Linux may have no menu; macOS always has one, so it never
+    // gets Tauri's default, whose failure would end the app.
+    if !menu_entries.is_empty() {
+        let off = menus::menus_off(&menu_input).unwrap_or_default();
+        let menu = move |handle: &AppHandle| {
+            menus::with_fallback(
+                || menus::build(handle, &menu_entries, about.clone()),
+                || menus::build(handle, &off, about.clone()),
+                || Menu::new(handle),
+            )
+        };
+        builder = builder
+            .menu(menu)
+            .on_menu_event(|app, event| on_menu_id(app, event.id().as_ref()));
     }
-    // A close of the main window asks first while the app's server runs or
-    // R packages install, and is held while the question is open. Any other close goes ahead, and the app quits as before.
+    // A close of the main window asks first while the app's server runs or R
+    // packages install, and is held while the question is open; with a tray it
+    // hides the window or asks less. Any other close goes ahead, and the app
+    // quits as before. Its moves and sizes are saved once it is still, and at
+    // once on a close, held or not. Once it has gone the Resource Usage window
+    // closes too.
     builder = builder.on_window_event(|window, event| {
-        if let WindowEvent::CloseRequested { api, .. } = event
-            && window.label() == MAIN_LABEL
-        {
-            let app = window.app_handle();
-            match close_step_now(app) {
-                CloseStep::GoAhead => {}
-                CloseStep::Hold => api.prevent_close(),
-                CloseStep::Ask { install } => {
-                    api.prevent_close();
-                    ask_to_quit(app, install);
+        if matches!(event, WindowEvent::Destroyed) {
+            usage_window::window_destroyed(window.app_handle(), window.label());
+        }
+        if window.label() != MAIN_LABEL {
+            return;
+        }
+        match event {
+            WindowEvent::Moved(_) => note_window_state(window),
+            WindowEvent::Resized(_) => {
+                note_window_state(window);
+                hide_if_minimized(window);
+            }
+            WindowEvent::CloseRequested { api, .. } => {
+                let app = window.app_handle();
+                note_window_state(window);
+                flush_window_state(app);
+                match close_step_now(app) {
+                    CloseStep::GoAhead => {}
+                    CloseStep::Hold => api.prevent_close(),
+                    CloseStep::Ask { install } => {
+                        api.prevent_close();
+                        ask_to_quit(app, install);
+                    }
+                    CloseStep::Hide => {
+                        api.prevent_close();
+                        let _ = window.hide();
+                    }
                 }
             }
+            _ => {}
         }
     });
-    // macOS: the window's page process ended, which names no reason. Setting
-    // the hook replaces Tauri's own reload. Linux and Windows watch it from
-    // `shell::create_main_window`.
+    // macOS: a window's page process ended, which names no reason. Setting
+    // the hook replaces Tauri's own reload. Linux and Windows watch each
+    // window from where it is built.
     #[cfg(target_os = "macos")]
     {
         builder = builder.on_web_content_process_terminate(|webview| {
-            shell::page_process_gone(webview.app_handle(), None);
+            shell::page_process_gone(webview.app_handle(), webview.label(), None);
         });
     }
     let app = builder
@@ -395,14 +521,33 @@ pub fn run() {
             let state = app.state::<AppState>();
             // Read once: the folder downloads may go to, none without one.
             let downloads = app.path().download_dir().ok();
+            // The saver is there before the window's first move.
+            let saved = window_file.as_deref().and_then(window_state::load);
+            let placement =
+                window_state::placement(saved.as_ref(), &window_size, &work_areas(app.handle()));
+            debug::debug(placement.line);
+            if let Some(file) = window_file {
+                let rt = async_runtime::handle().inner().clone();
+                let _ = state.window_saver.set(Saver::new(file, saved, rt));
+            }
             let window = shell::create_main_window(
                 app.handle(),
-                &window_size,
+                &placement,
                 &state,
                 first_page(state.suite.is_some()),
                 downloads,
             )?;
             mark("window_built", None);
+            // macOS raises no move or resize for a window left as it opened,
+            // which the next run restores all the same, as upstream does.
+            // Linux raises both when it shows the window, and does not know
+            // its place before that.
+            if cfg!(not(target_os = "linux")) {
+                note_window_state(&window.as_ref().window());
+            }
+            if let Some(resources) = &resources {
+                show_tray(&window, resources, tray_phases);
+            }
             // From now on a second launch brings the window forward.
             focus.set(bring_forward(app.handle()));
             let clear = async_runtime::spawn(clear_with_limit(window.clone()));
@@ -438,7 +583,12 @@ pub fn run() {
         // Closing the last window asks to exit on every OS; Cmd+Q on
         // macOS can go straight to `Exit`.
         RunEvent::ExitRequested { .. } | RunEvent::Exit => shutdown(handle),
-        // `Reopen` does nothing: the app never runs without its window.
+        // A Dock click with no window showing, as after a close to the tray.
+        #[cfg(target_os = "macos")]
+        RunEvent::Reopen {
+            has_visible_windows: false,
+            ..
+        } => bring_forward(handle)(),
         _ => {}
     });
 }
@@ -484,10 +634,11 @@ fn single_instance(
     }
 }
 
-/// The focus request: on the main thread, shows, unminimizes and focuses the
-/// main window, taken by its label and never through `get_focused_window`.
-/// With no main window it does nothing.
-fn bring_forward(app: &AppHandle) -> Box<dyn Fn() + Send + Sync> {
+/// The focus request, which the tray and a Dock click make too: on the main
+/// thread, shows, unminimizes and focuses the main window, taken by its label
+/// and never through `get_focused_window`. With no main window it does
+/// nothing.
+pub(crate) fn bring_forward(app: &AppHandle) -> Box<dyn Fn() + Send + Sync> {
     let app = app.clone();
     Box::new(move || {
         let handle = app.clone();
@@ -501,15 +652,252 @@ fn bring_forward(app: &AppHandle) -> Box<dyn Fn() + Send + Sync> {
     })
 }
 
-/// What a close of the main window does now, from the
-/// session and the install locks this process holds.
+/// Does what the menu item `id` does, on the main
+/// thread: the menu's events come here, and on Windows the keys of its items
+/// pressed in a focused page. An id that is not the menu's, as the
+/// tray's are, does nothing.
+pub fn on_menu_id(app: &AppHandle, id: &str) {
+    let Some(action) = menus::action(id) else {
+        return;
+    };
+    let state = app.state::<AppState>();
+    match action {
+        MenuAction::Back => go_back(&state, action),
+        MenuAction::Documentation => open_documentation(&state),
+        MenuAction::ViewLogs => {
+            if let Some(dir) = &state.log_dir {
+                shell::open_path(dir, state.no_open);
+            }
+        }
+        MenuAction::ResourceUsage => usage_window::open(app),
+        MenuAction::About => about::show(app),
+        // With no question, as the error screen's Quit.
+        MenuAction::Quit => app.exit(0),
+        _ => {
+            if let Some(window) = app.get_webview_window(MAIN_LABEL)
+                && let Err(e) = act_on_window(&window, &state, action)
+            {
+                debug::debug(&format!("The menu item {id} failed: {e}"));
+            }
+        }
+    }
+}
+
+/// Apps > Back to Launcher acts as a shell page's Back button does, the
+/// crashed app address forgotten included.
+fn go_back(state: &AppState, action: MenuAction) {
+    if let Some(action) = action.lifecycle()
+        && let Some(suite) = &state.suite
+    {
+        if commands::forgets_crashed_address(&action) {
+            state.session.clear_crashed_app_url();
+        }
+        suite.act(action, Sender::Menu);
+    }
+}
+
+/// Help > Documentation.
+fn open_documentation(state: &AppState) {
+    if let Some(address) = &state.settings.menu.help_url {
+        match menus::help_target(address) {
+            Some(url) => shell::open_in_browser(&url, state.no_open),
+            None => shell::log_blocked(address),
+        }
+    }
+}
+
+/// Does what an item that acts on the main window does, and
+/// nothing for any other, or for Toggle Developer Tools in a build without
+/// them. A close raises `CloseRequested`, as the window's own button does.
+fn act_on_window(
+    window: &WebviewWindow,
+    state: &AppState,
+    action: MenuAction,
+) -> tauri::Result<()> {
+    match action {
+        MenuAction::Reload => {
+            // The reload asks the navigation hook, which takes `nav` itself,
+            // so the guard goes first.
+            let on_app_page = menus::may_reload(&state.session, &lock(&state.nav));
+            if on_app_page {
+                window.reload()?;
+            }
+            Ok(())
+        }
+        // Windows never says that DevTools are open, and cannot close them.
+        #[cfg(feature = "devtools")]
+        MenuAction::ToggleDevtools => {
+            if window.is_devtools_open() {
+                window.close_devtools();
+            } else {
+                window.open_devtools();
+            }
+            Ok(())
+        }
+        MenuAction::ResetZoom => zoom_to(window, state, |_| 0.0),
+        MenuAction::ZoomIn => zoom_to(window, state, |level| menus::step_zoom(level, ZOOM_STEP)),
+        MenuAction::ZoomOut => zoom_to(window, state, |level| menus::step_zoom(level, -ZOOM_STEP)),
+        MenuAction::ToggleFullscreen => window.set_fullscreen(!window.is_fullscreen()?),
+        MenuAction::Minimize => window.minimize(),
+        MenuAction::Zoom => {
+            if window.is_maximized()? {
+                window.unmaximize()
+            } else {
+                window.maximize()
+            }
+        }
+        MenuAction::Close => window.close(),
+        _ => Ok(()),
+    }
+}
+
+/// Moves the main window's zoom level to what `next` makes of it.
+fn zoom_to(
+    window: &WebviewWindow,
+    state: &AppState,
+    next: impl FnOnce(f64) -> f64,
+) -> tauri::Result<()> {
+    let level = {
+        let mut level = lock(&state.zoom);
+        *level = next(*level);
+        *level
+    };
+    window.set_zoom(menus::zoom_scale(level))
+}
+
+/// Each monitor's work area and scale factor; none when the
+/// system does not say, which centers the window as upstream does.
+fn work_areas(app: &AppHandle) -> Vec<(Rect, f64)> {
+    let monitors = app.available_monitors().unwrap_or_default();
+    monitors
+        .iter()
+        .map(|monitor| {
+            let area = monitor.work_area();
+            let rect = Rect {
+                x: area.position.x,
+                y: area.position.y,
+                width: i32::try_from(area.size.width).unwrap_or(i32::MAX),
+                height: i32::try_from(area.size.height).unwrap_or(i32::MAX),
+            };
+            (rect, monitor.scale_factor())
+        })
+        .collect()
+}
+
+/// The main window's place, size and state now.
+fn observe(window: &Window) -> tauri::Result<Observed> {
+    let position = window.outer_position()?;
+    let size = logical_size(window)?;
+    Ok(Observed {
+        x: position.x,
+        y: position.y,
+        width: size.width,
+        height: size.height,
+        minimized: window.is_minimized()?,
+        maximized: window.is_maximized()?,
+    })
+}
+
+/// `window`'s size in the terms its build takes one, logical pixels with no
+/// title bar, so that the next run opens it just as large.
+#[cfg(not(target_os = "linux"))]
+fn logical_size(window: &Window) -> tauri::Result<LogicalSize<f64>> {
+    Ok(window.inner_size()?.to_logical(window.scale_factor()?))
+}
+
+/// The same on Linux, from GTK. Where GTK draws the title bar itself, as on
+/// GNOME under Wayland, tao's inner size counts the bar and the window's
+/// shadow (`tao-0.38.0/src/platform_impl/linux/window.rs:334-341`), and GTK
+/// adds both to the size a window is built with, so the window would grow at
+/// each launch. `gtk_window_get_size` leaves out what GTK adds. The wrapper
+/// has no `gtk` crate of its own, so the call is declared here; tao links
+/// GTK. Main thread only.
+#[cfg(target_os = "linux")]
+fn logical_size(window: &Window) -> tauri::Result<LogicalSize<f64>> {
+    use std::ffi::{c_int, c_void};
+
+    use webkit2gtk::glib::object::ObjectType;
+
+    unsafe extern "C" {
+        fn gtk_window_get_size(window: *mut c_void, width: *mut c_int, height: *mut c_int);
+    }
+
+    let gtk_window = window.gtk_window()?;
+    let (mut width, mut height): (c_int, c_int) = (0, 0);
+    // SAFETY: `gtk_window` is a live `GtkWindow`, the call fills the two
+    // integers, and the window's events, which lead here, come on the main
+    // thread.
+    unsafe {
+        gtk_window_get_size(gtk_window.as_ptr().cast(), &raw mut width, &raw mut height);
+    }
+    Ok(LogicalSize::new(f64::from(width), f64::from(height)))
+}
+
+/// Reads the main window, on the event thread, and leaves what it found
+/// with the saver, which writes it once the window is still.
+fn note_window_state(window: &Window) {
+    if let Some(saver) = window.state::<AppState>().window_saver.get()
+        && let Ok(now) = observe(window)
+    {
+        saver.touch(now);
+    }
+}
+
+/// Writes the window state that still waits, if one does. It
+/// reads no window: at the exit after a close none is left.
+fn flush_window_state(app: &AppHandle) {
+    if let Some(saver) = app.state::<AppState>().window_saver.get() {
+        saver.flush();
+    }
+}
+
+/// Shows the tray when `tray.enabled` asks for one, and notes what
+/// it makes of a close and of a minimize. When it cannot be shown the
+/// window behaves as with no tray, so it never hides where nothing can bring
+/// it back.
+fn show_tray(window: &WebviewWindow, resources: &Path, phases: watch::Receiver<Option<Phase>>) {
+    let app = window.app_handle();
+    let state = app.state::<AppState>();
+    let settings = &state.settings.tray;
+    if !settings.enabled || !tray::build(app, settings, &state.app_name, resources, phases) {
+        return;
+    }
+    *lock(&state.tray_close) = if settings.close_to_tray {
+        TrayClose::Hide
+    } else {
+        TrayClose::Quit
+    };
+    #[cfg(all(feature = "tray", target_os = "macos"))]
+    if settings.minimize_to_tray {
+        tray::hide_when_minimized(window);
+    }
+}
+
+/// Minimize to tray on Windows and Linux, where a minimize raises `Resized`
+/// and nothing of its own. macOS's is `tray::hide_when_minimized`.
+fn hide_if_minimized(window: &Window) {
+    let state = window.state::<AppState>();
+    let tray = *lock(&state.tray_close);
+    if cfg!(not(target_os = "macos"))
+        && tray != TrayClose::None
+        && state.settings.tray.minimize_to_tray
+        && window.is_minimized().unwrap_or(false)
+    {
+        let _ = window.hide();
+    }
+}
+
+/// What a close of the main window does now, from
+/// the session, the install locks this process holds and the tray.
 fn close_step_now(app: &AppHandle) -> CloseStep {
-    let session = &app.state::<AppState>().session;
+    let state = app.state::<AppState>();
+    let tray = *lock(&state.tray_close);
     quit::close_step(
-        session.quitting(),
-        session.question_open(),
-        session.server_running(),
+        state.session.quitting(),
+        state.session.question_open(),
+        state.session.server_running(),
         r_install::installs_running(),
+        tray,
     )
 }
 
@@ -589,12 +977,13 @@ pub fn begin_quit(app: &AppHandle) {
 
 /// Once the settings are read, and before the backend starts: sets the log
 /// threshold, opens the run's log file, and logs the start-up lines and then
-/// the settings' warnings. Refused settings give no file, so their lines go to
-/// stderr only.
-fn open_log(started: &Startup, home: &Path) {
-    let (Startup::Single { cfg, .. } | Startup::Suite { cfg, .. }) = started else {
+/// the settings' warnings. Gives the log folder, also when its file could not
+/// be opened. Refused settings give no folder and no file, so their lines go
+/// to stderr only.
+fn open_log(started: &Startup, home: &Path) -> Option<PathBuf> {
+    let Some(cfg) = started.config() else {
         logfile::no_file();
-        return;
+        return None;
     };
     let (settings, warnings) = config::log_settings(cfg, home);
     debug::set_level(settings.level);
@@ -605,6 +994,7 @@ fn open_log(started: &Startup, home: &Path) {
     for warning in &warnings {
         debug::log(Level::Warn, warning);
     }
+    Some(settings.dir)
 }
 
 /// The start-up lines, in order, with the wrapper's own values and Node's
@@ -843,12 +1233,14 @@ fn clear_line(cleared: &Cleared) -> String {
 /// not, waits for it until the quit's deadline, kills every process group
 /// still registered, and asks for the recorded container's removal when
 /// the stop has not finished. Only here, once an exit is under
-/// way, does the event-loop thread block.
+/// way, does the event-loop thread block. The window state that still waits
+/// is written first.
 fn shutdown(app: &AppHandle) {
     let state = app.state::<AppState>();
     if state.shut_down.swap(true, SeqCst) {
         return;
     }
+    flush_window_state(app);
     let run = lock(&state.quit_run).clone();
     let Some(run) = run else {
         // `timeout` needs the runtime's timer when it is called, so it is
@@ -1175,7 +1567,6 @@ mod tests {
         let ids: Vec<_> = manifest.apps.iter().map(|app| app.id.as_str()).collect();
         assert_eq!(ids, ["live", "dash", "box"]);
         assert!(answers.is_empty());
-        assert!(started.wants_menu());
     }
 
     #[test]
@@ -1190,7 +1581,6 @@ mod tests {
             ),
             "{started:?}"
         );
-        assert!(!started.wants_menu());
 
         // Settings that cannot be read keep their error, and no manifest is
         // read.
@@ -1199,7 +1589,6 @@ mod tests {
             matches!(&started, Startup::Refused(text) if text == "Could not read the app settings: x"),
             "{started:?}"
         );
-        assert!(!started.wants_menu());
     }
 
     #[test]
@@ -1211,7 +1600,6 @@ mod tests {
         };
         assert_eq!(cfg.app_slug, "suite");
         assert_eq!(resources, dir.path());
-        assert!(!started.wants_menu());
     }
 
     /// A second launch names the app from its settings, or by Tauri's
@@ -1222,6 +1610,38 @@ mod tests {
         assert_eq!(startup(read(dir.path())).app_name("Product"), "Suite");
         let refused = startup(Err("Could not read the app settings: x".to_string()));
         assert_eq!(refused.app_name("Product"), "Product");
+    }
+
+    /// A suite takes its own sections, as a single app does, and a
+    /// refused run upstream's defaults, with no warning, and Tauri's version.
+    #[test]
+    fn a_run_takes_its_files_shell_settings() {
+        let dir = resources_with(None);
+        let settings = r#"{"app_name": "A", "app_slug": "a", "app_version": "2.1.0",
+            "backend": "native-r", "menu": {"show_dev_tools": true}, "tray": 3}"#;
+        std::fs::write(dir.path().join(config::CONFIG_FILE), settings)
+            .expect("write shinytauri.json");
+        let manifest = r#"{"schema_version": "2", "apps": [{"id": "a", "name": "A",
+            "runtime_strategy": "shinylive", "serve": {"kind": "shinylive", "subdir": "a"}}]}"#;
+        for suite in [false, true] {
+            if suite {
+                std::fs::write(dir.path().join(APPS_MANIFEST_FILE), manifest)
+                    .expect("write apps-manifest.json");
+            }
+            let started = startup(read(dir.path()));
+            assert_eq!(matches!(started, Startup::Suite { .. }), suite);
+            let (settings, warnings) = started.shell_settings();
+            assert!(settings.menu.show_dev_tools);
+            assert!(!settings.tray.enabled);
+            assert_eq!(warnings.len(), 1, "{warnings:?}");
+            assert_eq!(started.app_version("9.9.9"), "2.1.0");
+        }
+        let refused = startup(Err("Could not read the app settings: x".to_string()));
+        assert_eq!(
+            refused.shell_settings(),
+            (ShellSettings::default(), Vec::new())
+        );
+        assert_eq!(refused.app_version("9.9.9"), "9.9.9");
     }
 
     /// Upstream's six lines, with Node's platform names.

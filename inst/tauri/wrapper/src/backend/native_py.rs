@@ -12,11 +12,11 @@ use tempfile::TempDir;
 use tokio::sync::Mutex;
 use tokio::task::JoinSet;
 
-use super::StartError;
 use super::generation::Attempt;
 use super::native::{
     Core, Found, Limits, PY_TEXTS, Settings, SystemLibraries, folder, succeeded, unless_cancelled,
 };
+use super::{StartError, UsageTarget};
 use crate::debug::{self, Level};
 use crate::manifest::{DependencyManifest, read_dependency_manifest};
 use crate::preferences::venv_dir;
@@ -207,6 +207,11 @@ impl NativePy {
     /// The current Python's process id.
     pub fn current_pid(&self) -> Option<u32> {
         self.core.current_pid()
+    }
+
+    /// What Resource Usage reads: the Python whose server is ready.
+    pub fn usage_target(&self) -> UsageTarget {
+        self.core.usage_target()
     }
 
     /// Hands an answer to the prompt waiting, if any.

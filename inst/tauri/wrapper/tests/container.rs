@@ -20,7 +20,7 @@ use shinytauri_wrapper::backend::container::{
     AppSource, Container, ContainerLimits, ContainerSettings, LineSink, app_line_sink, recorded,
     remove_recorded_container,
 };
-use shinytauri_wrapper::backend::{self, Backend, StartError};
+use shinytauri_wrapper::backend::{self, Backend, StartError, UsageTarget};
 use shinytauri_wrapper::container::EngineKind::{Docker, Podman};
 use shinytauri_wrapper::container::{
     NEITHER_FOUND, PORT_LIMIT, RunPlan, app_fingerprint, current_platform, dockerfile_label,
@@ -35,6 +35,7 @@ use shinytauri_wrapper::quit::{QuitParts, run_quit};
 use shinytauri_wrapper::r_launch::Os;
 use shinytauri_wrapper::shell::LIFECYCLE_PAGE;
 use shinytauri_wrapper::status::{Phase, Status, StatusLog};
+use shinytauri_wrapper::usage::{Row, Sampler, ServerReading, read_server, read_serving};
 use tempfile::TempDir;
 use tokio::runtime::Handle;
 use tokio::sync::Notify;
@@ -5110,6 +5111,104 @@ async fn a_stop_after_ready() {
     assert_eq!(fixture.engine.containers(), Vec::<Value>::new());
     assert!(!backend.is_running());
     assert_eq!(recorded(), None);
+}
+
+/// The rows of Resource Usage for one reading of `server`.
+fn usage_rows(server: ServerReading) -> Vec<Row> {
+    Sampler::default().view(1.0, None, server).rows
+}
+
+/// A row of Resource Usage.
+fn usage_row(key: &str, label: &str, cpu: &str, memory: &str) -> Row {
+    Row {
+        key: key.to_owned(),
+        label: label.to_owned(),
+        cpu: cpu.to_owned(),
+        memory: memory.to_owned(),
+    }
+}
+
+/// From ready on, the Container row is one `stats` call of the
+/// start's engine, with the environment of its `run`.
+#[tokio::test]
+async fn the_container_row_reads_the_fake_engines_stats() {
+    let _serial = ONE_AT_A_TIME.lock().await;
+    debug::set_quiet_stderr(true);
+    for (engine, cpu) in [("docker", "{{.CPUPerc}}"), ("podman", "{{.CPUNano}}")] {
+        let fixture = with_current_image(json!({}));
+        let backend = Backend::Container(fixture.backend(ContainerSettings {
+            engine: Some(engine.to_owned()),
+            ..fixture.settings()
+        }));
+        let Backend::Container(container) = &backend else {
+            unreachable!("a container backend");
+        };
+        let log = StatusLog::new();
+        assert_eq!(
+            backend.usage_target(),
+            UsageTarget::NotServing("Container"),
+            "{engine}"
+        );
+        let id = ready(&fixture, container, &log).await;
+
+        let rows = usage_rows(read_serving(|| backend.usage_target()).await);
+
+        assert_eq!(
+            rows[1..],
+            [
+                usage_row("server", "Container", "0.5 %", "10 MB"),
+                usage_row("total", "Total", "...", "")
+            ],
+            "{engine}"
+        );
+        let template = format!("{cpu};{{{{.MemUsage}}}}");
+        let stats = ["stats", "--no-stream", "--format", &template, &id];
+        assert_eq!(fixture.engine.calls_of("stats"), [strings(&stats)]);
+        let calls = fixture.engine.calls();
+        let env_of = |verb: &str| {
+            let call = calls.iter().find(|call| args(call)[0] == verb);
+            &call.unwrap_or_else(|| panic!("no {verb} in {calls:#?}"))["env"]
+        };
+        assert_eq!(env_of("stats"), env_of("run"), "{engine}");
+        backend.stop(&log).await;
+    }
+}
+
+/// A container that the engine no longer knows
+/// and one that the wrapper has stopped read `not running`, with no Total;
+/// an engine that does not answer reads `unavailable`, with its error.
+#[tokio::test]
+async fn a_stopped_container_reads_not_running() {
+    let _serial = ONE_AT_A_TIME.lock().await;
+    debug::set_quiet_stderr(true);
+    let fixture = with_current_image(json!({}));
+    let backend = fixture.backend(fixture.settings());
+    let log = StatusLog::new();
+    let id = ready(&fixture, &backend, &log).await;
+    let serving = backend.usage_target();
+
+    fixture.engine.set(json!({"daemon_down": true}));
+    let down = read_server(serving.clone()).await;
+    fixture.engine.set(json!({"daemon_down": false}));
+    let ServerReading::Unavailable { label, reason } = &down else {
+        panic!("{down:?}");
+    };
+    assert_eq!(*label, "Container");
+    assert!(reason.contains("Cannot connect"), "{reason:?}");
+    assert!(!reason.contains('\n'), "{reason:?}");
+    let unavailable = usage_row("server", "Container", "unavailable", "");
+    assert_eq!(usage_rows(down)[1..], [unavailable]);
+
+    let not_running = || usage_row("server", "Container", "not running", "");
+    let removed = fixture.engine.cli(Docker, &["rm", "-f", &id]);
+    assert!(removed.status.success(), "{removed:?}");
+    let rows = usage_rows(read_server(serving).await);
+    assert_eq!(rows[1..], [not_running()]);
+
+    backend.stop(&log).await;
+    assert_eq!(backend.usage_target(), UsageTarget::NotServing("Container"));
+    let rows = usage_rows(read_serving(|| backend.usage_target()).await);
+    assert_eq!(rows[1..], [not_running()]);
 }
 
 /// A stop before `run` keeps the start from making a

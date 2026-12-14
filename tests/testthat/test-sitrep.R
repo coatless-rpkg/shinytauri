@@ -494,14 +494,15 @@ test_that("missing app files and pages are issues", {
   out <- local_built_project()
   unlink(file.path(out, "resources", "app"), recursive = TRUE)
   dir.create(file.path(out, "resources", "app"))
-  unlink(file.path(out, "ui", c("lifecycle.html", "bridge.js")))
+  unlink(file.path(out, "ui", c("lifecycle.html", "bridge.js", "usage.html")))
   res <- sitrep_tauri_project(out, verbose = FALSE)
   expect_equal(res$issues, c("resources/app holds no app files",
                              "ui/lifecycle.html is missing",
-                             "ui/bridge.js is missing"))
+                             "ui/bridge.js is missing",
+                             "ui/usage.html is missing"))
   expect_equal(res$recommendations, "Create the project again with build_tauri_app() or export()")
   expect_equal(res$app_files, list(exists = FALSE, type = NULL))
-  expect_equal(res$ui$missing, c("lifecycle.html", "bridge.js"))
+  expect_equal(res$ui$missing, c("lifecycle.html", "bridge.js", "usage.html"))
 
   unlink(file.path(out, "resources", "app"), recursive = TRUE)
   expect_contains(sitrep_tauri_project(out, verbose = FALSE)$issues, "resources/app holds no app files")
@@ -554,7 +555,7 @@ local_runtime_project <- function(backend = "native-r", strategy = "bundled",
   )
   writeLines("app", file.path(out, "resources", "app", "app.R"))
   dir.create(file.path(out, "ui"))
-  file.create(file.path(out, "ui", c("lifecycle.html", "bridge.js")))
+  file.create(file.path(out, "ui", c("lifecycle.html", "bridge.js", "usage.html")))
   out
 }
 

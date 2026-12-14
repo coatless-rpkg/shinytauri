@@ -40,6 +40,19 @@ struct Newest {
 pub(crate) struct Current<H> {
     pub(crate) generation: u64,
     pub(crate) held: H,
+    /// Whether the start has pushed `server_ready` ([`Shared::push_ready`]).
+    serving: bool,
+}
+
+impl<H> Current<H> {
+    /// What the start `generation` holds, whose server is not ready yet.
+    pub(crate) fn new(generation: u64, held: H) -> Current<H> {
+        Current {
+            generation,
+            held,
+            serving: false,
+        }
+    }
 }
 
 /// One start: its generation and its cancel. Dropping it, however the
@@ -161,6 +174,35 @@ impl<H> Shared<H> {
         Ok(())
     }
 
+    /// [`Shared::push`] of `ready`, a start's `server_ready`, which also
+    /// marks what the start holds as serving, in the same critical section.
+    pub(crate) fn push_ready(
+        &self,
+        generation: u64,
+        log: &StatusLog,
+        ready: Status,
+    ) -> Result<(), StartError> {
+        let mut current = self.lock();
+        self.check(generation)?;
+        if let Some(current) = current.as_mut().filter(|c| c.generation == generation) {
+            current.serving = true;
+        }
+        log.push(ready);
+        Ok(())
+    }
+
+    /// What the current start holds, once it has pushed `server_ready`. A stop
+    /// and the next start end it, the latter before it holds anything itself.
+    pub(crate) fn serving(&self) -> Option<H>
+    where
+        H: Clone,
+    {
+        self.lock()
+            .as_ref()
+            .filter(|c| c.serving && self.is_current(c.generation))
+            .map(|c| c.held.clone())
+    }
+
     /// Forgets what the start holds if it is still the current value, and
     /// settles the start: a superseded start has let go of what it held.
     pub(crate) fn release(&self, generation: u64) {
@@ -229,7 +271,7 @@ mod tests {
 
     /// `held` as the current value of the start `generation`.
     fn hold(shared: &Shared<u32>, generation: u64, held: u32) {
-        *shared.lock() = Some(Current { generation, held });
+        *shared.lock() = Some(Current::new(generation, held));
     }
 
     #[tokio::test]
@@ -289,6 +331,35 @@ mod tests {
             *lock(&seen),
             [(Phase::ServerReady, true), (Phase::ServerCrashed, true)]
         );
+    }
+
+    /// What a start holds serves from its `server_ready` until a
+    /// stop or the next start, also while the old value is still held.
+    #[test]
+    fn a_start_serves_from_ready_until_a_stop_or_the_next_start() {
+        crate::debug::set_quiet_stderr(true);
+        let shared = Arc::new(Shared::<u32>::new());
+        let log = StatusLog::new();
+        let ready = || Status::new(Phase::ServerReady, "serving-ready");
+        let first = shared.attempt();
+        hold(&shared, first.generation, 7);
+        assert_eq!(shared.serving(), None);
+        assert_eq!(shared.push_ready(first.generation, &log, ready()), Ok(()));
+        assert_eq!(shared.serving(), Some(7));
+
+        let second = shared.attempt();
+        assert!(shared.lock().is_some(), "the old value is still held");
+        assert_eq!(shared.serving(), None);
+        assert_eq!(
+            shared.push_ready(first.generation, &log, ready()),
+            Err(StartError::Superseded)
+        );
+        hold(&shared, second.generation, 8);
+        assert_eq!(shared.serving(), None);
+        assert_eq!(shared.push_ready(second.generation, &log, ready()), Ok(()));
+        assert_eq!(shared.serving(), Some(8));
+        shared.end();
+        assert_eq!(shared.serving(), None);
     }
 
     #[test]

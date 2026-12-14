@@ -1,0 +1,4 @@
+app:
+  name: Smoke Tray
+tray:
+  enabled: true

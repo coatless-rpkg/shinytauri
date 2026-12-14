@@ -30,8 +30,9 @@ target folder that \code{\link[=cargo_target_dir]{cargo_target_dir()}} gives for
 \code{src-tauri/Cargo.toml} and this system's target. It builds with the Rust
 named in \code{src-tauri/shinytauri-build.json}, the one the app was built
 with, and with \code{--locked} when the project has a \code{Cargo.lock}. The Rust
-toolchain, the Tauri CLI and the build tools are checked first. The copy
-of the resources that the build leaves in the target folder is deleted
-before the build and after it, with \code{\link[=clear_resource_copy]{clear_resource_copy()}}.
+toolchain, the Tauri CLI and the build tools are checked first, which on
+Linux include the app indicator library when \code{\link[=project_selects_tray]{project_selects_tray()}}. The
+copy of the resources that the build leaves in the target folder is
+deleted before the build and after it, with \code{\link[=clear_resource_copy]{clear_resource_copy()}}.
 }
 \keyword{internal}

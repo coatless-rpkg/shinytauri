@@ -108,9 +108,10 @@ run_tauri_app <- function(app_dir, port = 3000, open_devtools = TRUE, verbose = 
 #' `src-tauri/Cargo.toml` and this system's target. It builds with the Rust
 #' named in `src-tauri/shinytauri-build.json`, the one the app was built
 #' with, and with `--locked` when the project has a `Cargo.lock`. The Rust
-#' toolchain, the Tauri CLI and the build tools are checked first. The copy
-#' of the resources that the build leaves in the target folder is deleted
-#' before the build and after it, with [clear_resource_copy()].
+#' toolchain, the Tauri CLI and the build tools are checked first, which on
+#' Linux include the app indicator library when [project_selects_tray()]. The
+#' copy of the resources that the build leaves in the target folder is
+#' deleted before the build and after it, with [clear_resource_copy()].
 #'
 #' @param app_dir Character. A Tauri project directory from
 #'   [build_tauri_app()].
@@ -139,7 +140,7 @@ tauri_app_command <- function(app_dir, verbose = TRUE, open_devtools = FALSE) {
   triple <- rust_target_triple()
   validate_rust_toolchain(triple, list(rust = list(version = v)))
   cli <- ensure_tauri_cli(verbose)
-  validate_platform_build_tools()
+  validate_platform_build_tools(tray = project_selects_tray(app_dir))
 
   target_dir <- cargo_target_dir(version, triple)
   locked <- fs::file_exists(fs::path(src_tauri, "Cargo.lock"))
@@ -162,4 +163,16 @@ tauri_app_command <- function(app_dir, verbose = TRUE, open_devtools = FALSE) {
             SHINYTAURI_RESOURCES = as.character(fs::path(app_dir, "resources")),
             if (open_devtools) c(SHINYTAURI_DEVTOOLS = "1"))
   )
+}
+
+#' Whether a Tauri project builds with the tray
+#'
+#' @param project_dir Character. A Tauri project directory from
+#'   [build_tauri_app()].
+#' @return `TRUE` when `build.features` in the project's `tauri.conf.json`,
+#'   which [tauri_conf()] writes, holds `"tray"`, otherwise `FALSE`.
+#' @keywords internal
+project_selects_tray <- function(project_dir) {
+  conf <- jsonlite::read_json(fs::path(project_dir, "src-tauri", "tauri.conf.json"))
+  "tray" %in% unlist(conf$build$features)
 }

@@ -13,14 +13,16 @@ write_shell_pages(output_dir, vars)
 }
 \value{
 Invisibly, the paths of the rendered \code{lifecycle.html}, of
-\code{bridge.js} and, for a suite, of the rendered \code{launcher.html}.
+\code{bridge.js}, of \code{usage.html} and, for a suite, of the rendered
+\code{launcher.html}.
 }
 \description{
 Renders the \code{lifecycle.html} template with the template variables into
 \verb{<output_dir>/ui/lifecycle.html}, written as UTF-8, and copies \code{bridge.js}
-unchanged beside it. For a suite (\code{vars$is_multi_app} is \code{TRUE}) it also
-renders \code{launcher.html} there. The \verb{ui/} folder is the project's
-\code{frontendDist}. The pages load \code{bridge.js} with a script tag, so only the
-shell pages get the bridge to the wrapper, never the app's own page.
+and the Resource Usage window's \code{usage.html} unchanged beside it. For a
+suite (\code{vars$is_multi_app} is \code{TRUE}) it also renders \code{launcher.html}
+there. The \verb{ui/} folder is the project's \code{frontendDist}. The pages load
+\code{bridge.js} with a script tag, so only the shell pages get the bridge to
+the wrapper, never the app's own page.
 }
 \keyword{internal}

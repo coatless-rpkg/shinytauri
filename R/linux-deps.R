@@ -1,7 +1,8 @@
 # What a Tauri 2.13 build needs on Linux. `names` holds
 # alternatives, any of which satisfies the entry. The app indicator library is
-# optional: it is loaded at run time, and only for a tray. libxdo and libssl are no longer in Tauri 2.13's
-# build tree, so they are not checked.
+# loaded at run time, and only for a tray: it is optional here, and required
+# when a tray is configured (see check_linux_build_deps()). libxdo and libssl
+# are no longer in Tauri 2.13's build tree, so they are not checked.
 LINUX_BUILD_DEPS <- list(
   list(id = "pkg-config", label = "pkg-config", kind = "command",
        names = "pkg-config", min_version = NULL, required = TRUE,
@@ -88,6 +89,8 @@ linux_distro_family <- function(os_release = "/etc/os-release") {
 #'
 #' @param os_release Character string. Path to the os-release file, which
 #'   names the distribution.
+#' @param tray Logical. Whether the app has a tray, which makes the app
+#'   indicator library a required entry.
 #' @return A list:
 #'   * `family`: the result of [linux_distro_family()].
 #'   * `missing`, `optional_missing`: ids of the missing required and optional
@@ -98,7 +101,7 @@ linux_distro_family <- function(os_release = "/etc/os-release") {
 #'   * `requirements`: what is missing, as `"<module> >= <min>"`,
 #'     `"<module>"` or `"<command>"`, for messages on an unknown distribution.
 #' @keywords internal
-check_linux_build_deps <- function(os_release = "/etc/os-release") {
+check_linux_build_deps <- function(os_release = "/etc/os-release", tray = FALSE) {
   family <- linux_distro_family(os_release)
   has_pkg_config <- linux_has_command("pkg-config")
   present <- vapply(LINUX_BUILD_DEPS, function(dep) {
@@ -109,8 +112,9 @@ check_linux_build_deps <- function(os_release = "/etc/os-release") {
         any(vapply(dep$names, pkg_config_has, logical(1), min_version = dep$min_version))
     }
   }, logical(1))
-  required <- vapply(LINUX_BUILD_DEPS, `[[`, logical(1), "required")
   ids <- vapply(LINUX_BUILD_DEPS, `[[`, character(1), "id")
+  required <- vapply(LINUX_BUILD_DEPS, `[[`, logical(1), "required") |
+    (tray & ids == "appindicator")
   missing_required <- LINUX_BUILD_DEPS[!present & required]
   missing_optional <- LINUX_BUILD_DEPS[!present & !required]
   requirements <- vapply(missing_required, function(dep) {

@@ -31,5 +31,16 @@
   },
   "shutdown_timeout": 10000,
   "log_level": "info",
-  "log_dir": ""
+  "log_dir": "",
+  "menu": {
+    "enabled": true,
+    "template": "default",
+    "show_dev_tools": false
+  },
+  "tray": {
+    "enabled": false,
+    "minimize_to_tray": true,
+    "close_to_tray": false,
+    "tooltip": "Demo App"
+  }
 }

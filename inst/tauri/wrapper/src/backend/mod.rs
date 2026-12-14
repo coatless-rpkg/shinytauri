@@ -15,6 +15,7 @@ use std::time::Duration;
 use crate::config::{BackendKind, ShellConfig};
 use crate::engine::EngineDiscovery;
 use crate::instance::InstanceTag;
+use crate::process::ChildSpec;
 use crate::prompt::{Delivery, LifecycleAction, Presets, PromptKind, Prompts, Source};
 use crate::status::{Phase, Status, StatusLog};
 
@@ -43,6 +44,26 @@ pub fn failure_status(e: &StartError) -> Option<Status> {
         StartError::Failed(msg) => Some(Status::new(Phase::Error, msg.clone())),
         StartError::Reported | StartError::Superseded => None,
     }
+}
+
+/// What Resource Usage reads of the app's server. `label` names
+/// the server's row: `R server`, `Python server` or `Container`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum UsageTarget {
+    /// No server of its own, so no row: a shinylive app, whose files the
+    /// wrapper serves itself, or a suite at its launcher.
+    None,
+    /// The server is not ready, or has stopped.
+    NotServing(&'static str),
+    /// The process that became ready, the root of the server's tree.
+    Process { label: &'static str, pid: u32 },
+    /// The container `id` that became ready, and the engine's `stats`
+    /// command that reads it.
+    Container {
+        label: &'static str,
+        spec: ChildSpec,
+        id: String,
+    },
 }
 
 /// Where each backend looks for its runtime or engine. Tests point them at
@@ -225,6 +246,17 @@ impl Backend {
             Backend::Container(c) => c.is_running(),
         }
     }
+
+    /// What Resource Usage reads now: the server that became
+    /// ready, until a stop, the next start or its end.
+    pub fn usage_target(&self) -> UsageTarget {
+        match self {
+            Backend::NativeR(r) => r.usage_target(),
+            Backend::NativePy(py) => py.usage_target(),
+            Backend::Shinylive(_) => UsageTarget::None,
+            Backend::Container(c) => c.usage_target(),
+        }
+    }
 }
 
 /// Retry from the shell page: stop the backend only when it
@@ -293,6 +325,7 @@ mod tests {
             Delivery::NoPrompt
         );
         assert_eq!(backend.pending(), None);
+        assert_eq!(backend.usage_target(), UsageTarget::NotServing("Container"));
     }
 
     #[test]
@@ -304,5 +337,6 @@ mod tests {
             Delivery::NoPrompt
         );
         assert_eq!(backend.pending(), None);
+        assert_eq!(backend.usage_target(), UsageTarget::None);
     }
 }

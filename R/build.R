@@ -223,7 +223,8 @@ warn_sign_and_updates <- function(sign, config) {
 #' * `app.author`, normalized once, since [process_templates()] and
 #'   [tauri_conf()] both read it and a malformed value should warn once.
 #' * [validate_rust_toolchain()] for each target's Rust triple,
-#'   [ensure_tauri_cli()] and [validate_platform_build_tools()].
+#'   [ensure_tauri_cli()] and [validate_platform_build_tools()], which on
+#'   Linux also checks the app indicator library when `tray.enabled` is true.
 #'
 #' @param platform Character vector. The target platforms.
 #' @param arch Character vector. The target architectures.
@@ -257,7 +258,8 @@ tauri_front_steps <- function(platform, arch, config, app_name, sign = FALSE,
   triples <- unique(vapply(arch, function(a) rust_target_triple(platform, a), ""))
   validate_rust_toolchain(triples, config)
   cli <- ensure_tauri_cli(verbose)
-  validate_platform_build_tools(platform, arch = arch)
+  validate_platform_build_tools(platform, arch = arch,
+                                tray = isTRUE(config$tray$enabled))
 
   list(platform = platform, identity = identity, config = config, cli = cli)
 }

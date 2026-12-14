@@ -27,7 +27,7 @@ use crate::app::{START_PANICKED, failure_text, start_line, stop_limit_line};
 use crate::apps_manifest::{AppsManifest, DEFAULT_SITE, Serve, SuiteApp, resource_folder};
 use crate::backend::container::{AppSource, Container, ContainerSettings, app_line_sink};
 use crate::backend::shinylive::Shinylive;
-use crate::backend::{self, Backend, Discoveries, StartError};
+use crate::backend::{self, Backend, Discoveries, StartError, UsageTarget};
 use crate::config::ShellConfig;
 use crate::debug::{self, Level, mark};
 use crate::instance::InstanceTag;
@@ -207,6 +207,14 @@ impl Own {
         match &self.server {
             Server::Native(backend) => backend.is_running(),
             Server::Container { container, .. } => container.is_running(),
+        }
+    }
+
+    /// What Resource Usage reads of the server.
+    fn usage_target(&self) -> UsageTarget {
+        match &self.server {
+            Server::Native(backend) => backend.usage_target(),
+            Server::Container { container, .. } => container.usage_target(),
         }
     }
 }
@@ -501,6 +509,12 @@ impl Suite {
         self.state().current.as_ref().map(|pick| pick.id.clone())
     }
 
+    /// The current pick's name, which the tray's tooltip gives.
+    pub fn current_name(&self) -> Option<String> {
+        let id = self.current()?;
+        self.manifest.get(&id).map(|app| app.name.clone())
+    }
+
     /// Whether a quit has a server to stop: the current
     /// pick's own server runs, or the shared shinylive server does.
     pub fn runs_anything(&self) -> bool {
@@ -513,6 +527,17 @@ impl Suite {
             .shinylive
             .as_ref()
             .is_some_and(|server| server.is_running())
+    }
+
+    /// What Resource Usage reads: the current pick's own server.
+    /// None at the launcher and for a shinylive pick.
+    pub fn usage_target(&self) -> UsageTarget {
+        let own = match self.state().current.as_ref().map(|pick| &pick.work) {
+            Some(Work::Own(own)) => Some(own.clone()),
+            Some(Work::Shinylive { .. }) | None => None,
+        };
+        // The state lock has gone: the backend takes a lock of its own.
+        own.map_or(UsageTarget::None, |own| own.usage_target())
     }
 
     /// From the launcher, or a preset taken there, the app `app_id`.

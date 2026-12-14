@@ -309,7 +309,7 @@ app_check <- function(appdir = ".", app_type = NULL, runtime_strategy = NULL,
 
   # --- Check: Build tools ---
   err <- catch_error({
-    build_tools <- validate_platform_build_tools()
+    build_tools <- validate_platform_build_tools(tray = isTRUE(config$tray$enabled))
     if (verbose) cli::cli_alert_success("Build tools: {build_tools$tool}")
   })
   if (!is.null(err)) {
