@@ -32,4 +32,7 @@ follows it up to commit `f22d49e`. Settings live in `_shinytauri.yml`.
 * The window opens at the size and place it last had.
 * `build.formats` adds an `msi` on Windows and a `deb` or an `rpm` on Linux.
   `installer.per_machine` installs a Windows app for all users.
-* Not supported yet: code signing and automatic updates.
+* `sign = TRUE` signs apps on macOS, Windows and Linux, the bundled R or
+  Python included, and notarizes macOS apps. Unsigned macOS apps get an ad-hoc
+  signature.
+* Not supported yet: automatic updates.

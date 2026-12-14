@@ -22,9 +22,9 @@ users double-click to open.
 > [shinyelectron](https://github.com/coatless-rpkg/shinyelectron) to
 > [Tauri](https://tauri.app/): single apps and multi-app suites, in R
 > and Python, build and run under all five runtime strategies, for the
-> system they are built on. Code signing and automatic updates are not
-> supported yet. Every change is tested on macOS, Windows and Linux. The
-> articles still describe shinyelectron’s Electron wrapper.
+> system they are built on. Automatic updates are not supported yet.
+> Every change is tested on macOS, Windows and Linux. The articles still
+> describe shinyelectron’s Electron wrapper.
 
 ## Install
 
