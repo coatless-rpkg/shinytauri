@@ -5,11 +5,15 @@ on:
   push:
     branches: [main]
     paths: &covered
+      - "DESCRIPTION"
       - "R/build*.R"
       - "R/export.R"
+      - "R/export-stages.R"
+      - "R/install-tauri-cli.R"
       - "R/installers.R"
+      - "R/rust-env.R"
       - "R/sign*.R"
-      - "R/tauri-conf.R"
+      - "R/tauri-*.R"
       - "R/update*.R"
       - "inst/tauri/**"
       - "e2e-tests/installed-lib.R"
@@ -18,6 +22,8 @@ on:
       - "e2e-tests/r-min/**"
       - "e2e-tests/rpm-fedora.sh"
       - "e2e-tests/smoke-lib.R"
+      - "e2e-tests/tests/test-installed.R"
+      - "e2e-tests/tests/test-update.R"
       - "e2e-tests/update-lib.R"
       - "e2e-tests/update.R"
       - "e2e-tests/windows.ps1"
@@ -86,27 +92,45 @@ jobs:
           echo "CT=$ct" >> "$GITHUB_ENV"
 
       # On macOS and Linux this is the cache of runtimes.yaml.
-      - uses: actions/cache@v6
+      - uses: actions/cache/restore@v6
+        id: target
         with:
-          path: |
+          path: &target-path |
             ${{ env.CT }}
             !${{ env.CT }}/*/release/bundle
             !${{ env.CT }}/*/release/resources
-          key: cargo-target-${{ runner.os }}-${{ runner.arch }}-tauri-2.13.0-rust-1.100.1-${{ hashFiles('inst/tauri/wrapper/Cargo.lock') }}
+          key: &target-key cargo-target-${{ runner.os }}-${{ runner.arch }}-tauri-2.13.0-rust-1.100.1-${{ hashFiles('inst/tauri/wrapper/Cargo.lock') }}
 
       # NSIS and WiX, or the tools that make an AppImage.
-      - uses: actions/cache@v6
+      - uses: actions/cache/restore@v6
+        id: tools
         if: runner.os != 'macOS'
         with:
-          path: |
+          path: &tools-path |
             ~/.cache/tauri
             ~/AppData/Local/tauri
-          key: tauri-tools-${{ runner.os }}-${{ runner.arch }}-tauri-2.13.0
+          key: &tools-key tauri-tools-${{ runner.os }}-${{ runner.arch }}-tauri-2.13.0
+
+      # A setup that updates an app starts the new version through explorer.exe.
+      # Windows Installer keeps a log of what an app starts only with the policy.
+      - name: The desktop, and logs of each installation (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $desktop = @(Get-Process explorer -ErrorAction SilentlyContinue)
+          if ($desktop) { "explorer.exe runs in session $($desktop.SessionId -join ', ')" }
+          else { "explorer.exe does not run" }
+          "This step runs in session $((Get-Process -Id $PID).SessionId)"
+          $policy = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Installer'
+          if (-not (Test-Path $policy)) { New-Item $policy -Force | Out-Null }
+          New-ItemProperty $policy -Name Logging -Value voicewarmupx -Force | Out-Null
 
       # The app's R must find shiny, so this one needs the R of the runner.
       - name: Update an installed app (macOS)
         if: runner.os == 'macOS'
-        run: Rscript e2e-tests/update.R --out "$SMOKE_OUT"
+        run: |
+          Rscript e2e-tests/update.R --builds "$BUILDS" --out "$SMOKE_OUT" \
+            --timeout 120
 
       # Built and signed under PowerShell 7, whose module path reaches the
       # Windows PowerShell that signs.
@@ -114,27 +138,47 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          Rscript e2e-tests/update.R --strategy shinylive --installers "nsis,msi" --sign --builds "$env:BUILDS" --out "$env:SMOKE_OUT"
+          Rscript e2e-tests/update.R --strategy shinylive --installers "nsis,msi" --sign --builds "$env:BUILDS" --out "$env:SMOKE_OUT" --timeout 120
 
       - name: Update an installed app, signed (Linux)
         if: runner.os == 'Linux'
         run: |
           xvfb-run -a -s "-screen 0 1280x1024x24" Rscript e2e-tests/update.R \
-            --strategy shinylive --sign --builds "$BUILDS" --out "$SMOKE_OUT"
+            --strategy shinylive --sign --builds "$BUILDS" --out "$SMOKE_OUT" \
+            --timeout 120
+
+      # Kept although a check failed, but only once a whole app was built.
+      - uses: actions/cache/save@v6
+        if: >-
+          !cancelled() && steps.target.outputs.cache-hit != 'true' &&
+          hashFiles('smoke-out/builds/1.0.0/tauri-app/dist/latest.json') != ''
+        with:
+          path: *target-path
+          key: *target-key
+
+      - uses: actions/cache/save@v6
+        if: >-
+          !cancelled() && runner.os != 'macOS' && steps.tools.outputs.cache-hit != 'true' &&
+          hashFiles('smoke-out/builds/1.0.0/tauri-app/dist/latest.json') != ''
+        with:
+          path: *tools-path
+          key: *tools-key
 
       - name: Sign an app and its R, and check its disk image (macOS)
         if: runner.os == 'macOS' && !cancelled()
-        run: Rscript e2e-tests/installers.R --out "$SMOKE_OUT"
+        run: Rscript e2e-tests/installers.R --out "$SMOKE_OUT" --timeout 120
 
       - name: Check the installers of the first version (Windows)
         if: runner.os == 'Windows' && !cancelled()
-        run: Rscript e2e-tests/installers.R --project "$BUILDS/1.0.0/tauri-app" --out "$SMOKE_OUT"
+        run: |
+          Rscript e2e-tests/installers.R --project "$BUILDS/1.0.0/tauri-app" \
+            --out "$SMOKE_OUT" --timeout 120
 
       - name: Check the installers of the first version (Linux)
         if: runner.os == 'Linux' && !cancelled()
         run: |
           xvfb-run -a -s "-screen 0 1280x1024x24" Rscript e2e-tests/installers.R \
-            --project "$BUILDS/1.0.0/tauri-app" --out "$SMOKE_OUT"
+            --project "$BUILDS/1.0.0/tauri-app" --out "$SMOKE_OUT" --timeout 120
 
       - name: Install the rpm on Fedora
         if: runner.os == 'Linux' && !cancelled()
@@ -149,9 +193,16 @@ jobs:
             exit 1
           fi
 
+      - name: The tests of these scripts' helpers
+        if: ${{ !cancelled() }}
+        run: |
+          Rscript -e 'testthat::test_dir("e2e-tests/tests", filter = "^(installed|update)$", stop_on_failure = TRUE)'
+
       - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: installers-${{ runner.os }}
-          path: smoke-out/*.out
+          path: |
+            smoke-out/*.out
+            smoke-out/*.log
           if-no-files-found: error
