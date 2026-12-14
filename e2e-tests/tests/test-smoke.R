@@ -202,6 +202,7 @@ test_that("smoke_args reads the options and fills the defaults", {
   expect_equal(smoke_args(c("--strategy", "system", "--launches", "2", "--stop", "kill"))[c("launches", "stop")],
                list(launches = 2, stop = "kill"))
   expect_null(a$expect_opened)
+  expect_equal(smoke_args(c("--strategy", "shinylive", "--wait-line", "plot shown$"))$wait_line, "plot shown$")
   expect_equal(smoke_args(c("--strategy", "system", "--expect-opened", "link", "--expect-frame", "frame"))[c("expect_opened", "expect_frame")],
                list(expect_opened = "link", expect_frame = "frame"))
   expect_equal(smoke_args(c("--strategy", "system", "--stop", "early"))$stop, "early")

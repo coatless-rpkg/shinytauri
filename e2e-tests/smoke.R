@@ -61,6 +61,8 @@
 #                            as ctrl+l) once with real key events in the
 #                            window titled as that page is, and log
 #                            `SMOKE KEY` lines; the launcher must load again
+#   --wait-line <regex>      keep the app running until it prints a line that
+#                            matches, up to --timeout
 #   --expect-line <n>:<regex>
 #                            launch n must print a line that matches; may
 #                            repeat
@@ -175,8 +177,8 @@ if (opts$second_launch && (opts$launch != "run" || os == "win")) {
 }
 smoke_launch_check(opts)
 expects <- c(opts$expect_title, opts$expect_error, opts$expect_blocked,
-             opts$expect_opened, opts$expect_frame, opts$expect_line,
-             opts$expect_no_line, opts$expect_log)
+             opts$expect_opened, opts$expect_frame, opts$wait_line,
+             opts$expect_line, opts$expect_no_line, opts$expect_log)
 if (opts$stop == "early" &&
     (opts$launch != "run" || os == "win" || length(expects) > 0L ||
        opts$second_launch)) {
@@ -354,8 +356,8 @@ exit_status <- function(p) {
   if (is.null(status)) "unknown" else as.character(status)
 }
 
-# The titles, blocked URLs, opened URLs and frames that were asked for and
-# not seen yet: each option with a pattern that matched nothing, and the
+# The titles, blocked URLs, opened URLs, frames and lines that were asked for
+# and not seen yet: each option with a pattern that matched nothing, and the
 # pattern when the option may repeat; and --probe-download with each file
 # not downloaded yet.
 missing_matches <- function(lines) {
@@ -366,7 +368,8 @@ missing_matches <- function(lines) {
     "--expect-opened" = list(opts$expect_opened, smoke_opened(lines)),
     # Windows' navigation hook sees no frames.
     "--expect-frame" = list(if (os != "win") opts$expect_frame,
-                            smoke_allowed_outside(lines))
+                            smoke_allowed_outside(lines)),
+    "--wait-line" = list(opts$wait_line, lines)
   )
   missing <- character(0)
   for (flag in names(wanted)) {
@@ -478,7 +481,9 @@ wait_for_pass <- function(p, log, until) {
         }
         missing <- missing_matches(lines)
         if (length(missing) == 0L) return(NULL)
-        if (Sys.time() > app_seen + EXPECT_WAIT) {
+        # What --wait-line waits for may take the whole --timeout.
+        if (Sys.time() > app_seen + EXPECT_WAIT &&
+            !identical(missing, "--wait-line")) {
           return(sprintf("no match within %d s of the app page for %s",
                          EXPECT_WAIT, paste(missing, collapse = ", ")))
         }

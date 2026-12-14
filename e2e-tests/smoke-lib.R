@@ -69,7 +69,8 @@ smoke_args <- function(args, os = NULL) {
     expect_title = NULL, expect_error = NULL, expect_blocked = NULL,
     expect_opened = NULL, expect_frame = NULL, click_at = NULL, key = NULL,
     home = NULL, answers = NULL, prefs = NULL,
-    expect_line = NULL, expect_no_line = NULL, expect_log = NULL,
+    wait_line = NULL, expect_line = NULL, expect_no_line = NULL,
+    expect_log = NULL,
     engine = "docker", kill_container = FALSE, probe_download = FALSE,
     second_launch = FALSE, same_window_size = FALSE, wayland = FALSE,
     out = "smoke-out", timeout = 120
