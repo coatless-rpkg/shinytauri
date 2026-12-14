@@ -131,6 +131,9 @@ pub fn shinylive_failed_line(message: &str) -> String {
     format!("Shinylive server start failed: {message}")
 }
 
+/// The line for a launcher loaded again by [`Suite::app_load_refused`].
+pub const LAUNCHER_AGAIN: &str = "The app's page was loading again; loading the launcher again";
+
 /// `answer <json> for <point>`, for a preset taken at the launcher or an
 /// app page.
 pub fn answer_line(action: &LifecycleAction, point: &str) -> String {
@@ -253,6 +256,9 @@ struct State {
     container: Option<(Arc<Container>, Gate)>,
     /// Whether the last page to finish loading was the launcher.
     at_launcher: bool,
+    /// Whether [`Suite::app_load_refused`] has loaded the launcher again
+    /// since the last Back.
+    launcher_again: bool,
     /// Whether the service-worker clear has answered or `CLEAR_LIMIT` has
     /// passed.
     cleared: watch::Sender<bool>,
@@ -334,6 +340,7 @@ impl Suite {
                 shinylive: None,
                 container: None,
                 at_launcher: false,
+                launcher_again: false,
                 cleared: watch::Sender::new(false),
             }),
             order: tokio::sync::Mutex::new(()),
@@ -386,6 +393,23 @@ impl Suite {
             self.say(Level::Info, &answer_line(&action, point));
             self.act(action, Sender::Preset);
         }
+    }
+
+    /// Notes that the window refused to load a page of a closed app. A page
+    /// that loads itself again just as Back leaves it, as shinylive does once
+    /// its service worker is ready, cancels the launcher's load, so a
+    /// launcher that has not loaded yet is loaded once more.
+    pub fn app_load_refused(self: &Arc<Self>) {
+        let turn = {
+            let mut state = self.state();
+            if state.current.is_some() || state.at_launcher || state.launcher_again {
+                return;
+            }
+            state.launcher_again = true;
+            state.turn
+        };
+        self.say(Level::Info, LAUNCHER_AGAIN);
+        self.show_later(turn, LAUNCHER_PAGE);
     }
 
     /// Hands a prompt answer to the current pick's backend. With no
@@ -581,6 +605,7 @@ impl Suite {
                     self.stop_later(&mut state, own);
                 }
             }
+            state.launcher_again = false;
             lock(&self.nav).set_app_origin(None);
             state.turn
         };

@@ -30,7 +30,8 @@ use shinytauri_wrapper::status::{Phase, Status, StatusLog};
 #[cfg(unix)]
 use shinytauri_wrapper::suite::not_stopped_line;
 use shinytauri_wrapper::suite::{
-    Page, Sender, Suite, SuiteShell, not_from_launcher_line, superseded_line, unknown_app_line,
+    LAUNCHER_AGAIN, Page, Sender, Suite, SuiteShell, not_from_launcher_line, superseded_line,
+    unknown_app_line,
 };
 use shinytauri_wrapper::urls::{NavPolicy, shell_page_url};
 use tokio::net::TcpStream;
@@ -318,6 +319,49 @@ async fn back_keeps_the_shared_server() {
         back_at_the_launcher(&shell).await;
         assert_eq!(http_status(port, "/a/").await, Some(200));
         assert_eq!(fx.nav.lock().unwrap().app_origin(), None);
+        finish(&suite, &fx).await;
+    })
+    .await;
+}
+
+/// A page that loads itself again just as Back leaves it, as shinylive does
+/// once its service worker is ready, cancels the launcher's load: the refused
+/// load brings the launcher back, once per Back, and not once the launcher
+/// has loaded or while an app is picked.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_load_refused_after_back_loads_the_launcher_again() {
+    one_at_a_time(async {
+        let fx = SuiteFixture::new(json!({"mode": "serve"}));
+        let (suite, shell) = fx.attached();
+        let launchers = || {
+            let shown = shell.shown();
+            shown
+                .iter()
+                .filter(|shown| **shown == Shown::Page(LAUNCHER_PAGE))
+                .count()
+        };
+        let settled = || tokio::time::sleep(Duration::from_millis(200));
+        suite.sw_cleared();
+        suite.page_finished(Page::Launcher);
+        suite.act(select("a"), Sender::Launcher);
+        nth_app(&shell, 1).await;
+        suite.page_finished(Page::App);
+        suite.app_load_refused();
+        settled().await;
+        assert_eq!(launchers(), 0, "{:?}", shell.shown());
+
+        suite.act(back(), Sender::Menu);
+        back_at_the_launcher(&shell).await;
+        suite.app_load_refused();
+        suite.app_load_refused();
+        settled().await;
+        assert_eq!(launchers(), 2, "{:?}", shell.shown());
+        assert!(fx.lines().contains(&format!("INFO {LAUNCHER_AGAIN}")));
+
+        suite.page_finished(Page::Launcher);
+        suite.app_load_refused();
+        settled().await;
+        assert_eq!(launchers(), 2, "{:?}", shell.shown());
         finish(&suite, &fx).await;
     })
     .await;

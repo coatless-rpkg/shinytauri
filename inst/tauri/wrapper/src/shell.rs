@@ -119,6 +119,7 @@ pub fn create_main_window(
     let permission_session = Arc::clone(&state.session);
     let permission_nav = Arc::clone(&state.nav);
     let suite = state.suite.clone();
+    let refusing = state.suite.clone();
     let loads = PageLoads::default();
 
     let mut builder =
@@ -129,7 +130,9 @@ pub fn create_main_window(
             // DevTools only in a build with the feature, which
             // `menu.show_dev_tools` or `run_tauri_app()` selects.
             .devtools(cfg!(feature = "devtools"))
-            .on_navigation(move |url| allow_navigation(&navigation, no_open, url))
+            .on_navigation(move |url| {
+                allow_navigation(&navigation, no_open, refusing.as_ref(), url)
+            })
             .on_new_window(move |url, _features| handle_new_window(&new_window, no_open, &url))
             .on_permission_request(move |_, _| {
                 permission_answer(
@@ -895,8 +898,14 @@ fn app_url(port: u16) -> Url {
     Url::parse(&format!("http://127.0.0.1:{port}/")).expect("a loopback URL with a port parses")
 }
 
-/// The navigation handler: whether the main window may load `url`. Its lines cut the address.
-fn allow_navigation(nav: &Mutex<NavPolicy>, no_open: bool, url: &Url) -> bool {
+/// The navigation handler: whether the main window may load `url`. Its lines
+/// cut the address. A suite hears of a closed app's page that it refused.
+fn allow_navigation(
+    nav: &Mutex<NavPolicy>,
+    no_open: bool,
+    suite: Option<&Arc<Suite>>,
+    url: &Url,
+) -> bool {
     let (decision, outside) = {
         let mut policy = lock(nav);
         let decision = policy.decide(url);
@@ -925,6 +934,9 @@ fn allow_navigation(nav: &Mutex<NavPolicy>, no_open: bool, url: &Url) -> bool {
         }
         NavDecision::NoAppOpen => {
             log_blocked(url);
+            if let Some(suite) = suite {
+                suite.app_load_refused();
+            }
             false
         }
     }
@@ -1585,7 +1597,12 @@ mod tests {
             true,
         ));
         let long = format!("data:text/html,{}", "x".repeat(5000));
-        assert!(!allow_navigation(&nav, true, &Url::parse(&long).unwrap()));
+        assert!(!allow_navigation(
+            &nav,
+            true,
+            None,
+            &Url::parse(&long).unwrap()
+        ));
         let line = format!("WARN Blocked navigation to {}", shorten_for_log(&long));
         assert!(line.ends_with("... (cut from 5015 characters)"));
         let lines = watch.lines();
@@ -1604,7 +1621,7 @@ mod tests {
         for reports_frames in [false, true] {
             let nav = Mutex::new(NavPolicy::new(vec![shell.clone()], reports_frames));
             lock(&nav).set_app_origin(Some("http://127.0.0.1:3838".to_string()));
-            let allow = |u: &Url| allow_navigation(&nav, true, u);
+            let allow = |u: &Url| allow_navigation(&nav, true, None, u);
             assert!(allow(&url("http://127.0.0.1:3838/x")));
             assert!(!allow(&url("file:///etc/passwd")));
             assert!(!allow(&url("mailto:a@b.example")));
