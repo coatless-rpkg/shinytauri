@@ -108,6 +108,39 @@ test_that("mask_secrets hides every known secret, and each line of a long one", 
   expect_equal(mask_secrets(paste("read", fake_certificate())), "read ****")
 })
 
+test_that("the text of a key is never shown, however long its lines are", {
+  # No file name has over 255 bytes, and a file function that is given one can
+  # stop and show it. A path with a ~ gets longer than it looks.
+  key <- paste0("-----BEGIN PRIVATE KEY-----", strrep("Ab9", 100), "\n-----END PRIVATE KEY-----")
+  for (value in c(key, strrep("Ab9", 100), strrep("Ab9", 2000), paste0("~/", strrep("Ab9", 340)))) {
+    expect_silent(found <- names_a_file(value))
+    expect_false(found)
+  }
+
+  local_signing_env(TAURI_SIGNING_RPM_KEY = key, CSC_LINK = strrep("Ab9", 100))
+  expect_silent(masked <- mask_secrets(c("rpm failed", key, strrep("Ab9", 100))))
+  expect_equal(masked, c("rpm failed", "****", "****"))
+
+  # A key in a variable that wants an ID is not taken for one.
+  for (value in c(key, strrep("Ab9", 60))) {
+    for (var in c("APPLE_API_KEY", "APPLE_API_KEY_ID", "APPLE_API_KEY_PATH")) {
+      local_signing_env(APPLE_API_ISSUER = "issuer", APPLE_API_KEY_PATH = local_certificate())
+      do.call(withr::local_envvar, stats::setNames(list(value), var))
+      warning <- expect_warning(env <- notary_credentials(list()),
+                                class = "shinytauri_signing_notarize_incomplete")
+      expect_length(env, 0)
+      expect_no_match(conditionMessage(warning), "Ab9Ab9", fixed = TRUE)
+    }
+    local_host("linux", "x64")
+    local_signing_env(GPG_KEY = value)
+    err <- expect_error(
+      resolve_signing(signed_config(linux = list(gpg_sign = TRUE)), "linux"),
+      class = "shinytauri_signing_gpg_key_missing"
+    )
+    expect_no_match(conditionMessage(err), "Ab9Ab9", fixed = TRUE)
+  }
+})
+
 test_that("a failed CLI run shows its output without the secrets", {
   local_signing_env(APPLE_PASSWORD = "hunter2")
   mockery::stub(run_tauri_cli, "processx::run", function(...) {
@@ -207,6 +240,20 @@ test_that("a missing Windows certificate file stops", {
   config <- signed_config(win = list(certificate_file = "/no/such/cert.pfx"))
   expect_error(validate_signing_config(config, platform = "win"),
                class = "shinytauri_config_file_not_found")
+})
+
+test_that("the text of a certificate in place of its path stops without showing it", {
+  local_host("mac")
+  local_signing_env(CSC_KEY_PASSWORD = "hunter2")
+  app <- withr::local_tempdir()
+  for (text in c(strrep("MIIKab9/", 400), strrep("MIIKab9+", 160))) {
+    yaml::write_yaml(list(signing = list(win = list(certificate_file = text))),
+                     file.path(app, "_shinytauri.yml"))
+    expect_no_warning(config <- resolve_config_paths(read_config(app), app))
+    err <- expect_error(resolve_signing(config, "win"),
+                        class = "shinytauri_signing_certificate_unreadable")
+    expect_no_match(conditionMessage(err), "ab9", fixed = TRUE)
+  }
 })
 
 test_that("a thumbprint goes to Tauri's own signing, with a timestamp", {

@@ -115,6 +115,7 @@ notary_credentials <- function(mac, call = rlang::caller_env()) {
     key <- env_value("APPLE_API_KEY")
     key_is_path <- !is.null(env_value("APPLE_API_KEY_ID")) || names_a_file(key)
     key_id <- env_value("APPLE_API_KEY_ID") %||% (if (!key_is_path) key)
+    if (!is.null(key_id) && is_key_text(key_id)) key_id <- NULL
     path <- env_value("APPLE_API_KEY_PATH") %||%
       (if (key_is_path) key else find_api_key(key_id))
     issuer <- env_value("APPLE_API_ISSUER")

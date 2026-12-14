@@ -94,11 +94,18 @@ env_value <- function(vars) {
   if (length(values) > 0) values[[1]]
 }
 
-# Whether a value is the path of a file. R warns about a path that is too
-# long, and shows it, so a long value, which can be a key, is never tried.
+# Whether a value is the path of a file. The value can be the text of a key,
+# so no error or warning may show it: fs stops and R warns when a name or a
+# path is too long.
 names_a_file <- function(value) {
   is_nonempty_string(value) && nchar(value, "bytes") < 1024 &&
-    isTRUE(unname(fs::is_file(path.expand(value))))
+    suppressWarnings(isTRUE(utils::file_test("-f", path.expand(value))))
+}
+
+# Whether a value that should be the ID of a key is the key itself, which must
+# not reach a command line or a message. No ID is this long.
+is_key_text <- function(value) {
+  grepl("-----BEGIN", value, fixed = TRUE) || nchar(value, "bytes") > 128
 }
 
 # Warn about a signing setting. The second class lets a build that follows
@@ -364,7 +371,7 @@ resolve_linux_signing <- function(config, bundles, call = rlang::caller_env()) {
   if ("appimage" %in% bundles) {
     key <- env_value("GPG_KEY")
     # The key itself must not reach a command line.
-    if (is.null(key) || grepl("-----BEGIN", key, fixed = TRUE)) {
+    if (is.null(key) || is_key_text(key)) {
       cli::cli_abort(c(
         "Signing the AppImage needs the ID of a GnuPG key in {.envvar GPG_KEY}.",
         "i" = "{.code gpg --list-secret-keys} shows the keys that can sign."
