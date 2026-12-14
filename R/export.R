@@ -138,11 +138,10 @@ export <- function(appdir, destdir, app_name = NULL, app_type = NULL,
   # Target platforms and architectures: function arg > config
   # build.platforms and build.architectures > the build machine. The icon,
   # signing and installer text checks below and the build itself all use
-  # them, for single apps and suites alike. A macOS target stops a build on
-  # another system now; check_tauri_build_host() below stops a target for
-  # any other system, since Tauri builds only for the system it runs on.
+  # them, for single apps and suites alike. A target for another system stops
+  # a build now.
   targets <- resolve_build_targets(platform, arch, config)
-  if (build) check_build_host(targets$platform, targets$from_config)
+  if (build) check_tauri_build_host(targets$platform, targets$from_config)
 
   # Resolve the icon: function arg > config `icon:` > the `icons:` entry for
   # the first target platform. Wiring the YAML keys here makes them effective
@@ -238,15 +237,14 @@ export <- function(appdir, destdir, app_name = NULL, app_type = NULL,
   # files are prepared.
   check_r_runtime_platform(app_type, runtime_strategy, targets$platform)
 
-  # A bundled or auto-download build takes one target, the strategy must be
-  # one this version builds, and Tauri builds only for the system it runs
-  # on. build_tauri_app() stops on each, but only after the app is converted
-  # and its dependencies resolved, so check here first.
+  # A bundled or auto-download build takes one target, and the strategy must
+  # be one this version builds. build_tauri_app() stops on each, but only
+  # after the app is converted and its dependencies resolved, so check here
+  # first.
   if (build) {
     check_single_target(runtime_strategy, targets$platform, targets$arch,
                         from_config = targets$from_config)
     check_build_strategy(app_type, runtime_strategy, targets$platform)
-    check_tauri_build_host(targets$platform)
     warn_if_tauri_unsupported(config)
   }
 

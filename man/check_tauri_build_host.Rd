@@ -4,10 +4,17 @@
 \alias{check_tauri_build_host}
 \title{Stop when a target is another system than this one}
 \usage{
-check_tauri_build_host(platform, call = rlang::caller_env())
+check_tauri_build_host(
+  platform,
+  from_config = character(0),
+  call = rlang::caller_env()
+)
 }
 \arguments{
 \item{platform}{Character vector. The target platforms.}
+
+\item{from_config}{Character vector. The settings that supplied the
+targets, from \code{\link[=resolve_build_targets]{resolve_build_targets()}}.}
 
 \item{call}{Environment. The call to name in the error.}
 }
@@ -17,5 +24,7 @@ stops with class \code{shinytauri_cross_build}.
 }
 \description{
 Tauri builds apps only for the system it runs on: it cannot cross-compile.
+\code{\link[=export]{export()}} checks this before anything is converted, and \code{\link[=app_check]{app_check()}}
+reports it.
 }
 \keyword{internal}

@@ -174,6 +174,36 @@ test_that("app_check reports a bundled build for several targets like export()",
   expect_false(any(grepl("build.architectures", res$errors, fixed = TRUE)))
 })
 
+test_that("app_check reports a target for another system with export()'s message", {
+  local_no_tauri_lookup()
+  local_tauri_toolchain_ok()
+  local_host("mac")
+  appdir <- local_stub_app()
+  writeLines(c("build:", "  platforms: [mac, win]"), file.path(appdir, "_shinytauri.yml"))
+  stopped <- function(...) {
+    expect_error(export(appdir, file.path(withr::local_tempdir(), "out"), verbose = FALSE, ...),
+                 class = "shinytauri_cross_build")
+  }
+
+  res <- app_check(appdir, verbose = FALSE)
+  expect_false(res$pass)
+  expect_contains(res$errors, conditionMessage(stopped()))
+  expect_match(res$errors, "build.platforms", fixed = TRUE, all = FALSE)
+
+  res <- app_check(appdir, platform = "linux", verbose = FALSE)
+  expect_false(res$pass)
+  expect_contains(res$errors, conditionMessage(stopped(platform = "linux")))
+  expect_no_match(res$errors, "build.platforms", fixed = TRUE)
+
+  res <- app_check(appdir, platform = "mac", verbose = FALSE)
+  expect_no_match(res$errors, "Cannot build the", fixed = TRUE)
+
+  # A platform that does not exist is only invalid.
+  res <- app_check(appdir, platform = "solaris", verbose = FALSE)
+  expect_match(res$errors, "Invalid platform", fixed = TRUE, all = FALSE)
+  expect_no_match(res$errors, "Cannot build the", fixed = TRUE)
+})
+
 test_that("app_check reports a macOS target off macOS like export()", {
   local_no_tauri_lookup()
   local_tauri_toolchain_ok()

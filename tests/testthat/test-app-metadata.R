@@ -267,15 +267,16 @@ test_that("export() stops a Windows build with a $ in the app name before conver
   )
   mockery::stub(export, "convert_app_to_shinylive", function(...) stop("converted"))
   mockery::stub(export, "build_tauri_app", function(...) stop("built"))
+  # Tauri builds only for the system it runs on, so each build passes the host
+  # check only on its own system; this pretends to be that one.
+  local_mocked_bindings(detect_current_platform = function() "win")
   expect_error(
     export(appdir, withr::local_tempdir(), app_name = "Price$Tracker",
            platform = "win", overwrite = TRUE, verbose = FALSE),
     class = "shinytauri_installer_dollar"
   )
 
-  # Building for another platform only warns, and the export goes on. Tauri
-  # builds only for the system it runs on, so a Linux build passes the host
-  # check only on a Linux host; this pretends to be one.
+  # Building for another platform only warns, and the export goes on.
   local_mocked_bindings(detect_current_platform = function() "linux")
   mockery::stub(export, "convert_app_to_shinylive", function(...) tempdir())
   mockery::stub(export, "build_tauri_app", function(...) tempdir())

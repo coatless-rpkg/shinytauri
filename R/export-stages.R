@@ -25,33 +25,6 @@ resolve_build_targets <- function(platform, arch, config) {
   list(platform = platform, arch = arch, from_config = from_config %||% character(0))
 }
 
-#' Stop when a macOS target is built on another system
-#'
-#' Tauri builds macOS apps and their disk images only on macOS. [export()]
-#' calls this before anything is converted. [check_tauri_build_host()] stops a
-#' target for any other system than this one.
-#'
-#' @param platform Character vector. The resolved target platforms.
-#' @param from_config Character vector. The settings that supplied the
-#'   targets, from [resolve_build_targets()].
-#' @return Invisibly `TRUE`. Stops with an error of class
-#'   `shinytauri_mac_host` when a target is `mac` and the build machine
-#'   is not.
-#' @keywords internal
-check_build_host <- function(platform, from_config = character(0)) {
-  host <- detect_current_platform()
-  if (!"mac" %in% platform || identical(host, "mac")) {
-    return(invisible(TRUE))
-  }
-  cli::cli_abort(c(
-    "Cannot build the {.val mac} target on {.val {host}}: macOS apps build only on macOS.",
-    "i" = if ("build.platforms" %in% from_config) {
-      "{.field build.platforms} in {.file _shinytauri.yml} lists {.val mac}."
-    },
-    "i" = "Build on a Mac, or leave {.val mac} out, for example with {.code platform = \"{host}\"}."
-  ), class = "shinytauri_mac_host")
-}
-
 #' Stop when a runtime strategy cannot build every target
 #'
 #' The `bundled` and `auto-download` strategies embed a runtime, or a

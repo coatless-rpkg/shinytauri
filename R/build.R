@@ -402,19 +402,28 @@ check_r_runtime_platform <- function(app_type, runtime_strategy, platform,
 #' Stop when a target is another system than this one
 #'
 #' Tauri builds apps only for the system it runs on: it cannot cross-compile.
+#' [export()] checks this before anything is converted, and [app_check()]
+#' reports it.
 #'
 #' @param platform Character vector. The target platforms.
+#' @param from_config Character vector. The settings that supplied the
+#'   targets, from [resolve_build_targets()].
 #' @param call Environment. The call to name in the error.
 #' @return `TRUE`, invisibly, when every target is this system. Otherwise
 #'   stops with class `shinytauri_cross_build`.
 #' @keywords internal
-check_tauri_build_host <- function(platform, call = rlang::caller_env()) {
+check_tauri_build_host <- function(platform, from_config = character(0),
+                                   call = rlang::caller_env()) {
   host <- detect_current_platform()
   other <- setdiff(platform, host)
   if (length(other) > 0) {
     cli::cli_abort(c(
-      "Cannot build the {.val {other}} target on {.val {host}}: Tauri builds apps only for the system it runs on.",
-      "i" = "Build on that system, or export with {.code build = FALSE} to prepare the app without building it."
+      "Cannot build the {.val {other}} target{?s} on {.val {host}}: Tauri builds apps only for the system it runs on.",
+      "i" = if ("build.platforms" %in% from_config) {
+        "{.field build.platforms} in {.file {CONFIG_FILENAME}} lists {.val {other}}."
+      },
+      "i" = "Leave {.val {other}} out, for example with {.code platform = \"{host}\"}, and build on that system.",
+      "i" = "Or export with {.code build = FALSE} to prepare the app without building it."
     ), class = "shinytauri_cross_build", call = call)
   }
   invisible(TRUE)

@@ -236,11 +236,13 @@ app_check <- function(appdir = ".", app_type = NULL, runtime_strategy = NULL,
   errors <- c(errors, found$errors)
 
   # --- Check: Build targets ---
-  # export() stops on an invalid platform, on a macOS target anywhere but
-  # macOS, and on a bundled or auto-download build for more than one target.
+  # export() stops on an invalid platform, on a target for another system, and
+  # on a bundled or auto-download build for more than one target.
   target_errs <- list(
     targets_err,
-    catch_error(check_build_host(platform, targets$from_config)),
+    catch_error(check_tauri_build_host(
+      intersect(platform, SHINYTAURI_DEFAULTS$valid_platforms), targets$from_config
+    )),
     catch_error(check_single_target(strategies, platform, targets$arch,
                                     apps = if (suite) config$apps,
                                     from_config = targets$from_config))

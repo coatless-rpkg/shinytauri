@@ -186,7 +186,7 @@ export_multi_app <- function(appdir, destdir, config,
     for (i in seq_along(app_types)) {
       check_build_strategy(app_types[[i]], app_strategies[[i]], targets$platform)
     }
-    check_tauri_build_host(targets$platform)
+    check_tauri_build_host(targets$platform, targets$from_config)
     warn_if_tauri_unsupported(config)
   }
 
