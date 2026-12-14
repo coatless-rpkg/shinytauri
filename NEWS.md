@@ -13,7 +13,8 @@ follows it up to commit `f22d49e`. Settings live in `_shinytauri.yml`.
 * Multi-app suites open on a launcher, and `CmdOrCtrl+L` returns to it.
 * `install_rust()` and `install_tauri_cli()` set up the build tools without
   admin rights. `sitrep_shinytauri()` and `app_check()` say what is missing.
-* Apps can ask before they install missing packages or choose a runtime.
+* Apps can ask before they install missing packages or choose a runtime. R
+  packages go into the user's personal library where R's own is read-only.
 * Bioconductor packages are found and installed for the app's version of R.
   `dependencies.r.bioconductor` pins a release or turns this off.
 * Container apps build their own Docker or Podman image at first launch. The
