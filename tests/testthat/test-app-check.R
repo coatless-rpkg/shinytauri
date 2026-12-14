@@ -881,6 +881,8 @@ write_my_pkg <- function(parent) {
 
 test_that("app_check leaves an app's local packages out of the repository check", {
   skip_if_not_installed("renv")
+  # An R app cannot be bundled on Linux.
+  local_mocked_bindings(detect_current_platform = function() "mac")
   local_no_tauri_lookup()
   cran <- local_cran_repo("shiny")
   local_tauri_toolchain_ok()
