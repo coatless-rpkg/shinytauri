@@ -342,9 +342,11 @@ remove_app <- function(copy, project = copy$project) {
     run_tool("sudo", c("apt-get", "remove", "-y", TEST_SLUG))
   } else if (copy$installer == "nsis" && dir.exists(copy$path)) {
     # `_?=` keeps the uninstaller from going on as a copy of itself after it
-    # has ended. Its file stays then.
+    # has ended. Its file stays then, and the option must be the last one.
+    # Without /DELETEAPPDATA the registry keeps the folder, and an msi would
+    # install there.
     ran <- processx::run(file.path(copy$path, "uninstall.exe", fsep = "\\"),
-                         c("/S", paste0("_?=", copy$path)),
+                         c("/S", "/DELETEAPPDATA", paste0("_?=", copy$path)),
                          windows_verbatim_args = TRUE, error_on_status = FALSE,
                          timeout = copy$limit)
     stop_unless(identical(ran$status, 0L), "The uninstaller failed")
