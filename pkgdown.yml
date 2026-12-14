@@ -1,0 +1,20 @@
+pandoc: 3.8.3
+pkgdown: 2.2.1
+pkgdown_sha: ~
+articles:
+  auto-updates: auto-updates.html
+  code-signing: code-signing.html
+  configuration: configuration.html
+  container-strategy: container-strategy.html
+  customizations: customizations.html
+  getting-started: getting-started.html
+  github-actions: github-actions.html
+  multi-app-suites: multi-app-suites.html
+  runtime-strategies: runtime-strategies.html
+  security: security.html
+  troubleshooting-app-users: troubleshooting-app-users.html
+  troubleshooting: troubleshooting.html
+last_built: 2026-12-14T19:03Z
+urls:
+  reference: https://r-pkg.thecoatlessprofessor.com/shinytauri/reference
+  article: https://r-pkg.thecoatlessprofessor.com/shinytauri/articles

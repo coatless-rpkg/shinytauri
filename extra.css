@@ -1,0 +1,24 @@
+/* Article diagrams come as a light and a dark image. Show the one that matches
+   the light switch, which sets data-bs-theme on <html>. Without it, show light. */
+.only-dark {
+  display: none;
+}
+
+[data-bs-theme="dark"] .only-light {
+  display: none;
+}
+
+[data-bs-theme="dark"] .only-dark {
+  display: inline;
+}
+
+/* Captions belong to the figure above them, not to the text. */
+figure {
+  margin: 1.5rem 0;
+}
+
+figure figcaption {
+  margin-top: 0.6rem;
+  font-size: 0.9em;
+  opacity: 0.75;
+}
