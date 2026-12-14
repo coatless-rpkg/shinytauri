@@ -69,9 +69,15 @@ Help menu has "Check for Updates..." as well.
 \item A new version is offered with a question. With \code{auto_download} it
 downloads without one.
 \item Once it is downloaded, the app asks to restart. With \code{auto_install} an
-update the user put off is installed when the app quits. On
-Windows an app installed from an \code{msi} then shows the installer's progress
-and asks for an administrator.
+update the user put off is installed when the app quits.
+\item Some updates ask for an administrator, whether the app restarts or quits:
+\itemize{
+\item on Windows, for an app installed from an \code{msi}, and for one built with
+\code{installer.per_machine}. The \code{msi} shows its progress as well;
+\item on macOS, for an app in a folder that the user may not change;
+\item on Linux, for an app installed from a \code{deb} or an \code{rpm}, but not for an
+AppImage.
+}
 \item An update replaces the installed app where it is. A Linux AppImage keeps
 its file name, also when that has the old version in it. On macOS the app
 must be moved out of its disk image first.
@@ -89,7 +95,8 @@ Try it before the first release with the \code{update_version} argument of
 offers a draft or a prerelease.
 \item The repository must be public. For a private one the app would need a
 token, which everyone who has the app could take out. The releases can be
-in another, public repository than the code.
+in another, public repository than the code. Set \code{RELEASE_REPOSITORY} to it
+in the GitHub Actions template below.
 }
 
 \strong{Generic HTTP Server}:
