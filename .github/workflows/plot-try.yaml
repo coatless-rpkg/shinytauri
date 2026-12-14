@@ -15,10 +15,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {os: ubuntu-22.04, set: "JSC_useWasmFastMemory=0"}
-          - {os: ubuntu-22.04, set: "JSC_freeRetiredWasmCode=0"}
-          - {os: ubuntu-22.04, set: "JSC_useWasmIPInt=0"}
-          - {os: ubuntu-22.04, set: "JSC_useConcurrentJIT=0"}
+          - {os: ubuntu-22.04, set: "JSC_useConcurrentJIT=0", part: 1}
+          - {os: ubuntu-22.04, set: "JSC_useConcurrentJIT=0", part: 2}
+          - {os: ubuntu-22.04, set: "JSC_useConcurrentJIT=0", part: 3}
     defaults:
       run:
         shell: bash
@@ -55,5 +54,5 @@ jobs:
             export "${{ matrix.set }}"; echo "SETTING ${{ matrix.set }}"
             strings -n 6 /usr/lib/x86_64-linux-gnu/libjavascriptcoregtk-4.1.so.0 | grep -E '^(use|free|force|number|thresh)[A-Za-z]*(Wasm|WebAssembly|BBQ|OMG|IPInt|JIT|OSR)[A-Za-z]*$' | sort -u | tr '\n' ' '; echo
             dpkg -s libwebkit2gtk-4.1-0 | grep Version
-            try --app e2e-tests/gg-app --timeout 60 --launches 15 --wait-line '\[renderer\] plot shown$'
+            try --app e2e-tests/gg-app --timeout 60 --launches 20 --wait-line '\[renderer\] plot shown$'
           fi
