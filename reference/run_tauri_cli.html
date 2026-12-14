@@ -111,6 +111,12 @@ than 0, naming the command and, when its output was not shown, giving
 the last 20 lines of it, without secrets (<code><a href="mask_secrets.html">mask_secrets()</a></code>). A failed
 msi gets the hint of <code><a href="msi_failure_hint.html">msi_failure_hint()</a></code>.</p>
     </div>
+    <div class="section level2">
+    <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
+    <p>A build whose AppImage could not be packed runs once more with <code>--verbose</code>.
+Packing can fail by chance, and Tauri gives the messages of <code>linuxdeploy</code>,
+the tool that packs, only with that option.</p>
+    </div>
 
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside></div>

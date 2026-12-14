@@ -1,9 +1,9 @@
 # Map the logging section onto the app section
 
 `_shinytauri.yml` documents the log settings under a top-level
-`logging:` section, while the build reads them from `app.log_dir` and
-`app.log_level`, which the file may also set directly. This copies
-`logging.log_dir` and `logging.log_level` into `app` on the parsed YAML,
+`logging:` section, while the build reads them from `app.log_dir`,
+`app.log_level` and `app.log_keep_days`, which the file may also set
+directly. This copies them from `logging` into `app` on the parsed YAML,
 before
 [`merge_config_deep()`](https://r-pkg.thecoatlessprofessor.com/shinytauri/reference/merge_config_deep.md)
 fills in the defaults. When both spellings set a field to different

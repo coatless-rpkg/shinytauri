@@ -47,3 +47,9 @@ secrets
 ([`mask_secrets()`](https://r-pkg.thecoatlessprofessor.com/shinytauri/reference/mask_secrets.md)).
 A failed msi gets the hint of
 [`msi_failure_hint()`](https://r-pkg.thecoatlessprofessor.com/shinytauri/reference/msi_failure_hint.md).
+
+## Details
+
+A build whose AppImage could not be packed runs once more with
+`--verbose`. Packing can fail by chance, and Tauri gives the messages of
+`linuxdeploy`, the tool that packs, only with that option.

@@ -5,7 +5,7 @@ The keys of
 plus the top-level keys that have no default: the `icon` shortcut, the
 multi-app `apps` list and the `logging` section that
 [`map_logging_config()`](https://r-pkg.thecoatlessprofessor.com/shinytauri/reference/map_logging_config.md)
-maps onto `app.log_dir` and `app.log_level`.
+maps onto `app.log_dir`, `app.log_level` and `app.log_keep_days`.
 
 ## Usage
 

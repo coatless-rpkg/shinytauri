@@ -192,7 +192,7 @@
 
 
     <p>shinytauri turns a Shiny app, written in R or Python, into a desktop app. You get a file to give to other people. They open it like any other program, and your app runs in its own window. They need no server and no browser. With the default settings they need no R or Python either.</p>
-<figure><img class="only-light" src="../reference/figures/pipeline-overview.svg" alt="Your Shiny app, app.R or app.py, goes through export() and becomes an app file for each system: .dmg for macOS, .exe for Windows and .AppImage for Linux." style="width: 100%;"><img class="only-dark" src="../reference/figures/pipeline-overview-dark.svg" alt="Your Shiny app, app.R or app.py, goes through export() and becomes an app file for each system: .dmg for macOS, .exe for Windows and .AppImage for Linux." style="width: 100%;"><figcaption>
+<figure><img class="only-light" src="../reference/figures/pipeline-overview.svg" alt="The way of a Shiny app to the desktop. A file app.R or app.py goes through export(). What comes out is the same app, in a window of its own, on three computers: from a .dmg on macOS, from an .exe on Windows and from an .AppImage on Linux." style="width: 100%;"><img class="only-dark" src="../reference/figures/pipeline-overview-dark.svg" alt="The way of a Shiny app to the desktop. A file app.R or app.py goes through export(). What comes out is the same app, in a window of its own, on three computers: from a .dmg on macOS, from an .exe on Windows and from an .AppImage on Linux." style="width: 100%;"><figcaption>
 One call to <code><a href="../reference/export.html">export()</a></code> makes an app file for the system that you are on.
 </figcaption></figure><p>The window comes from <a href="https://tauri.app/" class="external-link">Tauri</a>, which is written in Rust. You do not write any Rust. You do need Rust on your computer, because each app is compiled there.</p>
 <p>Two limits to know before you start:</p>
@@ -220,7 +220,9 @@ One call to <code><a href="../reference/export.html">export()</a></code> makes a
 </section><section class="level2"><h2 id="set-up-the-build-tools">Set up the build tools<a class="anchor" aria-label="anchor" href="#set-up-the-build-tools"></a>
 </h2>
 <p>You need these on the computer where you build. The people who open your app do not.</p>
-<section class="level3"><h3 id="the-tools-of-your-system">1. The tools of your system<a class="anchor" aria-label="anchor" href="#the-tools-of-your-system"></a>
+<figure><img class="only-light" src="../reference/figures/two-computers.svg" alt="Two shelves. On yours, where you build: R, and Python for a Python app; the build tools of your system; Rust, from install_rust(); and the Tauri CLI, from install_tauri_cli(). On theirs, where the app runs: only your app. There is so much room left that a cat sleeps beside it." style="width: 100%;"><img class="only-dark" src="../reference/figures/two-computers-dark.svg" alt="Two shelves. On yours, where you build: R, and Python for a Python app; the build tools of your system; Rust, from install_rust(); and the Tauri CLI, from install_tauri_cli(). On theirs, where the app runs: only your app. There is so much room left that a cat sleeps beside it." style="width: 100%;"><figcaption>
+What your computer needs to build an app, and what another computer needs to run it with the default settings.
+</figcaption></figure><section class="level3"><h3 id="the-tools-of-your-system">1. The tools of your system<a class="anchor" aria-label="anchor" href="#the-tools-of-your-system"></a>
 </h3>
 <p>These may ask for an administrator’s password.</p>
 <table class="table caption-top">
@@ -297,7 +299,9 @@ One call to <code><a href="../reference/export.html">export()</a></code> makes a
 <pre><code>✔ Built the Tauri app: 'my-first-app/tauri-app/dist'
 ✔ Successfully exported Shiny application to Tauri!
 ℹ Output directory: 'my-first-app'</code></pre>
-<p>The first export is the slow one. It downloads shinylive’s files and compiles Tauri. Later exports reuse both. On an Apple silicon Mac, the first took about two minutes and the next 40 seconds. Other computers can take several minutes.</p>
+<figure><img class="only-light" src="../reference/figures/first-export.svg" alt="Two train lines from export() to your app. The first export stops at every station: it fetches shinylive and compiles Tauri before it builds your app, about 2 minutes. The next export is an express that passes both stations, about 40 seconds. Measured on an Apple silicon Mac." style="width: 100%;"><img class="only-dark" src="../reference/figures/first-export-dark.svg" alt="Two train lines from export() to your app. The first export stops at every station: it fetches shinylive and compiles Tauri before it builds your app, about 2 minutes. The next export is an express that passes both stations, about 40 seconds. Measured on an Apple silicon Mac." style="width: 100%;"><figcaption>
+The first export stops on the way. Later ones go straight through.
+</figcaption></figure><p>The first export is the slow one. It downloads shinylive’s files and compiles Tauri. Later exports reuse both. On an Apple silicon Mac, the first took about two minutes and the next 40 seconds. Other computers can take several minutes.</p>
 <p>For the Python demo, change one line:</p>
 <div class="cell">
 <div class="sourceCode cell-code" id="cb11"><pre class="downlit sourceCode r">
@@ -318,7 +322,9 @@ One call to <code><a href="../reference/export.html">export()</a></code> makes a
         ├── My First App.app
         └── My First App_1.0.0_aarch64.dmg</code></pre>
 <p>What <code>dist</code> holds depends on your system:</p>
-<table class="table caption-top">
+<figure><img class="only-light" src="../reference/figures/dist-folder.svg" alt="The folder dist as each system shows it. In the Finder on macOS: My First App, and the disk image My First App_1.0.0_aarch64.dmg, which is the one to send. In the Explorer on Windows: the installer My First App_1.0.0_x64-setup.exe. In Files on Linux: My First App_1.0.0_amd64.AppImage, the app in one file." style="width: 100%;"><img class="only-dark" src="../reference/figures/dist-folder-dark.svg" alt="The folder dist as each system shows it. In the Finder on macOS: My First App, and the disk image My First App_1.0.0_aarch64.dmg, which is the one to send. In the Explorer on Windows: the installer My First App_1.0.0_x64-setup.exe. In Files on Linux: My First App_1.0.0_amd64.AppImage, the app in one file." style="width: 100%;"><figcaption>
+The folder <code>dist</code> after an export on each system.
+</figcaption></figure><table class="table caption-top">
 <colgroup>
 <col style="width: 30%">
 <col style="width: 23%">
@@ -372,16 +378,17 @@ One call to <code><a href="../reference/export.html">export()</a></code> makes a
 <p>With the default settings, that is all.</p>
 <section class="level3"><h3 id="unsigned-apps">Unsigned apps<a class="anchor" aria-label="anchor" href="#unsigned-apps"></a>
 </h3>
-<p>Without a signature, the system warns them the first time. Your own copy opens without a warning, because you did not download it.</p>
-<ul>
-<li><p><strong>Windows</strong> shows “Windows protected your PC”. They choose <strong>More info</strong>, then <strong>Run anyway</strong>.</p></li>
+<p>Without a signature, macOS and Windows warn them the first time. Linux does not. Your own copy opens without a warning, because you did not download it.</p>
+<figure><img class="only-light" src="../reference/figures/os-block-dialogs.svg" alt="How to open an app that is not signed. macOS says that Apple could not verify the app: click Done, then in System Settings, under Privacy and Security, click Open Anyway. Windows says Windows protected your PC: click More info, check the name of the app, and click Run anyway." style="width: 100%;"><img class="only-dark" src="../reference/figures/os-block-dialogs-dark.svg" alt="How to open an app that is not signed. macOS says that Apple could not verify the app: click Done, then in System Settings, under Privacy and Security, click Open Anyway. Windows says Windows protected your PC: click More info, check the name of the app, and click Run anyway." style="width: 100%;"><figcaption>
+The way past the warning for an app that is not signed.
+</figcaption></figure><ul>
 <li>
-<p><strong>macOS</strong> refuses to open the app. They copy it to Applications, try to open it, then go to <strong>System Settings &gt; Privacy &amp; Security</strong> and choose <strong>Open Anyway</strong>. If macOS says that the app is damaged, they remove the download mark in a terminal:</p>
+<p><strong>macOS</strong> refuses to open the app. They copy it to Applications, try to open it, and click <strong>Done</strong>. Then they go to <strong>System Settings &gt; Privacy &amp; Security</strong> and choose <strong>Open Anyway</strong>. If macOS says that the app is damaged, they remove the download mark in a terminal:</p>
 <div class="sourceCode" id="cb14"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="ex">xattr</span> <span class="at">-dr</span> com.apple.quarantine <span class="st">"/Applications/My First App.app"</span></span></code></pre></div>
 </li>
+<li><p><strong>Windows</strong> shows “Windows protected your PC”. They choose <strong>More info</strong>, then <strong>Run anyway</strong>.</p></li>
 </ul>
 <p>These steps turn off a safety check for that app. People should only follow them for an app from someone they trust. <a href="troubleshooting-app-users.html">Troubleshooting for App Users</a> is a page that you can send them.</p>
-<p>With a certificate you can <a href="code-signing.html">sign the app</a>. If you have none, there is <a href="code-signing.html#without-a-certificate">another way to share a Shiny app</a>, with Apptrope.</p>
 </section><section class="level3"><h3 id="sign-the-app">Sign the app<a class="anchor" aria-label="anchor" href="#sign-the-app"></a>
 </h3>
 <p>For an app that you give to the public, get a certificate and sign it:</p>
@@ -389,8 +396,38 @@ One call to <code><a href="../reference/export.html">export()</a></code> makes a
 <div class="sourceCode cell-code" id="cb15"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/export.html">export</a></span><span class="op">(</span><span class="st">"my-app"</span>, <span class="st">"my-app-desktop"</span>, sign <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
 </div>
-<p>On a Mac, that also sends the app to Apple to be notarized, when you set the credentials for it. <a href="code-signing.html">Code Signing</a> says what you need on each system.</p>
-</section><section class="level3"><h3 id="send-out-new-versions">Send out new versions<a class="anchor" aria-label="anchor" href="#send-out-new-versions"></a>
+<p>On a Mac, that also sends the app to Apple to be notarized, when you set the credentials for it. The <a href="code-signing.html">Code Signing</a> article has the details:</p>
+<table class="table caption-top">
+<thead><tr class="header">
+<th>Question</th>
+<th>Where to look</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td>Do I need a signature?</td>
+<td><a href="code-signing.html#when-signing-matters">When signing matters</a></td>
+</tr>
+<tr class="even">
+<td>What do I need, and what do I set?</td>
+<td>
+<a href="code-signing.html#macos-sign-and-notarize">macOS</a>, <a href="code-signing.html#windows-sign-with-a-code-signing-certificate">Windows</a>, <a href="code-signing.html#linux-optional-gpg-signing">Linux</a>
+</td>
+</tr>
+<tr class="odd">
+<td>How do I sign on GitHub?</td>
+<td><a href="code-signing.html#signing-in-ci">Signing in CI</a></td>
+</tr>
+<tr class="even">
+<td>Why does it fail?</td>
+<td><a href="code-signing.html#when-signing-fails">When signing fails</a></td>
+</tr>
+<tr class="odd">
+<td>What if I have no certificate?</td>
+<td>
+<a href="code-signing.html#without-a-certificate">Without a certificate</a>, or share the app with Apptrope</td>
+</tr>
+</tbody>
+</table></section><section class="level3"><h3 id="send-out-new-versions">Send out new versions<a class="anchor" aria-label="anchor" href="#send-out-new-versions"></a>
 </h3>
 <p>An app can update itself from GitHub Releases or from a web server. Turn this on before you give out the first version, since an app that was built without it has to be replaced by hand. <a href="auto-updates.html">Automatic Updates</a> shows how.</p>
 </section></section><section class="level2"><h2 id="export-your-own-app">Export your own app<a class="anchor" aria-label="anchor" href="#export-your-own-app"></a>

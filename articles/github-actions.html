@@ -496,13 +496,28 @@ One push builds the app on each system. A version tag also makes a release.
 </section><section class="level3"><h3 id="status-badge">Status badge<a class="anchor" aria-label="anchor" href="#status-badge"></a>
 </h3>
 <div class="sourceCode" id="cb9"><pre class="sourceCode markdown"><code class="sourceCode markdown"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="co">[</span><span class="al">![Build the app](https://github.com/OWNER/REPO/actions/workflows/build-app.yml/badge.svg)</span><span class="co">](https://github.com/OWNER/REPO/actions/workflows/build-app.yml)</span></span></code></pre></div>
-</section></section><section class="level2"><h2 id="customising">Customizing<a class="anchor" aria-label="anchor" href="#customising"></a>
+</section></section><section class="level2"><h2 id="or-add-one-step-to-your-own-workflow">Or add one step to your own workflow<a class="anchor" aria-label="anchor" href="#or-add-one-step-to-your-own-workflow"></a>
+</h2>
+<p>If you already have a workflow, the action <a href="https://github.com/coatless-actions/shiny-to-tauri" class="external-link"><code>shiny-to-tauri</code></a> builds the app in one step. It installs R, Rust and what the app needs, for R and Python apps, and uploads the installers as an artifact:</p>
+<div class="sourceCode" id="cb10"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="fu">jobs</span><span class="kw">:</span></span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">build</span><span class="kw">:</span></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">runs-on</span><span class="kw">:</span><span class="at"> ${{ matrix.os }}</span></span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">strategy</span><span class="kw">:</span></span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">matrix</span><span class="kw">:</span></span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a><span class="at">        </span><span class="fu">os</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">ubuntu</span><span class="fl">-22.04</span><span class="kw">,</span><span class="at"> macos-latest</span><span class="kw">,</span><span class="at"> windows-latest</span><span class="kw">]</span></span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">steps</span><span class="kw">:</span></span>
+<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="kw">-</span><span class="at"> </span><span class="fu">uses</span><span class="kw">:</span><span class="at"> actions/checkout@v7</span></span>
+<span id="cb10-9"><a href="#cb10-9" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="kw">-</span><span class="at"> </span><span class="fu">uses</span><span class="kw">:</span><span class="at"> coatless-actions/shiny-to-tauri@v1</span></span>
+<span id="cb10-10"><a href="#cb10-10" aria-hidden="true" tabindex="-1"></a><span class="at">        </span><span class="fu">with</span><span class="kw">:</span></span>
+<span id="cb10-11"><a href="#cb10-11" aria-hidden="true" tabindex="-1"></a><span class="at">          </span><span class="fu">appdir</span><span class="kw">:</span><span class="at"> app</span></span></code></pre></div>
+<p>Its README shows how to make a release from the artifacts. When installed apps should <a href="auto-updates.html">update themselves</a>, use the bundled workflow, which also joins the update files.</p>
+</section><section class="level2"><h2 id="customising">Customizing<a class="anchor" aria-label="anchor" href="#customising"></a>
 </h2>
 <section class="level3"><h3 id="app-in-a-different-folder">App in a different folder<a class="anchor" aria-label="anchor" href="#app-in-a-different-folder"></a>
 </h3>
 <p>Change <code>APP_FOLDER</code> at the top of the workflow:</p>
-<div class="sourceCode" id="cb10"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="fu">env</span><span class="kw">:</span></span>
-<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">APP_FOLDER</span><span class="kw">:</span><span class="at"> src/dashboard</span></span></code></pre></div>
+<div class="sourceCode" id="cb11"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="fu">env</span><span class="kw">:</span></span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">APP_FOLDER</span><span class="kw">:</span><span class="at"> src/dashboard</span></span></code></pre></div>
 </section><section class="level3"><h3 id="fewer-systems">Fewer systems<a class="anchor" aria-label="anchor" href="#fewer-systems"></a>
 </h3>
 <p>Remove lines from the matrix. <code>build.platforms</code> and <code>build.architectures</code> in <code>_shinytauri.yml</code> have no effect here, since the workflow tells each runner what to build.</p>
@@ -510,17 +525,17 @@ One push builds the app on each system. A version tag also makes a release.
 </section><section class="level3"><h3 id="strategy-icon-and-other-settings">Strategy, icon and other settings<a class="anchor" aria-label="anchor" href="#strategy-icon-and-other-settings"></a>
 </h3>
 <p>Set them in <code>_shinytauri.yml</code>. <code><a href="../reference/export.html">export()</a></code> reads that file on every runner:</p>
-<div class="sourceCode" id="cb11"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="fu">app</span><span class="kw">:</span></span>
-<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">name</span><span class="kw">:</span><span class="at"> </span><span class="st">"My Dashboard"</span></span>
-<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">slug</span><span class="kw">:</span><span class="at"> </span><span class="st">"my-dashboard"</span></span>
-<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">version</span><span class="kw">:</span><span class="at"> </span><span class="st">"1.1.0"</span></span>
-<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a><span class="fu">build</span><span class="kw">:</span></span>
-<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">runtime_strategy</span><span class="kw">:</span><span class="at"> </span><span class="st">"bundled"</span></span></code></pre></div>
+<div class="sourceCode" id="cb12"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="fu">app</span><span class="kw">:</span></span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">name</span><span class="kw">:</span><span class="at"> </span><span class="st">"My Dashboard"</span></span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">slug</span><span class="kw">:</span><span class="at"> </span><span class="st">"my-dashboard"</span></span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">version</span><span class="kw">:</span><span class="at"> </span><span class="st">"1.1.0"</span></span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a><span class="fu">build</span><span class="kw">:</span></span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">runtime_strategy</span><span class="kw">:</span><span class="at"> </span><span class="st">"bundled"</span></span></code></pre></div>
 <p>See <a href="runtime-strategies.html">Runtime Strategies</a> and the <a href="configuration.html">Configuration Guide</a>.</p>
 </section><section class="level3"><h3 id="the-same-shinytauri-every-time">The same shinytauri every time<a class="anchor" aria-label="anchor" href="#the-same-shinytauri-every-time"></a>
 </h3>
 <p>The workflow installs the newest shinytauri from GitHub. To stay with one, add a commit or a tag to its name, in both jobs:</p>
-<div class="sourceCode" id="cb12"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="at">            github::coatless-rpkg/shinytauri@&lt;commit&gt;</span></span></code></pre></div>
+<div class="sourceCode" id="cb13"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="at">            github::coatless-rpkg/shinytauri@&lt;commit&gt;</span></span></code></pre></div>
 </section></section><section class="level2"><h2 id="signing-in-ci">Signing in CI<a class="anchor" aria-label="anchor" href="#signing-in-ci"></a>
 </h2>
 <p>Add the secrets under <strong>Settings &gt; Secrets and variables &gt; Actions</strong> in your repository, and set <code>signing.sign: true</code> in <code>_shinytauri.yml</code>. The workflow passes these on to the build:</p>
@@ -556,7 +571,7 @@ One push builds the app on each system. A version tag also makes a release.
 </table>
 <p>For any other way to sign, such as an API key from Apple or a signing service for Windows, add its variables to the <code>env:</code> of the step “Build the app”. <a href="code-signing.html">Code Signing</a> has the list.</p>
 <p>With <code>signing.sign: true</code> and no certificate, the build stops. If you sign for one system only, leave <code>signing.sign</code> out of the file and pass <code>sign</code> in the workflow:</p>
-<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu">shinytauri</span><span class="fu">::</span><span class="fu"><a href="../reference/export.html">export</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/Sys.getenv.html" class="external-link">Sys.getenv</a></span><span class="op">(</span><span class="st">"APP_FOLDER"</span><span class="op">)</span>, <span class="st">"build"</span>,</span>
 <span>                   platform <span class="op">=</span> <span class="st">"${{ matrix.platform }}"</span>, arch <span class="op">=</span> <span class="st">"${{ matrix.arch }}"</span>,</span>
 <span>                   sign <span class="op">=</span> <span class="st">"${{ matrix.platform }}"</span> <span class="op">==</span> <span class="st">"mac"</span><span class="op">)</span></span></code></pre></div>
@@ -588,10 +603,10 @@ One push builds the app on each system. A version tag also makes a release.
 <ul>
 <li>
 <p><code>app.version is 1.0.0, so the tag must be v1.0.0</code>: the tag and the version differ. Often <code>app.version</code> was forgotten. Correct it, commit and push, then move the tag to that commit:</p>
-<div class="sourceCode" id="cb14"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> tag <span class="at">-d</span> v1.1.0</span>
-<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> push origin :refs/tags/v1.1.0</span>
-<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> tag v1.1.0</span>
-<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> push origin v1.1.0</span></code></pre></div>
+<div class="sourceCode" id="cb15"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> tag <span class="at">-d</span> v1.1.0</span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> push origin :refs/tags/v1.1.0</span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> tag v1.1.0</span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> push origin v1.1.0</span></code></pre></div>
 </li>
 <li><p><code>The apps look for updates in &lt;a&gt;, but this release goes to &lt;b&gt;</code>: <code>updates.github</code> and <code>RELEASE_REPOSITORY</code> name different repositories.</p></li>
 <li><p>GitHub refuses to create the release in another repository: <code>RELEASE_TOKEN</code> is missing, or may not write there.</p></li>

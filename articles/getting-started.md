@@ -5,11 +5,14 @@ app. You get a file to give to other people. They open it like any other
 program, and your app runs in its own window. They need no server and no
 browser. With the default settings they need no R or Python either.
 
-![Your Shiny app, app.R or app.py, goes through export() and becomes an
-app file for each system: .dmg for macOS, .exe for Windows and .AppImage
-for Linux.](../reference/figures/pipeline-overview.svg)![Your Shiny app,
-app.R or app.py, goes through export() and becomes an app file for each
-system: .dmg for macOS, .exe for Windows and .AppImage for
+![The way of a Shiny app to the desktop. A file app.R or app.py goes
+through export(). What comes out is the same app, in a window of its
+own, on three computers: from a .dmg on macOS, from an .exe on Windows
+and from an .AppImage on
+Linux.](../reference/figures/pipeline-overview.svg)![The way of a Shiny
+app to the desktop. A file app.R or app.py goes through export(). What
+comes out is the same app, in a window of its own, on three computers:
+from a .dmg on macOS, from an .exe on Windows and from an .AppImage on
 Linux.](../reference/figures/pipeline-overview-dark.svg)
 
 One call to
@@ -56,6 +59,20 @@ pip install shinylive
 
 You need these on the computer where you build. The people who open your
 app do not.
+
+![Two shelves. On yours, where you build: R, and Python for a Python
+app; the build tools of your system; Rust, from install_rust(); and the
+Tauri CLI, from install_tauri_cli(). On theirs, where the app runs: only
+your app. There is so much room left that a cat sleeps beside
+it.](../reference/figures/two-computers.svg)![Two shelves. On yours,
+where you build: R, and Python for a Python app; the build tools of your
+system; Rust, from install_rust(); and the Tauri CLI, from
+install_tauri_cli(). On theirs, where the app runs: only your app. There
+is so much room left that a cat sleeps beside
+it.](../reference/figures/two-computers-dark.svg)
+
+What your computer needs to build an app, and what another computer
+needs to run it with the default settings.
 
 ### 1. The tools of your system
 
@@ -155,6 +172,19 @@ do not stop the build. The output ends like this:
     ✔ Successfully exported Shiny application to Tauri!
     ℹ Output directory: 'my-first-app'
 
+![Two train lines from export() to your app. The first export stops at
+every station: it fetches shinylive and compiles Tauri before it builds
+your app, about 2 minutes. The next export is an express that passes
+both stations, about 40 seconds. Measured on an Apple silicon
+Mac.](../reference/figures/first-export.svg)![Two train lines from
+export() to your app. The first export stops at every station: it
+fetches shinylive and compiles Tauri before it builds your app, about 2
+minutes. The next export is an express that passes both stations, about
+40 seconds. Measured on an Apple silicon
+Mac.](../reference/figures/first-export-dark.svg)
+
+The first export stops on the way. Later ones go straight through.
+
 The first export is the slow one. It downloads shinylive’s files and
 compiles Tauri. Later exports reuse both. On an Apple silicon Mac, the
 first took about two minutes and the next 40 seconds. Other computers
@@ -186,6 +216,20 @@ The finished app is in `tauri-app/dist`:
             └── My First App_1.0.0_aarch64.dmg
 
 What `dist` holds depends on your system:
+
+![The folder dist as each system shows it. In the Finder on macOS: My
+First App, and the disk image My First App_1.0.0_aarch64.dmg, which is
+the one to send. In the Explorer on Windows: the installer My First
+App_1.0.0_x64-setup.exe. In Files on Linux: My First
+App_1.0.0_amd64.AppImage, the app in one
+file.](../reference/figures/dist-folder.svg)![The folder dist as each
+system shows it. In the Finder on macOS: My First App, and the disk
+image My First App_1.0.0_aarch64.dmg, which is the one to send. In the
+Explorer on Windows: the installer My First App_1.0.0_x64-setup.exe. In
+Files on Linux: My First App_1.0.0_amd64.AppImage, the app in one
+file.](../reference/figures/dist-folder-dark.svg)
+
+The folder `dist` after an export on each system.
 
 | System | File | What it is |
 |----|----|----|
@@ -229,31 +273,39 @@ With the default settings, that is all.
 
 ### Unsigned apps
 
-Without a signature, the system warns them the first time. Your own copy
-opens without a warning, because you did not download it.
+Without a signature, macOS and Windows warn them the first time. Linux
+does not. Your own copy opens without a warning, because you did not
+download it.
 
-- **Windows** shows “Windows protected your PC”. They choose **More
-  info**, then **Run anyway**.
+![How to open an app that is not signed. macOS says that Apple could not
+verify the app: click Done, then in System Settings, under Privacy and
+Security, click Open Anyway. Windows says Windows protected your PC:
+click More info, check the name of the app, and click Run
+anyway.](../reference/figures/os-block-dialogs.svg)![How to open an app
+that is not signed. macOS says that Apple could not verify the app:
+click Done, then in System Settings, under Privacy and Security, click
+Open Anyway. Windows says Windows protected your PC: click More info,
+check the name of the app, and click Run
+anyway.](../reference/figures/os-block-dialogs-dark.svg)
+
+The way past the warning for an app that is not signed.
 
 - **macOS** refuses to open the app. They copy it to Applications, try
-  to open it, then go to **System Settings \> Privacy & Security** and
-  choose **Open Anyway**. If macOS says that the app is damaged, they
-  remove the download mark in a terminal:
+  to open it, and click **Done**. Then they go to **System Settings \>
+  Privacy & Security** and choose **Open Anyway**. If macOS says that
+  the app is damaged, they remove the download mark in a terminal:
 
   ``` bash
   xattr -dr com.apple.quarantine "/Applications/My First App.app"
   ```
 
+- **Windows** shows “Windows protected your PC”. They choose **More
+  info**, then **Run anyway**.
+
 These steps turn off a safety check for that app. People should only
 follow them for an app from someone they trust. [Troubleshooting for App
 Users](https://r-pkg.thecoatlessprofessor.com/shinytauri/articles/troubleshooting-app-users.md)
 is a page that you can send them.
-
-With a certificate you can [sign the
-app](https://r-pkg.thecoatlessprofessor.com/shinytauri/articles/code-signing.md).
-If you have none, there is [another way to share a Shiny
-app](https://r-pkg.thecoatlessprofessor.com/shinytauri/articles/code-signing.html#without-a-certificate),
-with Apptrope.
 
 ### Sign the app
 
@@ -265,9 +317,17 @@ export("my-app", "my-app-desktop", sign = TRUE)
 ```
 
 On a Mac, that also sends the app to Apple to be notarized, when you set
-the credentials for it. [Code
+the credentials for it. The [Code
 Signing](https://r-pkg.thecoatlessprofessor.com/shinytauri/articles/code-signing.md)
-says what you need on each system.
+article has the details:
+
+| Question | Where to look |
+|----|----|
+| Do I need a signature? | [When signing matters](https://r-pkg.thecoatlessprofessor.com/shinytauri/articles/code-signing.html#when-signing-matters) |
+| What do I need, and what do I set? | [macOS](https://r-pkg.thecoatlessprofessor.com/shinytauri/articles/code-signing.html#macos-sign-and-notarize), [Windows](https://r-pkg.thecoatlessprofessor.com/shinytauri/articles/code-signing.html#windows-sign-with-a-code-signing-certificate), [Linux](https://r-pkg.thecoatlessprofessor.com/shinytauri/articles/code-signing.html#linux-optional-gpg-signing) |
+| How do I sign on GitHub? | [Signing in CI](https://r-pkg.thecoatlessprofessor.com/shinytauri/articles/code-signing.html#signing-in-ci) |
+| Why does it fail? | [When signing fails](https://r-pkg.thecoatlessprofessor.com/shinytauri/articles/code-signing.html#when-signing-fails) |
+| What if I have no certificate? | [Without a certificate](https://r-pkg.thecoatlessprofessor.com/shinytauri/articles/code-signing.html#without-a-certificate), or share the app with Apptrope |
 
 ### Send out new versions
 

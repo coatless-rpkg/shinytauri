@@ -5,21 +5,28 @@ A `_shinytauri.yml` file keeps your build settings next to your app.
 reads it automatically, so the function call stays short and the details
 live in version control where the rest of the project already does.
 
-![The sections of \_shinytauri.yml along a line, in the order they
-matter. Your app: app, icon, icons, apps. R or Python:
-build.runtime_strategy, dependencies, container. Building it: build,
-rust, signing, installer. Opening it: splash, preloader, lifecycle.
-Using it: window, server, menu, tray. Afterwards: updates,
-logging.](../reference/figures/config-overview.svg)![The sections of
-\_shinytauri.yml along a line, in the order they matter. Your app: app,
-icon, icons, apps. R or Python: build.runtime_strategy, dependencies,
-container. Building it: build, rust, signing, installer. Opening it:
-splash, preloader, lifecycle. Using it: window, server, menu, tray.
-Afterwards: updates,
-logging.](../reference/figures/config-overview-dark.svg)
+![What each section of \_shinytauri.yml changes. What goes into the app,
+drawn as a parcel: dependencies are the packages, build is R or Python
+and the systems, app is the name and version on the label, icon and
+icons the picture on it, apps several apps in one, container the image
+to run in, rust the compiler, signing the seal, and installer the kinds
+of file. What people see, drawn as a screen: menu is the menu bar,
+splash the first screen, preloader the progress screen, lifecycle the
+questions and waiting times, tray the icon beside the clock, window the
+size, updates the offer of a new version, logging the log files, and
+server the port.](../reference/figures/config-overview.svg)![What each
+section of \_shinytauri.yml changes. What goes into the app, drawn as a
+parcel: dependencies are the packages, build is R or Python and the
+systems, app is the name and version on the label, icon and icons the
+picture on it, apps several apps in one, container the image to run in,
+rust the compiler, signing the seal, and installer the kinds of file.
+What people see, drawn as a screen: menu is the menu bar, splash the
+first screen, preloader the progress screen, lifecycle the questions and
+waiting times, tray the icon beside the clock, window the size, updates
+the offer of a new version, logging the log files, and server the
+port.](../reference/figures/config-overview-dark.svg)
 
-The sections of `_shinytauri.yml`, in the order in which you are likely
-to need them.
+What each section of `_shinytauri.yml` changes.
 
 ## Why use one
 
@@ -107,6 +114,7 @@ app:
 logging:
   log_dir: null              # null = the app's own log folder
   log_level: "info"          # "debug", "info", "warn", "error"
+  log_keep_days: 30          # delete older log files; false = keep all of them
 
 build:
   type: "r-shiny"            # Application language (autodetected if omitted)
@@ -1004,16 +1012,22 @@ Controls where and how the app writes its log files.
 |----|----|----|----|
 | `log_dir` | string | `null` | Directory for log files; `null` writes to `~/.shinytauri/apps/<slug>/logs`, one file for each day. A path that starts with `~` is under the user’s home folder. Any other value must be a full path that the app’s user can write to: a relative path gets the default folder, with a warning in the log. If the directory cannot be created, no log file is written |
 | `log_level` | string | `"info"` | Logging verbosity: `"debug"`, `"info"`, `"warn"`, or `"error"` |
+| `log_keep_days` | integer or `false` | `null` | How many days of log files to keep. The app deletes older ones when it starts. `false` keeps all of them. `null` means 30 days in the app’s own log folder, and all of them in a `log_dir` that you set |
 
 **Example:**
 
 ``` yaml
 logging:
   log_level: "debug"        # log_dir is unset, so logs go to ~/.shinytauri/apps/<slug>/logs
+  log_keep_days: 90         # delete log files that are older than 90 days
 ```
 
-The same two keys are also accepted under `app` as `app.log_dir` and
-`app.log_level`, which is where earlier versions of
+In a `log_dir` that other programs also write to, set `log_keep_days`
+only if they have no files named like `app-2026-12-14.log`. The app
+deletes by that name.
+
+The same keys are also accepted under `app`, such as `app.log_dir`,
+which is where earlier versions of
 [`init_config()`](https://r-pkg.thecoatlessprofessor.com/shinytauri/reference/init_config.md)
 put them. If both places set a key to different values, the `logging`
 value wins and shinytauri warns.

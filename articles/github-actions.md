@@ -327,6 +327,32 @@ The release job waits for all four builds. A tag with `-alpha` or
 [![Build the app](https://github.com/OWNER/REPO/actions/workflows/build-app.yml/badge.svg)](https://github.com/OWNER/REPO/actions/workflows/build-app.yml)
 ```
 
+## Or add one step to your own workflow
+
+If you already have a workflow, the action
+[`shiny-to-tauri`](https://github.com/coatless-actions/shiny-to-tauri)
+builds the app in one step. It installs R, Rust and what the app needs,
+for R and Python apps, and uploads the installers as an artifact:
+
+``` yaml
+jobs:
+  build:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-22.04, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: coatless-actions/shiny-to-tauri@v1
+        with:
+          appdir: app
+```
+
+Its README shows how to make a release from the artifacts. When
+installed apps should [update
+themselves](https://r-pkg.thecoatlessprofessor.com/shinytauri/articles/auto-updates.md),
+use the bundled workflow, which also joins the update files.
+
 ## Customizing
 
 ### App in a different folder

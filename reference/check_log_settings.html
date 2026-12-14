@@ -7,7 +7,10 @@ least one of platform; otherwise this warns with class
 shinytauri_invalid_log_dir and gives &quot;&quot;. A full path starts with /
 on &quot;mac&quot; and &quot;linux&quot;, and on &quot;win&quot; with a drive and a separator
 (C:\, C:/) or with two separators (\\server\share). The app checks
-the folder again on the system it runs on."><meta property="og:description" content="log_level must be one of &quot;debug&quot;, &quot;info&quot;, &quot;warn&quot; or &quot;error&quot;;
+the folder again on the system it runs on. log_keep_days must be a whole
+number of days from 1 on, FALSE (keep all log files), or NULL (the
+app's own default); otherwise this warns with class
+shinytauri_invalid_log_keep_days and gives 0, which deletes nothing."><meta property="og:description" content="log_level must be one of &quot;debug&quot;, &quot;info&quot;, &quot;warn&quot; or &quot;error&quot;;
 otherwise this warns with class shinytauri_invalid_log_level and gives
 &quot;info&quot;. log_dir must be &quot;&quot; (the app's default log folder), or a
 full path or a path that starts with ~/ (or ~\ for &quot;win&quot;) on at
@@ -15,7 +18,10 @@ least one of platform; otherwise this warns with class
 shinytauri_invalid_log_dir and gives &quot;&quot;. A full path starts with /
 on &quot;mac&quot; and &quot;linux&quot;, and on &quot;win&quot; with a drive and a separator
 (C:\, C:/) or with two separators (\\server\share). The app checks
-the folder again on the system it runs on."></head><body>
+the folder again on the system it runs on. log_keep_days must be a whole
+number of days from 1 on, FALSE (keep all log files), or NULL (the
+app's own default); otherwise this warns with class
+shinytauri_invalid_log_keep_days and gives 0, which deletes nothing."></head><body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
 
 
@@ -87,12 +93,15 @@ least one of <code>platform</code>; otherwise this warns with class
 <code>shinytauri_invalid_log_dir</code> and gives <code>""</code>. A full path starts with <code>/</code>
 on <code>"mac"</code> and <code>"linux"</code>, and on <code>"win"</code> with a drive and a separator
 (<code>C:\</code>, <code>C:/</code>) or with two separators (<code>\\server\share</code>). The app checks
-the folder again on the system it runs on.</p>
+the folder again on the system it runs on. <code>log_keep_days</code> must be a whole
+number of days from 1 on, <code>FALSE</code> (keep all log files), or <code>NULL</code> (the
+app's own default); otherwise this warns with class
+<code>shinytauri_invalid_log_keep_days</code> and gives 0, which deletes nothing.</p>
     </div>
 
     <div class="section level2">
     <h2 id="ref-usage">Usage<a class="anchor" aria-label="anchor" href="#ref-usage"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">check_log_settings</span><span class="op">(</span><span class="va">log_level</span>, <span class="va">log_dir</span>, platform <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span></code></pre></div>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">check_log_settings</span><span class="op">(</span><span class="va">log_level</span>, <span class="va">log_dir</span>, platform <span class="op">=</span> <span class="cn">NULL</span>, log_keep_days <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span></code></pre></div>
     </div>
 
     <div class="section level2">
@@ -111,10 +120,14 @@ the folder again on the system it runs on.</p>
 <dd><p>Character vector of the target platforms (<code>"win"</code>,
 <code>"mac"</code>, <code>"linux"</code>), or <code>NULL</code> for the current one.</p></dd>
 
+
+<dt id="arg-log-keep-days">log_keep_days<a class="anchor" aria-label="anchor" href="#arg-log-keep-days"></a></dt>
+<dd><p>The app's <code>log_keep_days</code> setting.</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p><code>list(log_level = &lt;chr&gt;, log_dir = &lt;chr&gt;)</code>.</p>
+    <p><code>list(log_level = &lt;chr&gt;, log_dir = &lt;chr&gt;)</code>, and <code>log_keep_days = &lt;int&gt;</code> when it is set, 0 for <code>FALSE</code>.</p>
     </div>
 
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
