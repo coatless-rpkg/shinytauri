@@ -46,6 +46,13 @@ Tauri's default, \code{currentUser}, when it is unset. An msi gets an
 \code{upgradeCode} made from \code{identifier}. Tauri would make it from the product
 name, so that an app with a new name would install beside the old one.
 
+A macOS app without a signature does not start on a Mac with Apple silicon,
+so an unsigned build gets the ad-hoc identity \code{-}. Either way Tauri signs it
+with the hardened runtime, which keeps an app from the camera and the
+microphone unless \code{entitlements.plist} allows them. Tauri adds the
+\code{Info.plist} beside it, which has the texts that macOS shows when it asks
+the user about them.
+
 With \code{menu.show_dev_tools} set to true, \code{build.features} selects the
 wrapper crate's \code{devtools} feature, so the app is built with DevTools, and
 with \code{tray.enabled} set to true its \code{tray} feature.

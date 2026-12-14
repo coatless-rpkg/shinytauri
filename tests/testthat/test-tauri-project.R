@@ -16,6 +16,23 @@ test_that("setup_tauri_project copies only the wrapper source", {
   expect_true(dir.exists(file.path(out, "ui")) && dir.exists(file.path(out, "resources")))
 })
 
+test_that("the macOS files allow the camera and microphone and say why", {
+  out <- withr::local_tempdir(); setup_tauri_project(out, verbose = FALSE)
+  read <- function(name) {
+    paste(readLines(file.path(out, "src-tauri", name)), collapse = " ")
+  }
+  for (key in c("camera", "audio-input")) {
+    expect_match(read("entitlements.plist"),
+                 paste0("<key>com.apple.security.device.", key, "</key>\\s*<true/>"))
+  }
+  for (key in c("NSCameraUsageDescription", "NSMicrophoneUsageDescription")) {
+    expect_match(read("Info.plist"), paste0("<key>", key, "</key>\\s*<string>[^<]+</string>"))
+  }
+  # tauri.conf.json names the first one; Tauri finds the second by itself.
+  conf <- tauri_conf("Demo App", "demo-app", "1.0.0", "com.shinytauri.demo-app", list(), "app")
+  expect_equal(conf$bundle$macOS$entitlements, "entitlements.plist")
+})
+
 test_that("setup_tauri_project returns the output folder invisibly", {
   out <- withr::local_tempdir()
   result <- withVisible(setup_tauri_project(out, verbose = FALSE))

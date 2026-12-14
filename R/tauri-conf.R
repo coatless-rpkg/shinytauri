@@ -65,6 +65,13 @@ build_bundles <- function(platform, config = NULL) {
 #' `upgradeCode` made from `identifier`. Tauri would make it from the product
 #' name, so that an app with a new name would install beside the old one.
 #'
+#' A macOS app without a signature does not start on a Mac with Apple silicon,
+#' so an unsigned build gets the ad-hoc identity `-`. Either way Tauri signs it
+#' with the hardened runtime, which keeps an app from the camera and the
+#' microphone unless `entitlements.plist` allows them. Tauri adds the
+#' `Info.plist` beside it, which has the texts that macOS shows when it asks
+#' the user about them.
+#'
 #' With `menu.show_dev_tools` set to true, `build.features` selects the
 #' wrapper crate's `devtools` feature, so the app is built with DevTools, and
 #' with `tray.enabled` set to true its `tray` feature.
@@ -111,7 +118,11 @@ tauri_conf <- function(product_name, app_slug, version, identifier, config,
     publisher = metadata$author$name,
     homepage = metadata$homepage,
     licenseFile = if (!is.null(license_file)) paste0("../", license_file),
-    macOS = list(minimumSystemVersion = "15.0"),
+    macOS = list(
+      minimumSystemVersion = "15.0",
+      signingIdentity = "-",
+      entitlements = "entitlements.plist"
+    ),
     windows = windows,
     linux = list(appimage = list(bundleMediaFramework = FALSE))
   )

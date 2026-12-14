@@ -1,8 +1,8 @@
 #' Set up the generated Tauri project
 #'
 #' Copies the wrapper's source into `<output_dir>/src-tauri/`: `build.rs`,
-#' `src/`, `capabilities/` and the default `icons/`, from the crate in
-#' `inst/tauri/wrapper`. Nothing else in that folder is copied. The build
+#' `Info.plist` and `entitlements.plist` for macOS, `src/`, `capabilities/` and
+#' the default `icons/`, from the crate in `inst/tauri/wrapper`. Nothing else in that folder is copied. The build
 #' writes `tauri.conf.json` and `Cargo.toml` for each app and copies
 #' `Cargo.lock` only for the pinned Tauri version. The build output
 #' (`target/`, `gen/`, `permissions/`), `examples/` and `tests/` serve only
@@ -19,8 +19,8 @@ setup_tauri_project <- function(output_dir, verbose = TRUE) {
   wrapper <- system.file("tauri", "wrapper", package = "shinytauri", mustWork = TRUE)
   src_tauri <- fs::path(output_dir, "src-tauri")
   fs::dir_create(src_tauri)
-  fs::file_copy(fs::path(wrapper, "build.rs"), fs::path(src_tauri, "build.rs"),
-                overwrite = TRUE)
+  files <- c("build.rs", "Info.plist", "entitlements.plist")
+  fs::file_copy(fs::path(wrapper, files), fs::path(src_tauri, files), overwrite = TRUE)
   for (folder in c("src", "capabilities", "icons")) {
     copy_dir_contents(fs::path(wrapper, folder), fs::path(src_tauri, folder))
   }
