@@ -11,8 +11,9 @@
 # runs, and signtool gets its hash.
 param([Parameter(Mandatory = $true)][string]$File)
 # PowerShell 7 leaves its own modules on this path, also for R and Tauri when
-# they were started from it, and Windows PowerShell cannot load them.
-$env:PSModulePath = Join-Path $PSHOME 'Modules'
+# they were started from it, and Windows PowerShell cannot load them. Almost
+# every command is in a module, so none can come before this line.
+$env:PSModulePath = [IO.Path]::Combine($PSHOME, 'Modules')
 $ErrorActionPreference = 'Stop'
 
 $store = 'Cert:\CurrentUser\My'

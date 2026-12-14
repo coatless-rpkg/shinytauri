@@ -379,12 +379,14 @@ test_that("the Windows script signs without showing the password and tidies the 
     "function Signtool {",
     "  Add-Content $Log ($args -join '|')",
     "  Add-Content $Log \"modules $env:PSModulePath\"",
-    "  Add-Content $Log \"home $(Join-Path $PSHOME 'Modules')\"",
+    "  Add-Content $Log \"home $([IO.Path]::Combine($PSHOME, 'Modules'))\"",
     "  $global:LASTEXITCODE = $Status",
     "}",
     "function Start-Sleep { }",
     "# As when PowerShell 7 started R.",
     "$env:PSModulePath = '/PowerShell 7/Modules' + [IO.Path]::PathSeparator + $env:PSModulePath",
+    "# Join-Path is in one of the modules that cannot be loaded then.",
+    "function Join-Path { throw 'no Join-Path yet' }",
     "& $Script 'C:/some app/app.exe'",
     "exit $LASTEXITCODE"
   ), wrapper)
