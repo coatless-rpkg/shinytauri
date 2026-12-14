@@ -28,8 +28,8 @@ use shinytauri_wrapper::r_install::{
     InstallError, InstallEvent, InstallRequest, LockLimits, install_packages,
 };
 use shinytauri_wrapper::r_launch::{
-    InstallerOptions, PERSONAL_LIBRARY, biocversion_code, biocversion_release, installer_code,
-    missing_packages_code, parse_missing_names,
+    InstallerOptions, biocversion_code, biocversion_release, installer_code, missing_packages_code,
+    parse_missing_names,
 };
 use tempfile::TempDir;
 
@@ -1155,6 +1155,9 @@ async fn a_library_named_with_a_percent_sign_reaches_r_as_written() {
 #[test]
 fn real_r_uses_a_personal_library_where_its_own_is_read_only() {
     use std::os::unix::fs::PermissionsExt;
+
+    use shinytauri_wrapper::r_launch::PERSONAL_LIBRARY;
+
     if rscript().is_none() {
         return;
     }
