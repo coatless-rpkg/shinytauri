@@ -72,6 +72,10 @@ build_bundles <- function(platform, config = NULL) {
 #' `Info.plist` beside it, which has the texts that macOS shows when it asks
 #' the user about them.
 #'
+#' With updates on, Tauri also makes and signs the update files
+#' (`createUpdaterArtifacts`), and the app reads the updater's settings from
+#' `plugins.updater` ([updater_conf()]).
+#'
 #' With `menu.show_dev_tools` set to true, `build.features` selects the
 #' wrapper crate's `devtools` feature, so the app is built with DevTools, and
 #' with `tray.enabled` set to true its `tray` feature.
@@ -108,9 +112,12 @@ tauri_conf <- function(product_name, app_slug, version, identifier, config,
     windows$wix <- list(upgradeCode = uuid_v5(identifier))
   }
 
+  updater <- updater_conf(config, version)
+
   bundle <- list(
     active = TRUE,
     targets = I(bundles),
+    createUpdaterArtifacts = if (!is.null(updater)) TRUE,
     icon = I(paste0("icons/", c("32x32.png", "128x128.png", "128x128@2x.png",
                                 "icon.icns", "icon.ico"))),
     resources = list("../resources/" = "resources/"),
@@ -138,7 +145,7 @@ tauri_conf <- function(product_name, app_slug, version, identifier, config,
   )
   if (length(features) > 0) build$features <- I(features)
 
-  list(
+  conf <- list(
     "$schema" = "https://schema.tauri.app/config/2",
     productName = product_name,
     mainBinaryName = app_slug,
@@ -155,6 +162,8 @@ tauri_conf <- function(product_name, app_slug, version, identifier, config,
     ),
     bundle = Filter(Negate(is.null), bundle)
   )
+  if (!is.null(updater)) conf$plugins <- list(updater = updater)
+  conf
 }
 
 #' Write the app's Tauri configuration
@@ -243,7 +252,7 @@ run_tauri_cli <- function(cli, args, project_dir, env = "current",
     cli::cli_abort(c(
       "{.code {command}} failed with exit status {result$status}.",
       if (!verbose) {
-        local_r_output_bullets(mask_secrets(result$stderr),
+        local_r_output_bullets(mask_secrets(result$stderr, env),
                                "Last lines of its output:", n = 20)
       },
       "i" = msi_failure_hint(args, result$stderr),

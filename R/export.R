@@ -124,6 +124,8 @@ export <- function(appdir, destdir, app_name = NULL, app_type = NULL,
   # runs in the generated project. Resolve it now so the build can copy it
   # there and a missing file fails before any work starts.
   config <- resolve_installer_license(config, appdir)
+  # So is the path of the public key that checks updates.
+  config <- resolve_update_pubkey(config, appdir)
 
   # App display name: explicit argument > config app.name > directory name
   # (mirrors export_multi_app(), so app.name is honored for single apps too).
@@ -163,6 +165,8 @@ export <- function(appdir, destdir, app_name = NULL, app_type = NULL,
       validate_signing_config(config, platform = p, sign = sign)
     }
   }
+  # A build with updates needs their keys, so look before the app is converted.
+  if (build) resolve_updates(config)
 
   # A one-entry `apps:` block is not a suite. Reject it explicitly rather than
   # silently falling through to the single-app path, which ignores the declared

@@ -352,6 +352,19 @@ app_check <- function(appdir = ".", app_type = NULL, runtime_strategy = NULL,
     if (verbose) cli::cli_alert_info("Code signing: {.val disabled}")
   }
 
+  # --- Check: Updates ---
+  # export() stops without the keys that sign and check the updates.
+  if (isTRUE(config$updates$enabled)) {
+    updates <- catch_conditions(resolve_updates(resolve_update_pubkey(config, appdir)))
+    if (is.null(updates$error)) {
+      if (verbose) cli::cli_alert_success("Updates: {.val enabled}")
+    } else {
+      msg <- conditionMessage(updates$error)
+      errors <- c(errors, msg)
+      if (verbose) cli::cli_alert_danger("Updates: {msg}")
+    }
+  }
+
   # --- Check: Icon ---
   # export() picks `icon`, or else the `icons` entry for the platform it
   # builds, and stops when that file does not exist, so a missing icon is an

@@ -4,14 +4,18 @@
 \alias{mask_secrets}
 \title{Hide the secrets in a text}
 \usage{
-mask_secrets(text)
+mask_secrets(text, env = NULL)
 }
 \arguments{
 \item{text}{Character vector, such as the output of a failed command.}
+
+\item{env}{Named character vector or \code{NULL}. The environment the command
+ran in, whose secrets can differ from the session's: a key that the
+session names by its path, for one.}
 }
 \value{
-\code{text} with each value of \code{SECRET_ENV_VARS} in this session's
-environment replaced by \verb{****}.
+\code{text} with each value of \code{SECRET_ENV_VARS}, in this session's
+environment or in \code{env}, replaced by \verb{****}.
 }
 \description{
 Hide the secrets in a text

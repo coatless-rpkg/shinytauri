@@ -13,7 +13,8 @@ build_for_platforms(
   verbose = TRUE,
   identity,
   cli,
-  icon = NULL
+  icon = NULL,
+  update_env = NULL
 )
 }
 \arguments{
@@ -35,6 +36,9 @@ with \code{\link[=check_tauri_build_host]{check_tauri_build_host()}} that it is 
 \item{cli}{Character. Path to \code{cargo-tauri}, from \code{\link[=ensure_tauri_cli]{ensure_tauri_cli()}}.}
 
 \item{icon}{Character. Path to the app icon, or \code{NULL}.}
+
+\item{update_env}{Named character vector. The key that signs the updates and
+its password, from \code{\link[=resolve_updates]{resolve_updates()}}, or \code{NULL} without updates.}
 }
 \value{
 The \code{dist} folder, invisibly. Stops with class
@@ -58,5 +62,8 @@ after each build (\code{\link[=clear_resource_copy]{clear_resource_copy()}}).
 A signed macOS build signs the programs and libraries in \verb{resources/} first
 (\code{\link[=sign_macos_files]{sign_macos_files()}}), and has each built app checked
 (\code{\link[=check_macos_app]{check_macos_app()}}).
+
+With updates on, \code{dist} also gets the update files with their signatures, and
+one \code{latest.json} for all the targets (\code{\link[=write_latest_json]{write_latest_json()}}).
 }
 \keyword{internal}

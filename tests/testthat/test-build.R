@@ -327,14 +327,6 @@ test_that("a build that leaves no bundle stops", {
   expect_error(build_tauri_app(app, out, runtime_strategy = "system", verbose = FALSE), class = "shinytauri_build_output_missing")
 })
 
-test_that("updates warn that they are not supported yet", {
-  app <- local_stub_app(); out <- file.path(withr::local_tempdir(), "tauri-app")
-  local_fake_tauri_build()
-  expect_warning(build_tauri_app(app, out, runtime_strategy = "system", overwrite = TRUE, verbose = FALSE,
-                                 config = list(updates = list(enabled = TRUE))),
-                 class = "shinytauri_updates_not_implemented")
-})
-
 test_that("a failed CLI run is reported with its cause", {
   app <- local_stub_app(); out <- file.path(withr::local_tempdir(), "tauri-app")
   local_fake_tauri_build()
@@ -416,8 +408,9 @@ test_that("tauri_front_steps gives the targets, identity, config and CLI", {
 
   front <- tauri_front_steps(c("mac", "mac"), "arm64", config, "Demo App", verbose = FALSE)
 
-  expect_named(front, c("platform", "identity", "config", "cli", "signing"))
+  expect_named(front, c("platform", "identity", "config", "cli", "update_env", "signing"))
   expect_null(front$signing)
+  expect_null(front$update_env)
   expect_equal(front$platform, "mac")
   expect_equal(front$identity, tauri_identity(config, "Demo App"))
   expect_equal(front$config$app$author, normalize_app_author(config$app$author))

@@ -18,7 +18,12 @@ SIGNING_ENV_VARS <- c(
   # Linux: the AppImage plugin reads each name with and without LDAI_.
   "GPG_KEY", "SIGN", "SIGN_KEY", "SIGN_ARGS", "LDAI_SIGN", "LDAI_SIGN_KEY",
   "LDAI_SIGN_ARGS", "APPIMAGETOOL_SIGN_PASSPHRASE", "APPIMAGETOOL_FORCE_SIGN",
-  "TAURI_SIGNING_RPM_KEY", "TAURI_SIGNING_RPM_KEY_PASSPHRASE"
+  "TAURI_SIGNING_RPM_KEY", "TAURI_SIGNING_RPM_KEY_PASSPHRASE",
+  # Updates, on every system. The last three are the names of Tauri 1, which
+  # the signer still reads.
+  "TAURI_SIGNING_PRIVATE_KEY", "TAURI_SIGNING_PRIVATE_KEY_PATH",
+  "TAURI_SIGNING_PRIVATE_KEY_PASSWORD", "TAURI_PRIVATE_KEY",
+  "TAURI_PRIVATE_KEY_PATH", "TAURI_PRIVATE_KEY_PASSWORD"
 )
 
 # The variables whose values must never be shown. The last is for a
@@ -28,7 +33,9 @@ SECRET_ENV_VARS <- c(
   "APPLE_APP_SPECIFIC_PASSWORD", "CSC_LINK", "CSC_KEY_PASSWORD",
   "WIN_CSC_LINK", "WIN_CSC_KEY_PASSWORD", "SHINYTAURI_SIGN_PASSWORD",
   "APPIMAGETOOL_SIGN_PASSPHRASE", "TAURI_SIGNING_RPM_KEY",
-  "TAURI_SIGNING_RPM_KEY_PASSPHRASE", "AZURE_CLIENT_SECRET"
+  "TAURI_SIGNING_RPM_KEY_PASSPHRASE", "TAURI_SIGNING_PRIVATE_KEY",
+  "TAURI_SIGNING_PRIVATE_KEY_PASSWORD", "TAURI_PRIVATE_KEY",
+  "TAURI_PRIVATE_KEY_PASSWORD", "AZURE_CLIENT_SECRET"
 )
 
 #' Environment for the Tauri CLI
@@ -68,13 +75,16 @@ tauri_cli_env <- function(rust_env = NULL, values = character()) {
 #' Hide the secrets in a text
 #'
 #' @param text Character vector, such as the output of a failed command.
-#' @return `text` with each value of `SECRET_ENV_VARS` in this session's
-#'   environment replaced by `****`.
+#' @param env Named character vector or `NULL`. The environment the command
+#'   ran in, whose secrets can differ from the session's: a key that the
+#'   session names by its path, for one.
+#' @return `text` with each value of `SECRET_ENV_VARS`, in this session's
+#'   environment or in `env`, replaced by `****`.
 #' @keywords internal
-mask_secrets <- function(text) {
-  values <- Sys.getenv(SECRET_ENV_VARS)
-  # A certificate can be given as a path, which a message may show.
-  is_path <- grepl("CSC_LINK|APPLE_CERTIFICATE$", names(values)) &
+mask_secrets <- function(text, env = NULL) {
+  values <- c(Sys.getenv(SECRET_ENV_VARS), env[names(env) %in% SECRET_ENV_VARS])
+  # A certificate or a key can be given as a path, which a message may show.
+  is_path <- grepl("CSC_LINK|APPLE_CERTIFICATE$|PRIVATE_KEY$", names(values)) &
     vapply(values, names_a_file, logical(1))
   values <- unname(values[!is_path])
   # Output is often shown line by line, so hide each line of a long key too.

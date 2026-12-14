@@ -92,7 +92,8 @@ copy_app_files <- function(app_dir, output_dir, app_type,
 #' the server port, the window size, the shutdown timeout, the log settings,
 #' which [check_log_settings()] checks first, and the menu, tray and About
 #' settings from [check_shell_settings()]. An app with no About text gets no
-#' `about` member. The version is the one Tauri reads (see
+#' `about` member, and one without updates no `updates` member, which is what
+#' keeps its updater off. The version is the one Tauri reads (see
 #' [tauri_app_version()]). Creates the `resources/` folder when it is missing.
 #'
 #' @param output_dir Character. The generated Tauri project directory.
@@ -121,6 +122,13 @@ write_shinytauri_json <- function(output_dir, vars, platform = NULL) {
   )
   # jsonlite writes an empty list as [], not as an object.
   if (length(shell$about) > 0) settings$about <- shell$about
+  if (vars$updates_enabled) {
+    settings$updates <- list(
+      check_on_startup = isTRUE(vars$check_on_startup),
+      auto_download = isTRUE(vars$auto_download),
+      auto_install = isTRUE(vars$auto_install)
+    )
+  }
 
   resources <- fs::path(output_dir, "resources")
   fs::dir_create(resources)

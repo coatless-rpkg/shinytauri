@@ -115,9 +115,34 @@ on Windows, and an AppImage on Linux. \code{build.formats} in \code{config} adds
 system are skipped. They are copied into
 \verb{<output_dir>/dist}, or, for several architectures, into
 \verb{<output_dir>/dist/<Rust target>}, such as \code{dist/x86_64-apple-darwin}.
-\item Without automatic updates: \code{updates.enabled} warns, and the app is built
-without them.
+\item With \code{updates.enabled}, the files of an update too. See the section on
+updates.
 }
+}
+
+\section{Updates}{
+
+With \code{updates.enabled} in \code{config} (see \code{\link[=enable_auto_updates]{enable_auto_updates()}}) the app
+looks for updates, and the build also leaves in \code{dist}
+\itemize{
+\item the update file: the app as \verb{<slug>_<version>_darwin-<arch>.app.tar.gz} on
+macOS, and on Windows and Linux the installers themselves, which get such
+names too;
+\item its signature, in a \code{.sig} file beside it;
+\item \code{latest.json}, in which the installed apps find the new version. For a
+release for several systems, join those of each build with
+\code{\link[=merge_latest_json]{merge_latest_json()}}.
+}
+
+Such a build needs the key pair from \code{\link[=generate_update_keys]{generate_update_keys()}}: the public
+key in \code{updates.pubkey}, and the private key and its password in the
+environment variables \code{TAURI_SIGNING_PRIVATE_KEY} and
+\code{TAURI_SIGNING_PRIVATE_KEY_PASSWORD}. It stops before it writes anything when
+a key is missing (class \code{shinytauri_update_pubkey_missing} or
+\code{shinytauri_update_key_missing}), when the key cannot sign
+(\code{shinytauri_update_key_refused}), and when the two are not a pair
+(\code{shinytauri_update_key_mismatch}). The key is never written into the
+project.
 }
 
 \section{Code signing}{

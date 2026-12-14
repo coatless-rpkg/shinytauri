@@ -153,6 +153,7 @@ wizard <- function(appdir) {
       if (nzchar(owner) && nzchar(repo)) {
         updates_config$github <- list(owner = owner, repo = repo)
       }
+      alert_missing_update_key()
     }
   }
 

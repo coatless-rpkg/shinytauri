@@ -591,7 +591,8 @@ build_multi_app <- function(apps_dir, output_dir, app_name,
   # The Tauri tail a single app's build runs too.
   build_for_platforms(output_dir, platform, arch, signing = front$signing,
                       config = config, verbose = verbose,
-                      identity = identity, cli = cli, icon = icon)
+                      identity = identity, cli = cli, icon = icon,
+                      update_env = front$update_env)
 
   # Validate the assembled build output (mirrors the single-app pipeline).
   validate_build_output(output_dir, build_bundles(platform, config))

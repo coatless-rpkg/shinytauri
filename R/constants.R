@@ -192,6 +192,7 @@ SHINYTAURI_DEFAULTS <- list(
     check_on_startup = TRUE,
     auto_download = FALSE,
     auto_install = FALSE,
+    pubkey = NULL,  # text of the public key, or the path of its .pub file
     github = list(
       owner = NULL,
       repo = NULL,

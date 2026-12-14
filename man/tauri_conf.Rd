@@ -64,6 +64,10 @@ microphone unless \code{entitlements.plist} allows them. Tauri adds the
 \code{Info.plist} beside it, which has the texts that macOS shows when it asks
 the user about them.
 
+With updates on, Tauri also makes and signs the update files
+(\code{createUpdaterArtifacts}), and the app reads the updater's settings from
+\code{plugins.updater} (\code{\link[=updater_conf]{updater_conf()}}).
+
 With \code{menu.show_dev_tools} set to true, \code{build.features} selects the
 wrapper crate's \code{devtools} feature, so the app is built with DevTools, and
 with \code{tray.enabled} set to true its \code{tray} feature.

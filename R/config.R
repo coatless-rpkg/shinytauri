@@ -1155,19 +1155,23 @@ rust:
 #   help_url: null
 
 # Auto-update configuration
-# Enables automatic app updates via GitHub Releases or any static HTTP server
+# Enables automatic app updates via GitHub Releases or any static HTTP server.
+# A build needs a key pair from generate_update_keys(). The private key never
+# goes in this file. Set environment variables instead:
+#   TAURI_SIGNING_PRIVATE_KEY (its text or path), TAURI_SIGNING_PRIVATE_KEY_PASSWORD
 # updates:
 #   enabled: false
 #   provider: "github"      # "github" or "generic" (S3 is planned)
 #   check_on_startup: true
 #   auto_download: false
-#   auto_install: false
+#   auto_install: false     # Install a downloaded update when the app quits
+#   pubkey: null            # The public key\'s text, or its .pub file relative to this one
 #   github:
 #     owner: null           # GitHub username/organization
-#     repo: null            # Repository name
-#     private: false
+#     repo: null            # Repository name, of a public repository
+#     private: false        # true stops a build: the app cannot sign in
 #   generic:
-#     url: null             # https:// folder holding latest.yml and the installers
+#     url: null             # https:// folder holding latest.json and the update files
 
 # Preloader configuration
 # Shown after the splash, while the runtime emits status events
