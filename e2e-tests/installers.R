@@ -13,7 +13,11 @@
 #                            for the run
 #   --strategy <strategy>    the strategy to build with (default bundled on
 #                            macOS, which also signs its R, and shinylive,
-#                            which needs no R, on Windows and Linux)
+#                            which needs no R, on Windows and Linux). A
+#                            bundled app starts without this R's libraries,
+#                            so it must find its packages in its own
+#   --app <dir>              the app to build (default e2e-tests/r-min), such
+#                            as e2e-tests/py-min
 #   --out <dir>              where the app's output goes (default
 #                            smoke-out/installers)
 #   --timeout <s>            the limit for each wait (default 300)
@@ -40,9 +44,12 @@ IDENTIFIER <- paste0("com.shinytauri.", TEST_SLUG)
 os <- detect_current_platform()
 opts <- script_args(commandArgs(trailingOnly = TRUE), list(
   project = "", strategy = if (os == "mac") "bundled" else "shinylive",
+  app = file.path("e2e-tests", "r-min"),
   out = file.path("smoke-out", "installers"), timeout = 300
 ))
 dir.create(opts$out, recursive = TRUE, showWarnings = FALSE)
+# A Python app's log names no R.
+r_app <- file.exists(file.path(opts$app, "app.R"))
 out <- normalizePath(opts$out)
 root <- tempfile("shinytauri-installers-")
 dir.create(root, mode = "0700")
@@ -59,7 +66,7 @@ if (!nzchar(opts$project)) {
       file.path(root, VERSION), VERSION, os, opts$strategy, sign = sign,
       updates = list(provider = "generic", url = "http://127.0.0.1:9/",
                      pubkey = pubkey, check_on_startup = FALSE),
-      env = c(update_key_env(key), signer$env)
+      env = c(update_key_env(key), signer$env), source = opts$app
     )
     list(project = project, signer = signer)
   }
@@ -106,8 +113,8 @@ starts <- function(installer, body = function(copy) NULL) {
     tryCatch({
       explained(copy, install_app)
       try_each(list(body, function(copy) {
-        mark <- start_as(copy, VERSION)
-        if (os == "mac" && opts$strategy == "bundled") {
+        mark <- start_as(copy, VERSION, libraries = opts$strategy != "bundled")
+        if (os == "mac" && opts$strategy == "bundled" && r_app) {
           wait_line(copy, mark, "runtime_found: Found bundled R$")
         }
         show_log(copy, mark)

@@ -117,6 +117,26 @@ test_that("start_as wants the server and then the app's page", {
   expect_error(start_as(copy, "1.1.0"), "Version: 1.*not within")
 })
 
+test_that("only a start with libraries gives the app this R's libraries", {
+  skip_on_os("windows")
+  withr::local_envvar(R_LIBS = NA, R_LIBS_USER = "user-lib", R_LIBS_SITE = "site-lib")
+  copy <- local_app('echo "${R_LIBS-unset}|$R_LIBS_USER|$R_LIBS_SITE"', limit = 60)
+  seen <- function(libraries) {
+    mark <- start_app(copy, libraries = libraries)
+    mark$process$wait(10000)
+    strsplit(utils::tail(readLines(copy$output), 1L), "|", fixed = TRUE)[[1]]
+  }
+  expect_equal(seen(TRUE), c(paste(.libPaths(), collapse = .Platform$path.sep),
+                             "user-lib", "site-lib"))
+  # A bundled app has a library of its own, and must find its packages there.
+  # R reads the other libraries from these three, so each names an empty folder.
+  without <- seen(FALSE)
+  expect_equal(without[[2]], without[[1]])
+  expect_equal(without[[3]], without[[1]])
+  expect_true(dir.exists(without[[1]]))
+  expect_length(list.files(without[[1]], all.files = TRUE, no.. = TRUE), 0L)
+})
+
 test_that("start_as does not wait for an app that has ended", {
   skip_on_os("windows")
   copy <- local_app(c('log "Version: 1.0.0"', "exit 3"), limit = 60)

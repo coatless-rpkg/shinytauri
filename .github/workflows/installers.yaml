@@ -19,6 +19,7 @@ on:
       - "e2e-tests/installed-lib.R"
       - "e2e-tests/installers.R"
       - "e2e-tests/press-button.m"
+      - "e2e-tests/py-min/**"
       - "e2e-tests/r-min/**"
       - "e2e-tests/rpm-fedora.sh"
       - "e2e-tests/smoke-lib.R"
@@ -175,6 +176,19 @@ jobs:
           Rscript e2e-tests/installers.R --project "$BUILDS/1.0.0/tauri-app" \
             --out "$SMOKE_OUT" --timeout 120
 
+      # An installed app is given its folder as \\?\C:\..., which R and
+      # Python could not use. These two apps carry their own R and Python,
+      # and start without the runner's libraries.
+      - name: Install and start an app with its own R, then one with its own Python (Windows)
+        if: runner.os == 'Windows' && !cancelled()
+        run: |
+          status=0
+          Rscript e2e-tests/installers.R --strategy bundled \
+            --out "$SMOKE_OUT/bundled-r" --timeout 300 || status=1
+          Rscript e2e-tests/installers.R --strategy bundled --app e2e-tests/py-min \
+            --out "$SMOKE_OUT/bundled-py" --timeout 300 || status=1
+          exit "$status"
+
       - name: Check the installers of the first version (Linux)
         if: runner.os == 'Linux' && !cancelled()
         run: |
@@ -208,4 +222,5 @@ jobs:
           path: |
             smoke-out/*.out
             smoke-out/*.log
+            smoke-out/bundled-*/*.out
           if-no-files-found: error

@@ -146,18 +146,19 @@ test_formats <- function(os) {
   switch(os, linux = c("deb", "rpm"), win = "msi")
 }
 
-# Builds r-min as `version` into `dest` with export(). `updates` holds
-# arguments for enable_auto_updates(), `env` the variables that sign, and
-# `formats` the installers beyond the system's own.
-# Returns the project's folder.
+# Builds the app in `source`, r-min unless named, as `version` into `dest`
+# with export(). `updates` holds arguments for enable_auto_updates(), `env`
+# the variables that sign, and `formats` the installers beyond the system's
+# own. Returns the project's folder.
 build_test_app <- function(dest, version, os, strategy, updates = NULL,
                            sign = FALSE, env = character(),
-                           formats = test_formats(os)) {
+                           formats = test_formats(os),
+                           source = file.path("e2e-tests", "r-min")) {
   app <- paste0(dest, "-source")
   # A build that failed can have left both.
   unlink(c(app, dest), recursive = TRUE)
   dir.create(app, recursive = TRUE)
-  file.copy(file.path("e2e-tests", "r-min", "app.R"), app)
+  file.copy(list.files(source, full.names = TRUE), app, recursive = TRUE)
   writeLines(enc2utf8(TEST_LICENSE), file.path(app, "LICENSE.txt"), useBytes = TRUE)
   config <- list(
     app = list(name = TEST_NAME, slug = TEST_SLUG, version = version,
@@ -549,13 +550,21 @@ app_output <- function(copy, mark = list(output = 0L)) {
 }
 
 # Starts an installed copy, whose output is added to its file. Returns the
-# mark from before the start, with the process.
-start_app <- function(copy, env = character()) {
+# mark from before the start, with the process. With `libraries`, the app's R
+# finds shiny where this R does, so it installs nothing. An app with its own
+# R has its own library, and must use it: R_LIBS, R_LIBS_USER and
+# R_LIBS_SITE, where R would find this R's packages, name an empty folder.
+start_app <- function(copy, env = character(), libraries = TRUE) {
   mark <- mark_app(copy)
   dir.create(copy$home, showWarnings = FALSE, recursive = TRUE)
-  # The app's R finds shiny where this R does, so it installs nothing.
-  libraries <- paste(.libPaths(), collapse = .Platform$path.sep)
-  env <- c("current", SHINYTAURI_DEBUG = "1", R_LIBS = libraries,
+  libraries <- if (libraries) {
+    c(R_LIBS = paste(.libPaths(), collapse = .Platform$path.sep))
+  } else {
+    empty <- file.path(tempdir(), "no-r-library")
+    dir.create(empty, showWarnings = FALSE)
+    c(R_LIBS = empty, R_LIBS_USER = empty, R_LIBS_SITE = empty)
+  }
+  env <- c("current", SHINYTAURI_DEBUG = "1", libraries,
            if (copy$os != "win") c(HOME = copy$home),
            if (copy$os == "linux") c(APPIMAGE_EXTRACT_AND_RUN = "1"), env)
   mark$process <- processx::process$new(
@@ -591,8 +600,9 @@ wait_line <- function(copy, mark, pattern, alive = function() TRUE) {
 # Starts the copy and waits until it works as `version`: its server is ready,
 # and then the window has loaded the app's page. The server answers without
 # the window, so the first alone would pass for an app that shows nothing.
-start_as <- function(copy, version, env = character()) {
-  mark <- start_app(copy, env)
+# `libraries` is start_app()'s.
+start_as <- function(copy, version, env = character(), libraries = TRUE) {
+  mark <- start_app(copy, env, libraries)
   alive <- function() {
     stop_unless(mark$process$is_alive(), paste(
       "The app ended with status", mark$process$get_exit_status()))
