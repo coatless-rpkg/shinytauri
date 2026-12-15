@@ -682,6 +682,55 @@ check_resource_links <- function(resources_dir) {
   )
 }
 
+#' Stop a Windows build when its installer could not open a resource
+#'
+#' makensis and WiX open each resource by the path that tauri-cli gives
+#' them, `<project>/src-tauri/../resources/<file>`. Neither opens a path of
+#' 260 characters or more, whatever Windows' long path setting. A bundled
+#' Python runtime holds files 145 characters deep in `resources`, so a project
+#' folder of about 100 characters is enough. Without this check the build
+#' would fail only after Rust had compiled the app, with one line from
+#' makensis.
+#'
+#' tauri-cli runs in the folder that processx gives it, which
+#' [normalizePath()] has made absolute, on Windows with long names for short
+#' ones and links followed, so the check measures that form too.
+#'
+#' @param project_dir Character. The Tauri project directory.
+#' @param limit Integer. The longest path the installer builders open:
+#'   Windows' `MAX_PATH`, 260, less the character that ends the string.
+#' @return `TRUE`, invisibly, when every path fits. Otherwise stops with
+#'   class `shinytauri_windows_path_too_long`. Its `paths` field holds the
+#'   paths that are too long, longest first. Its `room` field is the length of
+#'   the longest project folder path that fits them all.
+#' @keywords internal
+check_windows_path_lengths <- function(project_dir, limit = 259L) {
+  project <- normalizePath(project_dir, winslash = "/", mustWork = TRUE)
+  prefix <- file.path(project, "src-tauri", "..", "resources", "")
+  files <- list.files(fs::path(project, "resources"), recursive = TRUE,
+                      all.files = TRUE, no.. = TRUE)
+  paths <- paste0(prefix, files)
+  long <- paths[nchar(paths) > limit]
+  if (length(long) == 0) {
+    return(invisible(TRUE))
+  }
+  long <- long[order(nchar(long), decreasing = TRUE)]
+  longest <- long[[1]]
+  room <- limit - (nchar(longest) - nchar(project))
+  # No folder is shorter than one such as C:/a, of 4 characters.
+  advice <- if (room >= 4) {
+    c("i" = "The project folder {.path {project}} is {nchar(project)} characters long.",
+      "i" = "Build in a folder whose path is at most {room} characters long, then build again.")
+  } else {
+    c("i" = "These files are too long for any folder. Shorten their names or the names of the folders that hold them, then build again.")
+  }
+  cli::cli_abort(c(
+    "The Windows installer cannot open a file whose path is {limit + 1} characters or longer.",
+    "x" = "{length(long)} file{?s} in the app's resources {?is/are} too long. The longest is {nchar(longest)} characters: {.path {longest}}",
+    advice
+  ), class = "shinytauri_windows_path_too_long", paths = long, room = room)
+}
+
 #' Stop with a list of links
 #'
 #' @param header Character. The first line, plain text: cli reads it as a

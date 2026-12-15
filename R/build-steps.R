@@ -12,6 +12,9 @@
 #' that tauri-build leaves in the shared target folder is deleted before and
 #' after each build ([clear_resource_copy()]).
 #'
+#' A build that makes a Windows installer first checks that the installer can
+#' open every file in `resources/` ([check_windows_path_lengths()]).
+#'
 #' A signed macOS build signs the programs and libraries in `resources/` first
 #' ([sign_macos_files()]), and has each built app checked
 #' ([check_macos_app()]).
@@ -45,6 +48,9 @@ build_for_platforms <- function(output_dir, platform, arch, signing = NULL,
                          fs::path(output_dir, "src-tauri", "shinytauri-build.json"),
                          auto_unbox = TRUE, null = "null")
     bundles <- build_bundles(platform, config)
+    if (any(c("nsis", "msi") %in% bundles)) {
+      check_windows_path_lengths(output_dir)
+    }
     write_tauri_conf(output_dir, tauri_conf(identity$product_name, identity$app_slug,
                                             identity$version, identity$identifier,
                                             config, bundles, signing$conf))

@@ -59,6 +59,9 @@ that tauri-build leaves in the shared target folder is deleted before and
 after each build (\code{\link[=clear_resource_copy]{clear_resource_copy()}}).
 }
 \details{
+A build that makes a Windows installer first checks that the installer can
+open every file in \verb{resources/} (\code{\link[=check_windows_path_lengths]{check_windows_path_lengths()}}).
+
 A signed macOS build signs the programs and libraries in \verb{resources/} first
 (\code{\link[=sign_macos_files]{sign_macos_files()}}), and has each built app checked
 (\code{\link[=check_macos_app]{check_macos_app()}}).
