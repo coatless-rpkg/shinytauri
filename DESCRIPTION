@@ -51,5 +51,6 @@ SystemRequirements: Rust (>= 1.94.0) and Cargo, only to build an
     patchelf on Linux
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
+Config/Needs/website: brand.yml
 Config/testthat/edition: 3
 Config/roxygen2/version: 8.1.1
