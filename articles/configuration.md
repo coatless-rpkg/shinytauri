@@ -517,7 +517,8 @@ and `icons.win` the Windows icon only if it is an `.ico` file. If the
 chosen file does not exist,
 [`export()`](https://r-pkg.thecoatlessprofessor.com/shinytauri/reference/export.md)
 stops with an error that names the key and the path it checked. When no
-icon is set at all, the build uses a default icon.
+icon is set at all, the build uses a default icon. On Windows, the
+installer and its uninstaller show the app icon too.
 
 > **Creating icons**
 >

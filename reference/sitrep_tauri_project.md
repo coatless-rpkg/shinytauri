@@ -107,7 +107,7 @@ sitrep_tauri_project()
 sitrep_tauri_project(tempdir())
 #> 
 #> ── Project Report ──────────────────────────────────────────────────────────────
-#> ℹ Checking directory: /tmp/RtmpKTEPAP
+#> ℹ Checking directory: /tmp/RtmpXt0f9n
 #> ✖ Neither src-tauri/tauri.conf.json nor resources/shinytauri.json found
 #> ℹ This does not appear to be a shinytauri project
 #> ! Found 1 issue
