@@ -17,9 +17,9 @@ container.volumes appear under the names you choose, such as /data.
 Linux and R or Python come from the
 image.](../reference/figures/container-anatomy-dark.svg)
 
-What passes between the computer and the container.
+The connections between the computer and the container.
 
-## When to reach for a container
+## Good uses for a container
 
 Pick the container strategy when any of these are true:
 
@@ -69,8 +69,8 @@ image if it is missing or out of date; start the container with a copy
 of your app; wait for Shiny, 3 minutes at most. Quitting the app removes
 the container.](../reference/figures/container-launch-flow-dark.svg)
 
-The start of a container app. The image is built or pulled only when it
-is missing or out of date.
+The start of a container app. Only a missing or outdated image is built
+or pulled.
 
 Step by step:
 
@@ -165,24 +165,24 @@ docker image prune
 `docker image prune` removes the images that have no name. With Podman,
 run the same commands with `podman` in place of `docker`.
 
-## Where the image comes from
+## Sources of the image
 
 There are three paths. The first two are generated automatically; the
 third is for when you need more than the built-ins offer.
 
 ![Three lines lead to the container. An R app with image: null is built
-on rocker/r-ver when the app first opens. A Python app with image: null
-is built on python:3.14-slim when the app first opens. Your own image,
-such as ghcr.io/org/app, is pulled from your registry when the app
-opens.](../reference/figures/container-image-sources.svg)![Three lines
+on rocker/r-ver at the first start. A Python app with image: null is
+built on python:3.14-slim at the first start. Your own image, such as
+ghcr.io/org/app, is pulled from your registry at the
+start.](../reference/figures/container-image-sources.svg)![Three lines
 lead to the container. An R app with image: null is built on
-rocker/r-ver when the app first opens. A Python app with image: null is
-built on python:3.14-slim when the app first opens. Your own image, such
-as ghcr.io/org/app, is pulled from your registry when the app
-opens.](../reference/figures/container-image-sources-dark.svg)
+rocker/r-ver at the first start. A Python app with image: null is built
+on python:3.14-slim at the first start. Your own image, such as
+ghcr.io/org/app, is pulled from your registry at the
+start.](../reference/figures/container-image-sources-dark.svg)
 
-Where the image comes from, for an R app, a Python app and an image of
-your own.
+The source of the image for an R app, a Python app and an image of your
+own.
 
 ### Built-in R image
 

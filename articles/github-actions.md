@@ -20,7 +20,7 @@ release.](../reference/figures/ci-build-matrix-dark.svg)
 One push builds the app on each system. A version tag also makes a
 release.
 
-## Why automate
+## Benefits
 
 | Without it | With the workflow |
 |----|----|
@@ -287,7 +287,7 @@ others each time it starts. A `bundled` build installs them into the
 app. With the other strategies they are installed on the user’s
 computer.
 
-### What the matrix builds
+### Builds in the matrix
 
 | Name        | Runner           | Builds                                        |
 |-------------|------------------|-----------------------------------------------|
@@ -408,7 +408,7 @@ Add the secrets under **Settings \> Secrets and variables \> Actions**
 in your repository, and set `signing.sign: true` in `_shinytauri.yml`.
 The workflow passes these on to the build:
 
-| Secret | What it holds |
+| Secret | Content |
 |----|----|
 | `CSC_LINK`, `CSC_KEY_PASSWORD` | The macOS certificate, a `.p12` file as base64 text, and its password |
 | `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID` | The account for notarization |

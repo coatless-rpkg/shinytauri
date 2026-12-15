@@ -5,30 +5,30 @@ A `_shinytauri.yml` file keeps your build settings next to your app.
 reads it automatically, so the function call stays short and the details
 live in version control where the rest of the project already does.
 
-![What each section of \_shinytauri.yml changes. What goes into the app,
-drawn as a parcel: dependencies are the packages, build is R or Python
-and the systems, app is the name and version on the label, icon and
-icons the picture on it, apps several apps in one, container the image
-to run in, rust the compiler, signing the seal, and installer the kinds
-of file. What people see, drawn as a screen: menu is the menu bar,
+![The sections of \_shinytauri.yml and the parts of the app they change.
+App contents, drawn as a parcel: dependencies are the packages, build is
+R or Python and the systems, app is the name and version on the label,
+icon and icons the picture on it, apps several apps in one, container
+the image to run in, rust the compiler, signing the seal, and installer
+the kinds of file. On screen, drawn as a monitor: menu is the menu bar,
 splash the first screen, preloader the progress screen, lifecycle the
-questions and waiting times, tray the icon beside the clock, window the
+prompts and time limits, tray the icon beside the clock, window the
 size, updates the offer of a new version, logging the log files, and
-server the port.](../reference/figures/config-overview.svg)![What each
-section of \_shinytauri.yml changes. What goes into the app, drawn as a
-parcel: dependencies are the packages, build is R or Python and the
-systems, app is the name and version on the label, icon and icons the
-picture on it, apps several apps in one, container the image to run in,
-rust the compiler, signing the seal, and installer the kinds of file.
-What people see, drawn as a screen: menu is the menu bar, splash the
-first screen, preloader the progress screen, lifecycle the questions and
-waiting times, tray the icon beside the clock, window the size, updates
-the offer of a new version, logging the log files, and server the
-port.](../reference/figures/config-overview-dark.svg)
+server the port.](../reference/figures/config-overview.svg)![The
+sections of \_shinytauri.yml and the parts of the app they change. App
+contents, drawn as a parcel: dependencies are the packages, build is R
+or Python and the systems, app is the name and version on the label,
+icon and icons the picture on it, apps several apps in one, container
+the image to run in, rust the compiler, signing the seal, and installer
+the kinds of file. On screen, drawn as a monitor: menu is the menu bar,
+splash the first screen, preloader the progress screen, lifecycle the
+prompts and time limits, tray the icon beside the clock, window the
+size, updates the offer of a new version, logging the log files, and
+server the port.](../reference/figures/config-overview-dark.svg)
 
-What each section of `_shinytauri.yml` changes.
+The sections of `_shinytauri.yml` and the parts of the app they change.
 
-## Why use one
+## Benefits
 
 Compare a fully specified call:
 
@@ -262,7 +262,7 @@ installer:
 #     path: "./apps/admin"
 ```
 
-> **How values get resolved**
+> **Order of precedence**
 >
 > When
 > [`export()`](https://r-pkg.thecoatlessprofessor.com/shinytauri/reference/export.md)
@@ -1267,7 +1267,7 @@ apps:
     description: "User management"
 ```
 
-## What happens when a value is invalid
+## Invalid values
 
 shinytauri validates values on read and degrades gracefully rather than
 aborting the build:

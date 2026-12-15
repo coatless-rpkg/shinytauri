@@ -20,7 +20,7 @@ files. Your user's app, version 1.0.0, finds them, asks, downloads the
 update, checks it with the public key in the app, and restarts as
 1.1.0.](../reference/figures/update-flow-dark.svg)
 
-How a new version reaches the people who have the old one.
+The path of a new version to the installed apps.
 
 ## Quick start
 
@@ -92,7 +92,7 @@ Signing](https://r-pkg.thecoatlessprofessor.com/shinytauri/articles/code-signing
 
 ## Pick a publish host
 
-| Provider | Where the files are | What it needs |
+| Provider | Location of the files | Requirement |
 |----|----|----|
 | `"github"` | The releases of a GitHub repository | The repository must be public |
 | `"generic"` | A folder on any web server | An `https://` address |
@@ -103,7 +103,7 @@ everyone who has the app could take that token out. If your code is
 private, publish the releases in a second, public repository, or use
 `"generic"`.
 
-## What a build makes
+## Build output
 
 With updates on, `dist` holds three more kinds of files beside the
 installers:
@@ -181,7 +181,7 @@ backslash or a space. An `http://` address gives a warning, unless the
 host is `localhost` or `127.0.0.1`. The address goes into the app, so
 people who have the app go on asking there: do not give it up.
 
-## What the user sees
+## The user’s view
 
 1.  Three seconds after the window opens, the app looks for an update.
     It says nothing unless it finds one.
@@ -199,7 +199,7 @@ when the app is up to date or the check failed.
 If an update cannot be installed, the app says so and goes on with the
 version that it has.
 
-### When the system asks for a password
+### Updates that need a password
 
 Most installs update without one. These ask for an administrator:
 
@@ -211,7 +211,7 @@ Most installs update without one. These ask for an administrator:
 | Linux AppImage | Never: the app replaces its own file and keeps the file’s name, so the user must be able to write to that folder |
 | Linux `deb` or `rpm` | Always |
 
-### Which copies update
+### Copies that can update
 
 On macOS the app must be a copy that the user moved out of the disk
 image, into Applications or another folder. On Linux it must be an
@@ -238,7 +238,7 @@ updates:
     url: "https://updates.example.com/my-app/"
 ```
 
-| Setting | Default | What it does |
+| Setting | Default | Description |
 |----|----|----|
 | `check_on_startup` | `true` | Looks for an update when the app starts. With `false`, only Help \> Check for Updates does, so keep the menu on |
 | `auto_download` | `false` | Downloads an update without asking, then offers the restart |
@@ -346,11 +346,11 @@ disable_auto_updates("my-app")
 This is for the next build. Copies that people have go on looking for
 updates.
 
-## When something fails
+## Troubleshooting
 
 ### The build stops
 
-| You see | What to do |
+| Message | Solution |
 |----|----|
 | `Automatic updates need a key pair that signs them, and updates.pubkey is not set.` | Make the keys, and set the public one |
 | `Automatic updates need the private key that signs them.` | Set `TAURI_SIGNING_PRIVATE_KEY` |

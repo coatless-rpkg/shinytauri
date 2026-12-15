@@ -12,17 +12,17 @@ With `bundled`, the R or Python inside the app is signed too.
 ![A line from a certificate to the user. The certificate comes from
 Apple or an authority, or is your own GnuPG key. export(sign = TRUE)
 signs the app with it. On macOS only, Apple then notarizes the app. The
-user's system checks the signature when the app
+user's system checks the signature as the app
 opens.](../reference/figures/signing-chain.svg)![A line from a
 certificate to the user. The certificate comes from Apple or an
 authority, or is your own GnuPG key. export(sign = TRUE) signs the app
 with it. On macOS only, Apple then notarizes the app. The user's system
-checks the signature when the app
+checks the signature as the app
 opens.](../reference/figures/signing-chain-dark.svg)
 
 From a certificate to an app that the user’s system accepts.
 
-## When signing matters
+## The need for signing
 
 You need no signature to try an app on your own computer, or to give it
 to a few people who know how to get past the warning. Sign an app that
@@ -107,7 +107,7 @@ in place of the signed one that you asked for. For Linux, see
 
 ## macOS: sign and notarize
 
-**What you need**
+**Requirements**
 
 1.  A membership of the [Apple Developer
     Program](https://developer.apple.com/programs/), which has a yearly
@@ -165,7 +165,7 @@ Without credentials the app is signed and not notarized, and macOS still
 blocks it when it is downloaded. Set `signing.mac.notarize: true` to get
 a warning when that happens.
 
-**What a signed app may do.** It runs under Apple’s hardened runtime. It
+**Rights of a signed app.** It runs under Apple’s hardened runtime. It
 can use the camera and the microphone, when the user allows it, and
 cannot control other apps.
 
@@ -175,7 +175,7 @@ warning, because you did not download it.
 
 ## Windows: sign with a code signing certificate
 
-**What you need:** a code signing certificate, or an account with a
+**Requirements:** a code signing certificate, or an account with a
 signing service, and `signtool.exe` from the Windows SDK.
 
 Since June 2023 the authorities keep the key of a new certificate on a
@@ -186,7 +186,7 @@ and their prices.
 
 Set one of these. shinytauri takes the first that it finds:
 
-| Where the certificate is | What to set |
+| Location of the certificate | Setting |
 |----|----|
 | In the cloud, or anywhere that a program can reach | `signing.win.sign_command`: the command that signs one file, with `%1` for the file |
 | In the Windows certificate store, or on a token that puts it there | `signing.win.certificate_thumbprint`: its SHA-1 hash, in quotes |
@@ -234,7 +234,7 @@ signing:
     gpg_sign: true
 ```
 
-| File | What to set |
+| File | Variables |
 |----|----|
 | AppImage | `GPG_KEY`: the ID of a key in your GnuPG keyring. `APPIMAGETOOL_SIGN_PASSPHRASE`: its passphrase |
 | `rpm` | `TAURI_SIGNING_RPM_KEY`: the text of the private key. `TAURI_SIGNING_RPM_KEY_PASSPHRASE`: its passphrase |
@@ -267,9 +267,9 @@ which `base64 -i certificate.p12` prints on a Mac. See [Building with
 GitHub
 Actions](https://r-pkg.thecoatlessprofessor.com/shinytauri/articles/github-actions.html#signing-in-ci).
 
-## When signing fails
+## Signing errors
 
-| You see | What to do |
+| Message | Solution |
 |----|----|
 | `Signing a macOS build needs a "Developer ID Application" certificate, and the keychain has none.` | Install the certificate, or set `CSC_LINK` and `CSC_KEY_PASSWORD` |
 | `<n> identities in the keychain can sign this build.` | Set `signing.mac.identity` to one of those listed |
@@ -291,7 +291,7 @@ the build.
 A variable that is set but empty counts as not set, as a missing secret
 does in GitHub Actions. Where two names are given, the first wins.
 
-| Variable | System | What it holds |
+| Variable | System | Content |
 |----|----|----|
 | `APPLE_CERTIFICATE`, `CSC_LINK` | macOS | The `.p12` file: a path, or base64 text |
 | `APPLE_CERTIFICATE_PASSWORD`, `CSC_KEY_PASSWORD` | macOS | The password that goes with it |

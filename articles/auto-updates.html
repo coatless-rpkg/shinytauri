@@ -5,9 +5,14 @@
 <meta http-equiv="X-UA-Compatible" content="IE=edge">
 <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
 <title>Automatic Updates • shinytauri</title>
+<!-- favicons --><link rel="icon" type="image/png" sizes="96x96" href="../favicon-96x96.png">
+<link rel="icon" type="”image/svg+xml”" href="../favicon.svg">
+<link rel="apple-touch-icon" sizes="180x180" href="../apple-touch-icon.png">
+<link rel="icon" sizes="any" href="../favicon.ico">
+<link rel="manifest" href="../site.webmanifest">
 <script src="../lightswitch.js"></script><script src="../deps/jquery-3.6.0/jquery-3.6.0.min.js"></script><meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
 <link href="../deps/bootstrap-5.3.8/bootstrap.min.css" rel="stylesheet">
-<script src="../deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="../deps/Inter-0.5.0/font.css" rel="stylesheet">
+<script src="../deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="../deps/Figtree-0.5.0/font.css" rel="stylesheet">
 <link href="../deps/JetBrains_Mono-0.5.0/font.css" rel="stylesheet">
 <link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
@@ -107,8 +112,8 @@
       build();
     }
   })();
-  </script><!-- pkgdown --><script src="../pkgdown.js"></script><link href="../extra.css" rel="stylesheet">
-<script src="../extra.js"></script><meta property="og:title" content="Automatic Updates">
+  </script><!-- pkgdown --><script src="../pkgdown.js"></script><script src="../extra.js"></script><meta property="og:title" content="Automatic Updates">
+<meta property="og:image" content="https://r-pkg.thecoatlessprofessor.com/shinytauri/logo.svg">
 </head>
 <body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
@@ -176,8 +181,7 @@
 </nav><div class="container template-quarto">
 <div class="row">
   <main id="main" class="col-md-9"><div class="page-header">
-
-      <h1>Automatic Updates</h1>
+      <img src="../logo.svg" class="logo" alt=""><h1>Automatic Updates</h1>
 
 
 
@@ -194,7 +198,7 @@
     <p>An app can look for a newer version of itself, download it, and install it. You sign each version with a private key and publish it on GitHub or on a web server. The app accepts only files that were signed with that key.</p>
 <p>This works for R and Python apps, with every <a href="runtime-strategies.html">strategy</a>, on macOS, Windows and Linux.</p>
 <figure><img class="only-light" src="../reference/figures/update-flow.svg" alt="Two lines that meet. You build version 1.1.0, signed with your private key, and publish it on GitHub or a web server as latest.json and the update files. Your user's app, version 1.0.0, finds them, asks, downloads the update, checks it with the public key in the app, and restarts as 1.1.0." style="width: 100%;"><img class="only-dark" src="../reference/figures/update-flow-dark.svg" alt="Two lines that meet. You build version 1.1.0, signed with your private key, and publish it on GitHub or a web server as latest.json and the update files. Your user's app, version 1.0.0, finds them, asks, downloads the update, checks it with the public key in the app, and restarts as 1.1.0." style="width: 100%;"><figcaption>
-How a new version reaches the people who have the old one.
+The path of a new version to the installed apps.
 </figcaption></figure><section class="level2"><h2 id="quick-start">Quick start<a class="anchor" aria-label="anchor" href="#quick-start"></a>
 </h2>
 <ol type="1">
@@ -251,8 +255,8 @@ How a new version reaches the people who have the old one.
 </colgroup>
 <thead><tr class="header">
 <th>Provider</th>
-<th>Where the files are</th>
-<th>What it needs</th>
+<th>Location of the files</th>
+<th>Requirement</th>
 </tr></thead>
 <tbody>
 <tr class="odd">
@@ -268,7 +272,7 @@ How a new version reaches the people who have the old one.
 </tbody>
 </table>
 <p>An S3 bucket and a private GitHub repository are not supported, and stop the build. An app would need a token to read a private repository, and everyone who has the app could take that token out. If your code is private, publish the releases in a second, public repository, or use <code>"generic"</code>.</p>
-</section><section class="level2"><h2 id="what-a-build-makes">What a build makes<a class="anchor" aria-label="anchor" href="#what-a-build-makes"></a>
+</section><section class="level2"><h2 id="build-output">Build output<a class="anchor" aria-label="anchor" href="#build-output"></a>
 </h2>
 <p>With updates on, <code>dist</code> holds three more kinds of files beside the installers:</p>
 <table class="table caption-top">
@@ -278,7 +282,7 @@ How a new version reaches the people who have the old one.
 </colgroup>
 <thead><tr class="header">
 <th>File</th>
-<th>What it is</th>
+<th>Description</th>
 </tr></thead>
 <tbody>
 <tr class="odd">
@@ -347,7 +351,7 @@ How a new version reaches the people who have the old one.
 </div>
 <p>Upload the update files to that folder, and <code>latest.json</code> last, so that no app reads about a file that is not there yet.</p>
 <p>The address is that of a folder, without <code>?</code> or <code>#</code>, and without a backslash or a space. An <code>http://</code> address gives a warning, unless the host is <code>localhost</code> or <code>127.0.0.1</code>. The address goes into the app, so people who have the app go on asking there: do not give it up.</p>
-</section><section class="level2"><h2 id="what-the-user-sees">What the user sees<a class="anchor" aria-label="anchor" href="#what-the-user-sees"></a>
+</section><section class="level2"><h2 id="the-users-view">The user’s view<a class="anchor" aria-label="anchor" href="#the-users-view"></a>
 </h2>
 <ol type="1">
 <li>Three seconds after the window opens, the app looks for an update. It says nothing unless it finds one.</li>
@@ -361,7 +365,7 @@ How a new version reaches the people who have the old one.
 </ol>
 <p>Help &gt; Check for Updates looks at any time, and always answers, also when the app is up to date or the check failed.</p>
 <p>If an update cannot be installed, the app says so and goes on with the version that it has.</p>
-<section class="level3"><h3 id="when-the-system-asks-for-a-password">When the system asks for a password<a class="anchor" aria-label="anchor" href="#when-the-system-asks-for-a-password"></a>
+<section class="level3"><h3 id="updates-that-need-a-password">Updates that need a password<a class="anchor" aria-label="anchor" href="#updates-that-need-a-password"></a>
 </h3>
 <p>Most installs update without one. These ask for an administrator:</p>
 <table class="table caption-top">
@@ -400,7 +404,7 @@ How a new version reaches the people who have the old one.
 <td>Always</td>
 </tr>
 </tbody>
-</table></section><section class="level3"><h3 id="which-copies-update">Which copies update<a class="anchor" aria-label="anchor" href="#which-copies-update"></a>
+</table></section><section class="level3"><h3 id="copies-that-can-update">Copies that can update<a class="anchor" aria-label="anchor" href="#copies-that-can-update"></a>
 </h3>
 <p>On macOS the app must be a copy that the user moved out of the disk image, into Applications or another folder. On Linux it must be an AppImage or an installed <code>deb</code> or <code>rpm</code>. In any other copy, and in one that runs from a build folder, Help &gt; Check for Updates says <strong>Updates work only in the installed app</strong>.</p>
 </section></section><section class="level2"><h2 id="configuration">Configuration<a class="anchor" aria-label="anchor" href="#configuration"></a>
@@ -428,7 +432,7 @@ How a new version reaches the people who have the old one.
 <thead><tr class="header">
 <th>Setting</th>
 <th>Default</th>
-<th>What it does</th>
+<th>Description</th>
 </tr></thead>
 <tbody>
 <tr class="odd">
@@ -509,7 +513,7 @@ How a new version reaches the people who have the old one.
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/disable_auto_updates.html">disable_auto_updates</a></span><span class="op">(</span><span class="st">"my-app"</span><span class="op">)</span></span></code></pre></div>
 </div>
 <p>This is for the next build. Copies that people have go on looking for updates.</p>
-</section><section class="level2"><h2 id="when-something-fails">When something fails<a class="anchor" aria-label="anchor" href="#when-something-fails"></a>
+</section><section class="level2"><h2 id="troubleshooting">Troubleshooting<a class="anchor" aria-label="anchor" href="#troubleshooting"></a>
 </h2>
 <section class="level3"><h3 id="the-build-stops">The build stops<a class="anchor" aria-label="anchor" href="#the-build-stops"></a>
 </h3>
@@ -519,8 +523,8 @@ How a new version reaches the people who have the old one.
 <col style="width: 57%">
 </colgroup>
 <thead><tr class="header">
-<th>You see</th>
-<th>What to do</th>
+<th>Message</th>
+<th>Solution</th>
 </tr></thead>
 <tbody>
 <tr class="odd">

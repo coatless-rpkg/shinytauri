@@ -53,3 +53,8 @@ A failed msi gets the hint of
 A build whose AppImage could not be packed runs once more with
 `--verbose`. Packing can fail by chance, and Tauri gives the messages of
 `linuxdeploy`, the tool that packs, only with that option.
+
+A build whose disk image could not be made runs once more too. macOS can
+keep a new disk image busy, for example while it scans it, for longer
+than Tauri's script waits. The second run uses another name and another
+place to mount, so the image that the first one left does not matter.

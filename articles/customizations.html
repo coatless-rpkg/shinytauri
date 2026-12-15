@@ -5,9 +5,14 @@
 <meta http-equiv="X-UA-Compatible" content="IE=edge">
 <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
 <title>Customizations • shinytauri</title>
+<!-- favicons --><link rel="icon" type="image/png" sizes="96x96" href="../favicon-96x96.png">
+<link rel="icon" type="”image/svg+xml”" href="../favicon.svg">
+<link rel="apple-touch-icon" sizes="180x180" href="../apple-touch-icon.png">
+<link rel="icon" sizes="any" href="../favicon.ico">
+<link rel="manifest" href="../site.webmanifest">
 <script src="../lightswitch.js"></script><script src="../deps/jquery-3.6.0/jquery-3.6.0.min.js"></script><meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
 <link href="../deps/bootstrap-5.3.8/bootstrap.min.css" rel="stylesheet">
-<script src="../deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="../deps/Inter-0.5.0/font.css" rel="stylesheet">
+<script src="../deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="../deps/Figtree-0.5.0/font.css" rel="stylesheet">
 <link href="../deps/JetBrains_Mono-0.5.0/font.css" rel="stylesheet">
 <link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
@@ -107,8 +112,8 @@
       build();
     }
   })();
-  </script><!-- pkgdown --><script src="../pkgdown.js"></script><link href="../extra.css" rel="stylesheet">
-<script src="../extra.js"></script><meta property="og:title" content="Customizations">
+  </script><!-- pkgdown --><script src="../pkgdown.js"></script><script src="../extra.js"></script><meta property="og:title" content="Customizations">
+<meta property="og:image" content="https://r-pkg.thecoatlessprofessor.com/shinytauri/logo.svg">
 </head>
 <body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
@@ -176,8 +181,7 @@
 </nav><div class="container template-quarto">
 <div class="row">
   <main id="main" class="col-md-9"><div class="page-header">
-
-      <h1>Customizations</h1>
+      <img src="../logo.svg" class="logo" alt=""><h1>Customizations</h1>
 
 
 
@@ -197,7 +201,7 @@
 <p>When the user double-clicks your app, the app’s window opens within a few hundred milliseconds. The runtime behind the Shiny app takes longer than that to come up, especially the first time. The lifecycle window fills the gap with feedback, then hands the same window over to the Shiny app once the runtime is ready.</p>
 <p>This applies to every <a href="runtime-strategies.html">runtime strategy</a>. For native R or Python the runtime is a child process; for shinylive it is WebR or Pyodide booting in the window; for the container strategy it is the engine pulling or building the image and starting the container. Each takes seconds to ready up, and each surfaces its progress through the same lifecycle window.</p>
 <p>It moves through several phases. You configure the first two; the rest are driven automatically by what the runtime is doing.</p>
-<figure><img class="only-light" src="../reference/figures/lifecycle-phases.svg" alt="A line from the startup screen, with your logo and name, over the progress screen to your app, all in the same window. A side track holds a question if one is needed: install packages, or which R? A branch leads to the error screen, with Retry and Quit." style="width: 100%;"><img class="only-dark" src="../reference/figures/lifecycle-phases-dark.svg" alt="A line from the startup screen, with your logo and name, over the progress screen to your app, all in the same window. A side track holds a question if one is needed: install packages, or which R? A branch leads to the error screen, with Retry and Quit." style="width: 100%;"><figcaption>
+<figure><img class="only-light" src="../reference/figures/lifecycle-phases.svg" alt="A line from the startup screen, with your logo and name, over the progress screen to your app, all in the same window. A side track holds a prompt if one is needed: install packages, or choose an R. A branch leads to the error screen, with Retry and Quit." style="width: 100%;"><img class="only-dark" src="../reference/figures/lifecycle-phases-dark.svg" alt="A line from the startup screen, with your logo and name, over the progress screen to your app, all in the same window. A side track holds a prompt if one is needed: install packages, or choose an R. A branch leads to the error screen, with Retry and Quit." style="width: 100%;"><figcaption>
 The screens of one window, from the start to your app.
 </figcaption></figure><table class="table caption-top">
 <colgroup>
@@ -207,33 +211,33 @@ The screens of one window, from the start to your app.
 </colgroup>
 <thead><tr class="header">
 <th>Phase</th>
-<th>Shown when</th>
-<th>What you control</th>
+<th>Shown for</th>
+<th>Settings</th>
 </tr></thead>
 <tbody>
 <tr class="odd">
 <td>Splash</td>
-<td>The app is starting up</td>
+<td>The first moments of a start</td>
 <td>Logo image, loading text, text colour</td>
 </tr>
 <tr class="even">
 <td>Preloader</td>
-<td>The runtime is downloading or starting</td>
+<td>The download or start of the runtime</td>
 <td>Headline message</td>
 </tr>
 <tr class="odd">
 <td>Dependency confirmation</td>
-<td>Missing R or Python packages were found</td>
+<td>Missing R or Python packages</td>
 <td>(automatic UI)</td>
 </tr>
 <tr class="even">
 <td>Runtime picker</td>
-<td>Several R or Python runtimes are installed</td>
+<td>Several installed R or Python runtimes</td>
 <td>(automatic UI)</td>
 </tr>
 <tr class="odd">
 <td>Error</td>
-<td>Anything failed during startup</td>
+<td>Any failure during startup</td>
 <td>(automatic UI with Retry / Quit)</td>
 </tr>
 </tbody>
@@ -241,7 +245,7 @@ The screens of one window, from the start to your app.
 <section class="level3"><h3 id="splash">Splash<a class="anchor" aria-label="anchor" href="#splash"></a>
 </h3>
 <p>The first thing the user sees. By default, the app’s name above an animated pulse bar. The pieces you can change are the loading text, its colour, an optional logo image, and how long the splash lingers:</p>
-<figure><img class="only-light" src="../reference/figures/splash-anatomy.svg" alt="A startup screen with its settings: the logo comes from splash.image, the name from app.name, the text and its colour from splash.text and splash.text_color, and the background from splash.background." style="width: 100%;"><img class="only-dark" src="../reference/figures/splash-anatomy-dark.svg" alt="A startup screen with its settings: the logo comes from splash.image, the name from app.name, the text and its colour from splash.text and splash.text_color, and the background from splash.background." style="width: 100%;"><figcaption>
+<figure><img class="only-light" src="../reference/figures/splash-anatomy.svg" alt="A startup screen with its settings: the logo comes from splash.image, the name from app.name, the text and its color from splash.text and splash.text_color, and the background from splash.background." style="width: 100%;"><img class="only-dark" src="../reference/figures/splash-anatomy-dark.svg" alt="A startup screen with its settings: the logo comes from splash.image, the name from app.name, the text and its color from splash.text and splash.text_color, and the background from splash.background." style="width: 100%;"><figcaption>
 The parts of the startup screen, and the setting for each.
 </figcaption></figure><div class="sourceCode" id="cb1"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="fu">splash</span><span class="kw">:</span></span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">text</span><span class="kw">:</span><span class="at"> </span><span class="st">"Loading dashboard..."</span></span>
@@ -440,7 +444,7 @@ The three styles of the progress screen.
 <thead><tr class="header">
 <th>
 <code>_brand.yml</code> key</th>
-<th>Where it shows</th>
+<th>Use</th>
 </tr></thead>
 <tbody>
 <tr class="odd">
@@ -471,7 +475,7 @@ The three styles of the progress screen.
 <span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">base</span><span class="kw">:</span><span class="at"> Lato</span></span></code></pre></div>
 <p>Colours are hex values, such as <code>"#375a7f"</code>, or colour names, such as <code>darkslategray</code>. A key can also name a colour from <code>color.palette</code>. Anything else is ignored, so a <code>_brand.yml</code> cannot change the screens’ layout.</p>
 <figure><img class="only-light" src="../reference/figures/brand-roles.svg" alt="A dark launcher with the brand values it uses: typography.base.family for the font, color.foreground for the text, color.primary for the app icons and color.background for the window." style="width: 100%;"><img class="only-dark" src="../reference/figures/brand-roles-dark.svg" alt="A dark launcher with the brand values it uses: typography.base.family for the font, color.foreground for the text, color.primary for the app icons and color.background for the window." style="width: 100%;"><figcaption>
-Which value of <code>_brand.yml</code> goes where, on the launcher of a suite.
+The values of <code>_brand.yml</code> on the launcher of a suite.
 </figcaption></figure><section class="level3"><h3 id="bootswatch-themes">Bootswatch themes<a class="anchor" aria-label="anchor" href="#bootswatch-themes"></a>
 </h3>
 <p>If your app uses a Bootswatch theme through bslib, name it in <code>_brand.yml</code> where bslib reads it, and the shell’s screens follow it too:</p>
@@ -481,7 +485,7 @@ Which value of <code>_brand.yml</code> goes where, on the launcher of a suite.
 <span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">theme</span><span class="kw">:</span></span>
 <span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">preset</span><span class="kw">:</span><span class="at"> darkly</span></span></code></pre></div>
 <p>shinytauri reads the theme’s colours and font from bslib when you export, so bslib must be installed on the machine that builds the app. Colours set under <code>color</code> win over the theme’s. If bslib is not installed, or does not know the name, the export says so and leaves the theme out, so the screens use the colours under <code>color</code>, or the default colours when there are none.</p>
-</section><section class="level3"><h3 id="which-setting-wins">Which setting wins<a class="anchor" aria-label="anchor" href="#which-setting-wins"></a>
+</section><section class="level3"><h3 id="order-of-precedence">Order of precedence<a class="anchor" aria-label="anchor" href="#order-of-precedence"></a>
 </h3>
 <ol type="1">
 <li>
@@ -560,11 +564,11 @@ The tray icon, its tooltip and its menu.
 </tr>
 </tbody>
 </table>
-<section class="level3"><h3 id="what-the-buttons-do">What the buttons do<a class="anchor" aria-label="anchor" href="#what-the-buttons-do"></a>
+<section class="level3"><h3 id="minimize-and-close-buttons">Minimize and close buttons<a class="anchor" aria-label="anchor" href="#minimize-and-close-buttons"></a>
 </h3>
 <p>The two toggles route the window’s minimize and close buttons:</p>
-<figure><img class="only-light" src="../reference/figures/tray-buttons.svg" alt="Where the window's buttons lead. Minimize goes to the tray with minimize_to_tray: true, the default, and to the taskbar or Dock with false. Close goes to the tray with close_to_tray: true, and quits the app with false, the default. In the tray the app goes on running." style="width: 100%;"><img class="only-dark" src="../reference/figures/tray-buttons-dark.svg" alt="Where the window's buttons lead. Minimize goes to the tray with minimize_to_tray: true, the default, and to the taskbar or Dock with false. Close goes to the tray with close_to_tray: true, and quits the app with false, the default. In the tray the app goes on running." style="width: 100%;"><figcaption>
-Where the window goes when people minimize or close it.
+<figure><img class="only-light" src="../reference/figures/tray-buttons.svg" alt="The window's buttons and the tray. Minimize goes to the tray with minimize_to_tray: true, the default, and to the taskbar or Dock with false. Close goes to the tray with close_to_tray: true, and quits the app with false, the default. In the tray the app goes on running." style="width: 100%;"><img class="only-dark" src="../reference/figures/tray-buttons-dark.svg" alt="The window's buttons and the tray. Minimize goes to the tray with minimize_to_tray: true, the default, and to the taskbar or Dock with false. Close goes to the tray with close_to_tray: true, and quits the app with false, the default. In the tray the app goes on running." style="width: 100%;"><figcaption>
+The Minimize and Close buttons, with and without the tray.
 </figcaption></figure><table class="table caption-top">
 <colgroup>
 <col style="width: 29%">
@@ -691,7 +695,7 @@ Where the window goes when people minimize or close it.
 </tbody>
 </table>
 <p>Turning the menu off with <code>menu.enabled: false</code> also removes Help &gt; Resource Usage, which is the only way to open that window, and Help &gt; View Logs. On macOS the app keeps its app-name menu (About, Hide, Quit) and an Edit menu so that Cmd+Q, Cmd+C and Cmd+V keep working. On Windows and Linux the window has no menu bar. A suite keeps its Apps menu either way.</p>
-<section class="level3"><h3 id="what-each-template-includes">What each template includes<a class="anchor" aria-label="anchor" href="#what-each-template-includes"></a>
+<section class="level3"><h3 id="template-contents">Template contents<a class="anchor" aria-label="anchor" href="#template-contents"></a>
 </h3>
 <figure><img class="only-light" src="../reference/figures/menu-templates.svg" alt="Two lines past the menus App, File, Edit, View, Window and Help. The default template stops at all of them. The minimal template passes View and Window without a stop, and its Edit menu has only copy and paste commands. The App menu exists only on macOS." style="width: 100%;"><img class="only-dark" src="../reference/figures/menu-templates-dark.svg" alt="Two lines past the menus App, File, Edit, View, Window and Help. The default template stops at all of them. The minimal template passes View and Window without a stop, and its Edit menu has only copy and paste commands. The App menu exists only on macOS." style="width: 100%;"><figcaption>
 The menus of the two templates.

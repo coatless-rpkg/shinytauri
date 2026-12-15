@@ -5,7 +5,7 @@ someone’s computer it can do what that person can do: read their files,
 use the network, start programs. This guide says what shinytauri does
 about that, and what stays with you.
 
-| Part | Who takes care of it |
+| Part | Taken care of by |
 |----|----|
 | The window, and what a page in it may do | shinytauri |
 | The downloads of R, Python, Rust and Tauri | shinytauri |
@@ -83,7 +83,7 @@ shinytauri downloads R, Python, Rust and the Tauri CLI, and checks each
 file against its SHA-256 checksum. A file that does not match is
 refused, and the message shows both checksums.
 
-| Download | When | Without a published checksum |
+| Download | Use | Without a published checksum |
 |----|----|----|
 | Portable R and Python for a build | `bundled` | Warns and goes on |
 | Portable R and Python on the user’s computer | First start of an `auto-download` app | The app notes it in its log and goes on |
@@ -99,7 +99,7 @@ The app downloads over `https://` only.
 R and Python packages come from the repositories and indexes in your
 settings, such as CRAN and PyPI. shinytauri does not check them further.
 
-## Where your app still has to think
+## Your app’s part
 
 ### Inputs are not to be trusted
 
@@ -153,7 +153,7 @@ folder:
 
 Values in `container.env` are written into the app too.
 
-### What your code can see
+### Access by strategy
 
 A credential that belongs to one person has to come from their computer
 when the app starts. What your code can see there depends on the

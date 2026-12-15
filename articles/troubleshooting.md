@@ -8,20 +8,22 @@ Problems come in three phases: before the build, during
 [`export()`](https://r-pkg.thecoatlessprofessor.com/shinytauri/reference/export.md),
 and when the app runs.
 
-![Where to look for a problem. Before the build, sitrep_shinytauri() and
-app_check() find missing Rust, build tools, or R and Python packages.
-During export(), the last lines of the output say that packages were not
-installed or the Tauri build failed. When the app runs, Help, View Logs
-or run_tauri_app() shows why it does not start, crashes, or lacks a
-package.](../reference/figures/troubleshooting-phases.svg)![Where to
-look for a problem. Before the build, sitrep_shinytauri() and
-app_check() find missing Rust, build tools, or R and Python packages.
-During export(), the last lines of the output say that packages were not
-installed or the Tauri build failed. When the app runs, Help, View Logs
-or run_tauri_app() shows why it does not start, crashes, or lacks a
+![The place to look for a problem at each stage. Before the build,
+sitrep_shinytauri() and app_check() find missing Rust, build tools, or R
+and Python packages. During export(), the last lines of the output say
+that packages were not installed or the Tauri build failed. In the
+running app, Help, View Logs or run_tauri_app() shows the reason for a
+failed start, a crash or a missing
+package.](../reference/figures/troubleshooting-phases.svg)![The place to
+look for a problem at each stage. Before the build, sitrep_shinytauri()
+and app_check() find missing Rust, build tools, or R and Python
+packages. During export(), the last lines of the output say that
+packages were not installed or the Tauri build failed. In the running
+app, Help, View Logs or run_tauri_app() shows the reason for a failed
+start, a crash or a missing
 package.](../reference/figures/troubleshooting-phases-dark.svg)
 
-Three moments when something can go wrong, and where to look.
+Three stages of an app, and the place to look for a problem in each.
 
 ## Start with a full report
 
@@ -82,7 +84,7 @@ app_check("my-py-app")     # app.py
 
 Each part of the report is a function of its own.
 
-| Function | What it checks |
+| Function | Checks |
 |----|----|
 | [`sitrep_tauri_system()`](https://r-pkg.thecoatlessprofessor.com/shinytauri/reference/sitrep_tauri_system.md) | R, Rust, the Tauri CLI, Python with its `shinylive` and `shiny` packages, Docker and Podman, and what is in the cache |
 | [`sitrep_tauri_dependencies()`](https://r-pkg.thecoatlessprofessor.com/shinytauri/reference/sitrep_tauri_dependencies.md) | The R packages that shinytauri uses |
@@ -113,7 +115,7 @@ returns a list with `pass`, `errors`, `warnings` and `info`.
 
 ## Before the build
 
-| You see | What to do |
+| Message | Solution |
 |----|----|
 | `Rust is required but not found` | Run [`install_rust()`](https://r-pkg.thecoatlessprofessor.com/shinytauri/reference/install_rust.md). It needs no admin rights |
 | `Rust <version> is too old; 1.94.0 or newer is required` | Run [`install_rust()`](https://r-pkg.thecoatlessprofessor.com/shinytauri/reference/install_rust.md), or `rustup update` when you use rustup |
@@ -208,7 +210,7 @@ add `overwrite = TRUE`, which deletes the folder first.
 
 ### A package is missing
 
-| You see | The app | What to do |
+| Message | App | Solution |
 |----|----|----|
 | `Cannot convert to shinylive: required packages are not installed.` | R, `shinylive` | Run the [`install.packages()`](https://rdrr.io/r/utils/install.packages.html) call in the message. The packages have to be on your computer too |
 | `Failed to install bundled R packages: <names>` | R, `bundled` | Read R’s own error below the message. A package from neither CRAN nor Bioconductor goes into `dependencies.r.repos` or [`local_packages`](https://r-pkg.thecoatlessprofessor.com/shinytauri/articles/configuration.html#local-r-packages) |
@@ -252,11 +254,11 @@ that start with `warning:` do not stop a build.
 The settings are checked before anything is converted, and the keys and
 passwords before anything is compiled. The message names the setting or
 the variable. See [Code
-Signing](https://r-pkg.thecoatlessprofessor.com/shinytauri/articles/code-signing.html#when-signing-fails)
+Signing](https://r-pkg.thecoatlessprofessor.com/shinytauri/articles/code-signing.html#signing-errors)
 and [Automatic
-Updates](https://r-pkg.thecoatlessprofessor.com/shinytauri/articles/auto-updates.html#when-something-fails).
+Updates](https://r-pkg.thecoatlessprofessor.com/shinytauri/articles/auto-updates.html#troubleshooting).
 
-## When the app runs
+## In the running app
 
 Two places show what an app does:
 

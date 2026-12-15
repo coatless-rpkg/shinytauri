@@ -5,9 +5,14 @@
 <meta http-equiv="X-UA-Compatible" content="IE=edge">
 <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
 <title>Getting Started with shinytauri • shinytauri</title>
+<!-- favicons --><link rel="icon" type="image/png" sizes="96x96" href="../favicon-96x96.png">
+<link rel="icon" type="”image/svg+xml”" href="../favicon.svg">
+<link rel="apple-touch-icon" sizes="180x180" href="../apple-touch-icon.png">
+<link rel="icon" sizes="any" href="../favicon.ico">
+<link rel="manifest" href="../site.webmanifest">
 <script src="../lightswitch.js"></script><script src="../deps/jquery-3.6.0/jquery-3.6.0.min.js"></script><meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
 <link href="../deps/bootstrap-5.3.8/bootstrap.min.css" rel="stylesheet">
-<script src="../deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="../deps/Inter-0.5.0/font.css" rel="stylesheet">
+<script src="../deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="../deps/Figtree-0.5.0/font.css" rel="stylesheet">
 <link href="../deps/JetBrains_Mono-0.5.0/font.css" rel="stylesheet">
 <link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
@@ -107,8 +112,8 @@
       build();
     }
   })();
-  </script><!-- pkgdown --><script src="../pkgdown.js"></script><link href="../extra.css" rel="stylesheet">
-<script src="../extra.js"></script><meta property="og:title" content="Getting Started with shinytauri">
+  </script><!-- pkgdown --><script src="../pkgdown.js"></script><script src="../extra.js"></script><meta property="og:title" content="Getting Started with shinytauri">
+<meta property="og:image" content="https://r-pkg.thecoatlessprofessor.com/shinytauri/logo.svg">
 </head>
 <body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
@@ -176,8 +181,7 @@
 </nav><div class="container template-quarto">
 <div class="row">
   <main id="main" class="col-md-9"><div class="page-header">
-
-      <h1>Getting Started with shinytauri</h1>
+      <img src="../logo.svg" class="logo" alt=""><h1>Getting Started with shinytauri</h1>
 
 
 
@@ -192,7 +196,7 @@
 
 
     <p>shinytauri turns a Shiny app, written in R or Python, into a desktop app. You get a file to give to other people. They open it like any other program, and your app runs in its own window. They need no server and no browser. With the default settings they need no R or Python either.</p>
-<figure><img class="only-light" src="../reference/figures/pipeline-overview.svg" alt="The way of a Shiny app to the desktop. A file app.R or app.py goes through export(). What comes out is the same app, in a window of its own, on three computers: from a .dmg on macOS, from an .exe on Windows and from an .AppImage on Linux." style="width: 100%;"><img class="only-dark" src="../reference/figures/pipeline-overview-dark.svg" alt="The way of a Shiny app to the desktop. A file app.R or app.py goes through export(). What comes out is the same app, in a window of its own, on three computers: from a .dmg on macOS, from an .exe on Windows and from an .AppImage on Linux." style="width: 100%;"><figcaption>
+<figure><img class="only-light" src="../reference/figures/pipeline-overview.svg" alt="The path of a Shiny app to the desktop. A file app.R or app.py goes through export(). The result is the same app, in a window of its own, on three computers: from a .dmg on macOS, from an .exe on Windows and from an .AppImage on Linux." style="width: 100%;"><img class="only-dark" src="../reference/figures/pipeline-overview-dark.svg" alt="The path of a Shiny app to the desktop. A file app.R or app.py goes through export(). The result is the same app, in a window of its own, on three computers: from a .dmg on macOS, from an .exe on Windows and from an .AppImage on Linux." style="width: 100%;"><figcaption>
 One call to <code><a href="../reference/export.html">export()</a></code> makes an app file for the system that you are on.
 </figcaption></figure><p>The window comes from <a href="https://tauri.app/" class="external-link">Tauri</a>, which is written in Rust. You do not write any Rust. You do need Rust on your computer, because each app is compiled there.</p>
 <p>Two limits to know before you start:</p>
@@ -220,15 +224,15 @@ One call to <code><a href="../reference/export.html">export()</a></code> makes a
 </section><section class="level2"><h2 id="set-up-the-build-tools">Set up the build tools<a class="anchor" aria-label="anchor" href="#set-up-the-build-tools"></a>
 </h2>
 <p>You need these on the computer where you build. The people who open your app do not.</p>
-<figure><img class="only-light" src="../reference/figures/two-computers.svg" alt="Two shelves. On yours, where you build: R, and Python for a Python app; the build tools of your system; Rust, from install_rust(); and the Tauri CLI, from install_tauri_cli(). On theirs, where the app runs: only your app. There is so much room left that a cat sleeps beside it." style="width: 100%;"><img class="only-dark" src="../reference/figures/two-computers-dark.svg" alt="Two shelves. On yours, where you build: R, and Python for a Python app; the build tools of your system; Rust, from install_rust(); and the Tauri CLI, from install_tauri_cli(). On theirs, where the app runs: only your app. There is so much room left that a cat sleeps beside it." style="width: 100%;"><figcaption>
-What your computer needs to build an app, and what another computer needs to run it with the default settings.
+<figure><img class="only-light" src="../reference/figures/two-computers.svg" alt="Two shelves. On yours, for the build: R, and Python for a Python app; the build tools of your system; Rust, from install_rust(); and the Tauri CLI, from install_tauri_cli(). On theirs, to run the app: only your app. There is so much room left that a cat sleeps beside it." style="width: 100%;"><img class="only-dark" src="../reference/figures/two-computers-dark.svg" alt="Two shelves. On yours, for the build: R, and Python for a Python app; the build tools of your system; Rust, from install_rust(); and the Tauri CLI, from install_tauri_cli(). On theirs, to run the app: only your app. There is so much room left that a cat sleeps beside it." style="width: 100%;"><figcaption>
+The tools on your computer for the build. With the default settings, another computer needs only the app.
 </figcaption></figure><section class="level3"><h3 id="the-tools-of-your-system">1. The tools of your system<a class="anchor" aria-label="anchor" href="#the-tools-of-your-system"></a>
 </h3>
 <p>These may ask for an administrator’s password.</p>
 <table class="table caption-top">
 <thead><tr class="header">
 <th>System</th>
-<th>What to install</th>
+<th>Tools to install</th>
 </tr></thead>
 <tbody>
 <tr class="odd">
@@ -333,7 +337,7 @@ The folder <code>dist</code> after an export on each system.
 <thead><tr class="header">
 <th>System</th>
 <th>File</th>
-<th>What it is</th>
+<th>Description</th>
 </tr></thead>
 <tbody>
 <tr class="odd">
@@ -379,7 +383,7 @@ The folder <code>dist</code> after an export on each system.
 <section class="level3"><h3 id="unsigned-apps">Unsigned apps<a class="anchor" aria-label="anchor" href="#unsigned-apps"></a>
 </h3>
 <p>Without a signature, macOS and Windows warn them the first time. Linux does not. Your own copy opens without a warning, because you did not download it.</p>
-<figure><img class="only-light" src="../reference/figures/os-block-dialogs.svg" alt="How to open an app that is not signed. macOS says that Apple could not verify the app: click Done, then in System Settings, under Privacy and Security, click Open Anyway. Windows says Windows protected your PC: click More info, check the name of the app, and click Run anyway." style="width: 100%;"><img class="only-dark" src="../reference/figures/os-block-dialogs-dark.svg" alt="How to open an app that is not signed. macOS says that Apple could not verify the app: click Done, then in System Settings, under Privacy and Security, click Open Anyway. Windows says Windows protected your PC: click More info, check the name of the app, and click Run anyway." style="width: 100%;"><figcaption>
+<figure><img class="only-light" src="../reference/figures/os-block-dialogs.svg" alt="The way to open an app that is not signed. macOS says that Apple could not verify the app: click Done, then in System Settings, under Privacy and Security, click Open Anyway. Windows says Windows protected your PC: click More info, check the name of the app, and click Run anyway." style="width: 100%;"><img class="only-dark" src="../reference/figures/os-block-dialogs-dark.svg" alt="The way to open an app that is not signed. macOS says that Apple could not verify the app: click Done, then in System Settings, under Privacy and Security, click Open Anyway. Windows says Windows protected your PC: click More info, check the name of the app, and click Run anyway." style="width: 100%;"><figcaption>
 The way past the warning for an app that is not signed.
 </figcaption></figure><ul>
 <li>
@@ -399,30 +403,30 @@ The way past the warning for an app that is not signed.
 <p>On a Mac, that also sends the app to Apple to be notarized, when you set the credentials for it. The <a href="code-signing.html">Code Signing</a> article has the details:</p>
 <table class="table caption-top">
 <thead><tr class="header">
-<th>Question</th>
-<th>Where to look</th>
+<th>Topic</th>
+<th>Section</th>
 </tr></thead>
 <tbody>
 <tr class="odd">
-<td>Do I need a signature?</td>
-<td><a href="code-signing.html#when-signing-matters">When signing matters</a></td>
+<td>Signed or unsigned</td>
+<td><a href="code-signing.html#the-need-for-signing">The need for signing</a></td>
 </tr>
 <tr class="even">
-<td>What do I need, and what do I set?</td>
+<td>Certificates and settings</td>
 <td>
 <a href="code-signing.html#macos-sign-and-notarize">macOS</a>, <a href="code-signing.html#windows-sign-with-a-code-signing-certificate">Windows</a>, <a href="code-signing.html#linux-optional-gpg-signing">Linux</a>
 </td>
 </tr>
 <tr class="odd">
-<td>How do I sign on GitHub?</td>
+<td>Signing on GitHub</td>
 <td><a href="code-signing.html#signing-in-ci">Signing in CI</a></td>
 </tr>
 <tr class="even">
-<td>Why does it fail?</td>
-<td><a href="code-signing.html#when-signing-fails">When signing fails</a></td>
+<td>Failed signing</td>
+<td><a href="code-signing.html#signing-errors">Signing errors</a></td>
 </tr>
 <tr class="odd">
-<td>What if I have no certificate?</td>
+<td>No certificate</td>
 <td>
 <a href="code-signing.html#without-a-certificate">Without a certificate</a>, or share the app with Apptrope</td>
 </tr>
@@ -474,13 +478,13 @@ The way past the warning for an app that is not signed.
 <code>icon</code> is a square PNG of 1024 by 1024 pixels or larger. Its path starts from the app’s folder.</li>
 </ul>
 <p><code><a href="../reference/export.html">export()</a></code> reads the file by itself. An argument in the call wins over the file. The <a href="configuration.html">Configuration Guide</a> lists every setting.</p>
-</section><section class="level2"><h2 id="when-something-fails">When something fails<a class="anchor" aria-label="anchor" href="#when-something-fails"></a>
+</section><section class="level2"><h2 id="troubleshooting">Troubleshooting<a class="anchor" aria-label="anchor" href="#troubleshooting"></a>
 </h2>
 <p><strong>Before the build.</strong> Run <code>app_check("my-app")</code> for one app, or <code><a href="../reference/sitrep_shinytauri.html">sitrep_shinytauri()</a></code> for a report on your whole computer. Both name what is missing.</p>
 <p><strong>During the build.</strong> Read the last lines. An error from shinytauri says what went wrong and, where it can, the command that fixes it. A failed <code><a href="../reference/export.html">export()</a></code> deletes the folder it was writing, so you can fix the problem and run the same call again. If the compiled files themselves seem broken, <code>cache_clear("cargo-target")</code> removes them, and the next export compiles everything again.</p>
-<p><strong>When the app runs.</strong> Choose <strong>Help &gt; View Logs</strong> in the app to open its log folder. The logs are in <code>~/.shinytauri/apps/&lt;slug&gt;/logs/</code>, one file for each day. Or run the app with <code><a href="../reference/run_tauri_app.html">run_tauri_app()</a></code> and read the log in the console.</p>
+<p><strong>In the running app.</strong> Choose <strong>Help &gt; View Logs</strong> in the app to open its log folder. The logs are in <code>~/.shinytauri/apps/&lt;slug&gt;/logs/</code>, one file for each day. Or run the app with <code><a href="../reference/run_tauri_app.html">run_tauri_app()</a></code> and read the log in the console.</p>
 <p>The <a href="troubleshooting.html">Troubleshooting Guide</a> covers more errors. If yours is not there, <a href="https://github.com/coatless-rpkg/shinytauri/issues" class="external-link">open an issue</a> with the output of <code><a href="../reference/sitrep_shinytauri.html">sitrep_shinytauri()</a></code>. Remove anything private from it first, such as folder names.</p>
-</section><section class="level2"><h2 id="where-to-go-next">Where to go next<a class="anchor" aria-label="anchor" href="#where-to-go-next"></a>
+</section><section class="level2"><h2 id="next-steps">Next steps<a class="anchor" aria-label="anchor" href="#next-steps"></a>
 </h2>
 <ul>
 <li>

@@ -1,5 +1,5 @@
 // Make the theme-aware <picture> images from the README follow the pkgdown
-// light switch on the home page. Article diagrams use extra.css instead.
+// light switch on the home page. Article diagrams use extra.scss instead.
 //
 // The light switch sets `data-bs-theme` on <html>, but a <picture> only reacts
 // to the OS `prefers-color-scheme` media query, so toggling the site theme does
@@ -18,6 +18,16 @@
       source.parentNode.removeChild(source);
     });
   }
+  // Articles and reference pages show the logo as a plain image.
+  function collectLogo() {
+    document.querySelectorAll("img.logo").forEach(function (img) {
+      if (img.dataset.themeLight) return;
+      var src = img.getAttribute("src");
+      if (!/(^|\/)logo\.svg$/.test(src)) return;
+      img.dataset.themeLight = src;
+      img.dataset.themeDark = src.replace(/logo\.svg$/, "reference/figures/logo-dark.svg");
+    });
+  }
   function apply() {
     var dark = document.documentElement.getAttribute("data-bs-theme") === "dark";
     document.querySelectorAll("img[data-theme-light]").forEach(function (img) {
@@ -27,6 +37,7 @@
   }
   function init() {
     collect();
+    collectLogo();
     apply();
     new MutationObserver(apply).observe(document.documentElement, {
       attributes: true,

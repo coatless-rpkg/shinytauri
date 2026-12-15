@@ -8,7 +8,7 @@ Python.
 If you make apps yourself, read the [Troubleshooting
 Guide](https://r-pkg.thecoatlessprofessor.com/shinytauri/articles/troubleshooting.md).
 
-| What happened | Where to look |
+| Problem | Section |
 |----|----|
 | macOS or Windows does not let you open the app | [Your computer blocked the app](#your-computer-blocked-the-app) |
 | The app shows an error | [The error screen](#the-error-screen) |
@@ -23,12 +23,12 @@ made it. This does not mean that the app is harmful. It does mean that
 nobody checked it for you, so go on only if you trust the person who
 gave it to you.
 
-![How to open an app that is not signed. macOS says that Apple could not
-verify the app: click Done, then in System Settings, under Privacy and
-Security, click Open Anyway. Windows says Windows protected your PC:
+![The way to open an app that is not signed. macOS says that Apple could
+not verify the app: click Done, then in System Settings, under Privacy
+and Security, click Open Anyway. Windows says Windows protected your PC:
 click More info, check the name of the app, and click Run
-anyway.](../reference/figures/os-block-dialogs.svg)![How to open an app
-that is not signed. macOS says that Apple could not verify the app:
+anyway.](../reference/figures/os-block-dialogs.svg)![The way to open an
+app that is not signed. macOS says that Apple could not verify the app:
 click Done, then in System Settings, under Privacy and Security, click
 Open Anyway. Windows says Windows protected your PC: click More info,
 check the name of the app, and click Run
@@ -73,20 +73,20 @@ missing. Ask your IT team.
 
 When an app cannot start, or stops, it shows this screen.
 
-![The error screen of an app. At the top what went wrong, here
-Application crashed, with the message R process exited unexpectedly
-(code 1). Show details opens what R or Python said last, here that there
-is no package called DT: send that to the developer. Below are two
-buttons: Retry, which starts the app again, and
+![The error screen of an app. At the top the problem, here Application
+crashed, with the message R process exited unexpectedly (code 1). Show
+details opens the last output of R or Python, here that there is no
+package called DT: send that to the developer. Below are two buttons:
+Retry, which starts the app again, and
 Quit.](../reference/figures/error-screen-anatomy.svg)![The error screen
-of an app. At the top what went wrong, here Application crashed, with
-the message R process exited unexpectedly (code 1). Show details opens
-what R or Python said last, here that there is no package called DT:
+of an app. At the top the problem, here Application crashed, with the
+message R process exited unexpectedly (code 1). Show details opens the
+last output of R or Python, here that there is no package called DT:
 send that to the developer. Below are two buttons: Retry, which starts
 the app again, and
 Quit.](../reference/figures/error-screen-anatomy-dark.svg)
 
-The error screen, and what each part is for.
+The parts of the error screen.
 
 Click **Retry** first. It starts the app again, and many problems are
 gone then, such as a network that was away for a moment.
@@ -94,21 +94,20 @@ gone then, such as a network that was away for a moment.
 If the error comes back, look at the title. It tells you how far the app
 got.
 
-![What an app does when it opens, and the title of the error screen if a
+![The steps of an app's start, and the title of the error screen if a
 step fails. Find R, Python or the container, or download it: Failed to
 start. Install packages, in some apps: Package installation failed.
 Start the app: Application crashed. Wait for it, 3 minutes at most:
 Failed to start. Show it: The window stopped
-unexpectedly.](../reference/figures/app-startup-steps.svg)![What an app
-does when it opens, and the title of the error screen if a step fails.
-Find R, Python or the container, or download it: Failed to start.
-Install packages, in some apps: Package installation failed. Start the
-app: Application crashed. Wait for it, 3 minutes at most: Failed to
-start. Show it: The window stopped
+unexpectedly.](../reference/figures/app-startup-steps.svg)![The steps of
+an app's start, and the title of the error screen if a step fails. Find
+R, Python or the container, or download it: Failed to start. Install
+packages, in some apps: Package installation failed. Start the app:
+Application crashed. Wait for it, 3 minutes at most: Failed to start.
+Show it: The window stopped
 unexpectedly.](../reference/figures/app-startup-steps-dark.svg)
 
-The steps of a start. The title of the error screen tells you how far
-the app got.
+The steps of a start, and the title of the error screen for each.
 
 Some apps have an error screen of their own design, which looks
 different.
@@ -118,7 +117,7 @@ different.
 The app could not get R, Python or its container to run. The message
 says why.
 
-| The message says | What to do |
+| Message | Solution |
 |----|----|
 | `This app needs to download R on first launch but no internet connection was detected.` | Connect to the internet and click Retry. Later starts need no network for this |
 | `Failed to set up R runtime: <reason>` | Check the network and the free space on your disk, and click Retry. On a work network, ask your IT team |
@@ -133,7 +132,7 @@ newer, from <https://www.python.org>.
 
 Some apps run in a container, which needs the program Docker or Podman:
 
-| The message says | What to do |
+| Message | Solution |
 |----|----|
 | `Docker was not found.`, or `Neither Docker nor Podman was found.` | Install [Docker Desktop](https://docs.docker.com/get-started/get-docker/) or [Podman](https://podman.io/getting-started/installation), start it, and click Retry |
 | `Cannot connect to Docker.` | Docker is installed but does not run. Start Docker Desktop and click Retry |
@@ -190,11 +189,11 @@ If it happens often, tell the developer what was on the page.
 The app lists packages that it needs and that your computer lacks, and
 asks where to put them.
 
-| Choice | When to take it |
+| Choice | Best for |
 |----|----|
-| **System library (R default)** | You use R yourself, and want the packages there too |
-| **App-local library** | You do not use R, or you want to keep your own R as it is. Only this app uses that folder |
-| **Custom path…** | Someone told you which folder to use |
+| **System library (R default)** | People who use R themselves and want the packages there too |
+| **App-local library** | People who do not use R, or who want to keep their own R as it is. Only this app uses that folder |
+| **Custom path…** | A folder that someone told you to use |
 
 An app that uses Python shows the same three choices. There, take the
 first one, whatever its name says: it is an environment that only this
@@ -276,7 +275,7 @@ Downloads go into your **Downloads** folder.
 
 It needs macOS 15 or newer.
 
-## What to send the developer
+## Information for the developer
 
 1.  The title and the message of the error screen.
 2.  The text under **Show details**. Select it and copy it.

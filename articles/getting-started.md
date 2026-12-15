@@ -5,15 +5,14 @@ app. You get a file to give to other people. They open it like any other
 program, and your app runs in its own window. They need no server and no
 browser. With the default settings they need no R or Python either.
 
-![The way of a Shiny app to the desktop. A file app.R or app.py goes
-through export(). What comes out is the same app, in a window of its
-own, on three computers: from a .dmg on macOS, from an .exe on Windows
-and from an .AppImage on
-Linux.](../reference/figures/pipeline-overview.svg)![The way of a Shiny
-app to the desktop. A file app.R or app.py goes through export(). What
-comes out is the same app, in a window of its own, on three computers:
-from a .dmg on macOS, from an .exe on Windows and from an .AppImage on
-Linux.](../reference/figures/pipeline-overview-dark.svg)
+![The path of a Shiny app to the desktop. A file app.R or app.py goes
+through export(). The result is the same app, in a window of its own, on
+three computers: from a .dmg on macOS, from an .exe on Windows and from
+an .AppImage on Linux.](../reference/figures/pipeline-overview.svg)![The
+path of a Shiny app to the desktop. A file app.R or app.py goes through
+export(). The result is the same app, in a window of its own, on three
+computers: from a .dmg on macOS, from an .exe on Windows and from an
+.AppImage on Linux.](../reference/figures/pipeline-overview-dark.svg)
 
 One call to
 [`export()`](https://r-pkg.thecoatlessprofessor.com/shinytauri/reference/export.md)
@@ -60,25 +59,25 @@ pip install shinylive
 You need these on the computer where you build. The people who open your
 app do not.
 
-![Two shelves. On yours, where you build: R, and Python for a Python
-app; the build tools of your system; Rust, from install_rust(); and the
-Tauri CLI, from install_tauri_cli(). On theirs, where the app runs: only
-your app. There is so much room left that a cat sleeps beside
-it.](../reference/figures/two-computers.svg)![Two shelves. On yours,
-where you build: R, and Python for a Python app; the build tools of your
+![Two shelves. On yours, for the build: R, and Python for a Python app;
+the build tools of your system; Rust, from install_rust(); and the Tauri
+CLI, from install_tauri_cli(). On theirs, to run the app: only your app.
+There is so much room left that a cat sleeps beside
+it.](../reference/figures/two-computers.svg)![Two shelves. On yours, for
+the build: R, and Python for a Python app; the build tools of your
 system; Rust, from install_rust(); and the Tauri CLI, from
-install_tauri_cli(). On theirs, where the app runs: only your app. There
-is so much room left that a cat sleeps beside
+install_tauri_cli(). On theirs, to run the app: only your app. There is
+so much room left that a cat sleeps beside
 it.](../reference/figures/two-computers-dark.svg)
 
-What your computer needs to build an app, and what another computer
-needs to run it with the default settings.
+The tools on your computer for the build. With the default settings,
+another computer needs only the app.
 
 ### 1. The tools of your system
 
 These may ask for an administrator’s password.
 
-| System | What to install |
+| System | Tools to install |
 |----|----|
 | macOS | The Xcode Command Line Tools. Run `xcode-select --install` in a terminal. |
 | Windows | The [Build Tools for Visual Studio](https://visualstudio.microsoft.com/downloads/), with the “Desktop development with C++” workload. Windows on ARM also needs clang. |
@@ -231,7 +230,7 @@ file.](../reference/figures/dist-folder-dark.svg)
 
 The folder `dist` after an export on each system.
 
-| System | File | What it is |
+| System | File | Description |
 |----|----|----|
 | macOS | `My First App.app` | The app. Double-click it. |
 | macOS | `My First App_1.0.0_aarch64.dmg` | A disk image that holds the app. Give this one to other people. |
@@ -277,12 +276,12 @@ Without a signature, macOS and Windows warn them the first time. Linux
 does not. Your own copy opens without a warning, because you did not
 download it.
 
-![How to open an app that is not signed. macOS says that Apple could not
-verify the app: click Done, then in System Settings, under Privacy and
-Security, click Open Anyway. Windows says Windows protected your PC:
+![The way to open an app that is not signed. macOS says that Apple could
+not verify the app: click Done, then in System Settings, under Privacy
+and Security, click Open Anyway. Windows says Windows protected your PC:
 click More info, check the name of the app, and click Run
-anyway.](../reference/figures/os-block-dialogs.svg)![How to open an app
-that is not signed. macOS says that Apple could not verify the app:
+anyway.](../reference/figures/os-block-dialogs.svg)![The way to open an
+app that is not signed. macOS says that Apple could not verify the app:
 click Done, then in System Settings, under Privacy and Security, click
 Open Anyway. Windows says Windows protected your PC: click More info,
 check the name of the app, and click Run
@@ -321,13 +320,13 @@ the credentials for it. The [Code
 Signing](https://r-pkg.thecoatlessprofessor.com/shinytauri/articles/code-signing.md)
 article has the details:
 
-| Question | Where to look |
+| Topic | Section |
 |----|----|
-| Do I need a signature? | [When signing matters](https://r-pkg.thecoatlessprofessor.com/shinytauri/articles/code-signing.html#when-signing-matters) |
-| What do I need, and what do I set? | [macOS](https://r-pkg.thecoatlessprofessor.com/shinytauri/articles/code-signing.html#macos-sign-and-notarize), [Windows](https://r-pkg.thecoatlessprofessor.com/shinytauri/articles/code-signing.html#windows-sign-with-a-code-signing-certificate), [Linux](https://r-pkg.thecoatlessprofessor.com/shinytauri/articles/code-signing.html#linux-optional-gpg-signing) |
-| How do I sign on GitHub? | [Signing in CI](https://r-pkg.thecoatlessprofessor.com/shinytauri/articles/code-signing.html#signing-in-ci) |
-| Why does it fail? | [When signing fails](https://r-pkg.thecoatlessprofessor.com/shinytauri/articles/code-signing.html#when-signing-fails) |
-| What if I have no certificate? | [Without a certificate](https://r-pkg.thecoatlessprofessor.com/shinytauri/articles/code-signing.html#without-a-certificate), or share the app with Apptrope |
+| Signed or unsigned | [The need for signing](https://r-pkg.thecoatlessprofessor.com/shinytauri/articles/code-signing.html#the-need-for-signing) |
+| Certificates and settings | [macOS](https://r-pkg.thecoatlessprofessor.com/shinytauri/articles/code-signing.html#macos-sign-and-notarize), [Windows](https://r-pkg.thecoatlessprofessor.com/shinytauri/articles/code-signing.html#windows-sign-with-a-code-signing-certificate), [Linux](https://r-pkg.thecoatlessprofessor.com/shinytauri/articles/code-signing.html#linux-optional-gpg-signing) |
+| Signing on GitHub | [Signing in CI](https://r-pkg.thecoatlessprofessor.com/shinytauri/articles/code-signing.html#signing-in-ci) |
+| Failed signing | [Signing errors](https://r-pkg.thecoatlessprofessor.com/shinytauri/articles/code-signing.html#signing-errors) |
+| No certificate | [Without a certificate](https://r-pkg.thecoatlessprofessor.com/shinytauri/articles/code-signing.html#without-a-certificate), or share the app with Apptrope |
 
 ### Send out new versions
 
@@ -420,7 +419,7 @@ The [Configuration
 Guide](https://r-pkg.thecoatlessprofessor.com/shinytauri/articles/configuration.md)
 lists every setting.
 
-## When something fails
+## Troubleshooting
 
 **Before the build.** Run `app_check("my-app")` for one app, or
 [`sitrep_shinytauri()`](https://r-pkg.thecoatlessprofessor.com/shinytauri/reference/sitrep_shinytauri.md)
@@ -434,7 +433,7 @@ the same call again. If the compiled files themselves seem broken,
 `cache_clear("cargo-target")` removes them, and the next export compiles
 everything again.
 
-**When the app runs.** Choose **Help \> View Logs** in the app to open
+**In the running app.** Choose **Help \> View Logs** in the app to open
 its log folder. The logs are in `~/.shinytauri/apps/<slug>/logs/`, one
 file for each day. Or run the app with
 [`run_tauri_app()`](https://r-pkg.thecoatlessprofessor.com/shinytauri/reference/run_tauri_app.md)
@@ -448,7 +447,7 @@ output of
 [`sitrep_shinytauri()`](https://r-pkg.thecoatlessprofessor.com/shinytauri/reference/sitrep_shinytauri.md).
 Remove anything private from it first, such as folder names.
 
-## Where to go next
+## Next steps
 
 - [Configuration
   Guide](https://r-pkg.thecoatlessprofessor.com/shinytauri/articles/configuration.md):

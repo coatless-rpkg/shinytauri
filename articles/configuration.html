@@ -5,9 +5,14 @@
 <meta http-equiv="X-UA-Compatible" content="IE=edge">
 <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
 <title>Configuration Guide • shinytauri</title>
+<!-- favicons --><link rel="icon" type="image/png" sizes="96x96" href="../favicon-96x96.png">
+<link rel="icon" type="”image/svg+xml”" href="../favicon.svg">
+<link rel="apple-touch-icon" sizes="180x180" href="../apple-touch-icon.png">
+<link rel="icon" sizes="any" href="../favicon.ico">
+<link rel="manifest" href="../site.webmanifest">
 <script src="../lightswitch.js"></script><script src="../deps/jquery-3.6.0/jquery-3.6.0.min.js"></script><meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
 <link href="../deps/bootstrap-5.3.8/bootstrap.min.css" rel="stylesheet">
-<script src="../deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="../deps/Inter-0.5.0/font.css" rel="stylesheet">
+<script src="../deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="../deps/Figtree-0.5.0/font.css" rel="stylesheet">
 <link href="../deps/JetBrains_Mono-0.5.0/font.css" rel="stylesheet">
 <link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
@@ -107,8 +112,8 @@
       build();
     }
   })();
-  </script><!-- pkgdown --><script src="../pkgdown.js"></script><link href="../extra.css" rel="stylesheet">
-<script src="../extra.js"></script><meta property="og:title" content="Configuration Guide">
+  </script><!-- pkgdown --><script src="../pkgdown.js"></script><script src="../extra.js"></script><meta property="og:title" content="Configuration Guide">
+<meta property="og:image" content="https://r-pkg.thecoatlessprofessor.com/shinytauri/logo.svg">
 </head>
 <body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
@@ -176,8 +181,7 @@
 </nav><div class="container template-quarto">
 <div class="row">
   <main id="main" class="col-md-9"><div class="page-header">
-
-      <h1>Configuration Guide</h1>
+      <img src="../logo.svg" class="logo" alt=""><h1>Configuration Guide</h1>
 
 
 
@@ -192,9 +196,9 @@
 
 
     <p>A <code>_shinytauri.yml</code> file keeps your build settings next to your app. <code><a href="../reference/export.html">export()</a></code> reads it automatically, so the function call stays short and the details live in version control where the rest of the project already does.</p>
-<figure><img class="only-light" src="../reference/figures/config-overview.svg" alt="What each section of _shinytauri.yml changes. What goes into the app, drawn as a parcel: dependencies are the packages, build is R or Python and the systems, app is the name and version on the label, icon and icons the picture on it, apps several apps in one, container the image to run in, rust the compiler, signing the seal, and installer the kinds of file. What people see, drawn as a screen: menu is the menu bar, splash the first screen, preloader the progress screen, lifecycle the questions and waiting times, tray the icon beside the clock, window the size, updates the offer of a new version, logging the log files, and server the port." style="width: 100%;"><img class="only-dark" src="../reference/figures/config-overview-dark.svg" alt="What each section of _shinytauri.yml changes. What goes into the app, drawn as a parcel: dependencies are the packages, build is R or Python and the systems, app is the name and version on the label, icon and icons the picture on it, apps several apps in one, container the image to run in, rust the compiler, signing the seal, and installer the kinds of file. What people see, drawn as a screen: menu is the menu bar, splash the first screen, preloader the progress screen, lifecycle the questions and waiting times, tray the icon beside the clock, window the size, updates the offer of a new version, logging the log files, and server the port." style="width: 100%;"><figcaption>
-What each section of <code>_shinytauri.yml</code> changes.
-</figcaption></figure><section class="level2"><h2 id="why-use-one">Why use one<a class="anchor" aria-label="anchor" href="#why-use-one"></a>
+<figure><img class="only-light" src="../reference/figures/config-overview.svg" alt="The sections of _shinytauri.yml and the parts of the app they change. App contents, drawn as a parcel: dependencies are the packages, build is R or Python and the systems, app is the name and version on the label, icon and icons the picture on it, apps several apps in one, container the image to run in, rust the compiler, signing the seal, and installer the kinds of file. On screen, drawn as a monitor: menu is the menu bar, splash the first screen, preloader the progress screen, lifecycle the prompts and time limits, tray the icon beside the clock, window the size, updates the offer of a new version, logging the log files, and server the port." style="width: 100%;"><img class="only-dark" src="../reference/figures/config-overview-dark.svg" alt="The sections of _shinytauri.yml and the parts of the app they change. App contents, drawn as a parcel: dependencies are the packages, build is R or Python and the systems, app is the name and version on the label, icon and icons the picture on it, apps several apps in one, container the image to run in, rust the compiler, signing the seal, and installer the kinds of file. On screen, drawn as a monitor: menu is the menu bar, splash the first screen, preloader the progress screen, lifecycle the prompts and time limits, tray the icon beside the clock, window the size, updates the offer of a new version, logging the log files, and server the port." style="width: 100%;"><figcaption>
+The sections of <code>_shinytauri.yml</code> and the parts of the app they change.
+</figcaption></figure><section class="level2"><h2 id="benefits">Benefits<a class="anchor" aria-label="anchor" href="#benefits"></a>
 </h2>
 <p>Compare a fully specified call:</p>
 <div class="cell">
@@ -401,7 +405,7 @@ What each section of <code>_shinytauri.yml</code> changes.
 <span id="cb7-161"><a href="#cb7-161" aria-hidden="true" tabindex="-1"></a><span class="co">#     path: "./apps/admin"</span></span></code></pre></div>
 <div>
 <blockquote>
-<p><strong>How values get resolved</strong></p>
+<p><strong>Order of precedence</strong></p>
 <p>When <code><a href="../reference/export.html">export()</a></code> runs, it merges three sources in priority order:</p>
 <ol type="1">
 <li>
@@ -1732,7 +1736,7 @@ repositories.</code></pre>
 <span id="cb23-17"><a href="#cb23-17" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">path</span><span class="kw">:</span><span class="at"> </span><span class="st">"./apps/admin"</span></span>
 <span id="cb23-18"><a href="#cb23-18" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">type</span><span class="kw">:</span><span class="at"> </span><span class="st">"py-shiny"</span></span>
 <span id="cb23-19"><a href="#cb23-19" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">description</span><span class="kw">:</span><span class="at"> </span><span class="st">"User management"</span></span></code></pre></div>
-</section></section><section class="level2"><h2 id="what-happens-when-a-value-is-invalid">What happens when a value is invalid<a class="anchor" aria-label="anchor" href="#what-happens-when-a-value-is-invalid"></a>
+</section></section><section class="level2"><h2 id="invalid-values">Invalid values<a class="anchor" aria-label="anchor" href="#invalid-values"></a>
 </h2>
 <p>shinytauri validates values on read and degrades gracefully rather than aborting the build:</p>
 <ul>

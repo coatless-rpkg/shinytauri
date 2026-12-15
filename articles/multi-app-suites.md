@@ -6,9 +6,9 @@ and switch whenever they like through the **Apps** menu.
 
 ![Three lines leave the launcher, one for each app of a suite, and Apps
 \> Back to Launcher returns there. Sales, bundled, has its own R or
-Python, stopped when you go back. Forecasts, container, has its own
-container, stopped when you go back. Glossary, shinylive, runs in the
-window.” /\>\<img class=](../reference/figures/multi-app-routing.svg)
+Python, until you go back. Forecasts, container, has its own container,
+until you go back. Glossary, shinylive, runs in the window.” /\>\<img
+class=](../reference/figures/multi-app-routing.svg)
 
 ## Layout
 
@@ -185,7 +185,7 @@ conflicting apps if you cross that line. The usual platform caveats
 still apply (for example, bundled R needs a portable R build for the
 target OS).
 
-## How dependencies are handled
+## Dependencies
 
 R apps can be scanned for dependencies; Python apps cannot. R lets you
 skip declaration entirely and rely on the source. Python always asks you

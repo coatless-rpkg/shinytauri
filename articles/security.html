@@ -5,9 +5,14 @@
 <meta http-equiv="X-UA-Compatible" content="IE=edge">
 <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
 <title>Security Considerations • shinytauri</title>
+<!-- favicons --><link rel="icon" type="image/png" sizes="96x96" href="../favicon-96x96.png">
+<link rel="icon" type="”image/svg+xml”" href="../favicon.svg">
+<link rel="apple-touch-icon" sizes="180x180" href="../apple-touch-icon.png">
+<link rel="icon" sizes="any" href="../favicon.ico">
+<link rel="manifest" href="../site.webmanifest">
 <script src="../lightswitch.js"></script><script src="../deps/jquery-3.6.0/jquery-3.6.0.min.js"></script><meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
 <link href="../deps/bootstrap-5.3.8/bootstrap.min.css" rel="stylesheet">
-<script src="../deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="../deps/Inter-0.5.0/font.css" rel="stylesheet">
+<script src="../deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="../deps/Figtree-0.5.0/font.css" rel="stylesheet">
 <link href="../deps/JetBrains_Mono-0.5.0/font.css" rel="stylesheet">
 <link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
@@ -107,8 +112,8 @@
       build();
     }
   })();
-  </script><!-- pkgdown --><script src="../pkgdown.js"></script><link href="../extra.css" rel="stylesheet">
-<script src="../extra.js"></script><meta property="og:title" content="Security Considerations">
+  </script><!-- pkgdown --><script src="../pkgdown.js"></script><script src="../extra.js"></script><meta property="og:title" content="Security Considerations">
+<meta property="og:image" content="https://r-pkg.thecoatlessprofessor.com/shinytauri/logo.svg">
 </head>
 <body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
@@ -176,8 +181,7 @@
 </nav><div class="container template-quarto">
 <div class="row">
   <main id="main" class="col-md-9"><div class="page-header">
-
-      <h1>Security Considerations</h1>
+      <img src="../logo.svg" class="logo" alt=""><h1>Security Considerations</h1>
 
 
 
@@ -199,7 +203,7 @@
 </colgroup>
 <thead><tr class="header">
 <th>Part</th>
-<th>Who takes care of it</th>
+<th>Taken care of by</th>
 </tr></thead>
 <tbody>
 <tr class="odd">
@@ -260,7 +264,7 @@
 </colgroup>
 <thead><tr class="header">
 <th>Download</th>
-<th>When</th>
+<th>Use</th>
 <th>Without a published checksum</th>
 </tr></thead>
 <tbody>
@@ -291,7 +295,7 @@
 <p>An <code>auto-download</code> app gets the checksum when you build it. If it could not be fetched then, the build warns: “Apps made from this build download R without checking it.” Build again when the network is back.</p>
 <p>The app downloads over <code>https://</code> only.</p>
 <p>R and Python packages come from the repositories and indexes in your settings, such as CRAN and PyPI. shinytauri does not check them further.</p>
-</section><section class="level2"><h2 id="where-your-app-still-has-to-think">Where your app still has to think<a class="anchor" aria-label="anchor" href="#where-your-app-still-has-to-think"></a>
+</section><section class="level2"><h2 id="your-apps-part">Your app’s part<a class="anchor" aria-label="anchor" href="#your-apps-part"></a>
 </h2>
 <section class="level3"><h3 id="inputs-are-not-to-be-trusted">Inputs are not to be trusted<a class="anchor" aria-label="anchor" href="#inputs-are-not-to-be-trusted"></a>
 </h3>
@@ -320,7 +324,7 @@
 <span><span class="va">credentials.json</span></span>
 <span><span class="va">service</span><span class="op">-</span><span class="va">account</span><span class="op">-</span><span class="va">key.json</span></span></code></pre>
 <p>Values in <code>container.env</code> are written into the app too.</p>
-<section class="level3"><h3 id="what-your-code-can-see">What your code can see<a class="anchor" aria-label="anchor" href="#what-your-code-can-see"></a>
+<section class="level3"><h3 id="access-by-strategy">Access by strategy<a class="anchor" aria-label="anchor" href="#access-by-strategy"></a>
 </h3>
 <p>A credential that belongs to one person has to come from their computer when the app starts. What your code can see there depends on the <a href="runtime-strategies.html">strategy</a>:</p>
 <table class="table caption-top">

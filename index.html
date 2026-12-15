@@ -5,16 +5,21 @@
 <meta http-equiv="X-UA-Compatible" content="IE=edge">
 <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
 <title>Export Shiny Applications as Desktop Apps using Tauri • shinytauri</title>
+<!-- favicons --><link rel="icon" type="image/png" sizes="96x96" href="favicon-96x96.png">
+<link rel="icon" type="”image/svg+xml”" href="favicon.svg">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<link rel="icon" sizes="any" href="favicon.ico">
+<link rel="manifest" href="site.webmanifest">
 <script src="lightswitch.js"></script><script src="deps/jquery-3.6.0/jquery-3.6.0.min.js"></script><meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
 <link href="deps/bootstrap-5.3.8/bootstrap.min.css" rel="stylesheet">
-<script src="deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="deps/Inter-0.5.0/font.css" rel="stylesheet">
+<script src="deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="deps/Figtree-0.5.0/font.css" rel="stylesheet">
 <link href="deps/JetBrains_Mono-0.5.0/font.css" rel="stylesheet">
 <link href="deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
-<script src="deps/headroom-0.11.0/headroom.min.js"></script><script src="deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="deps/search-1.0.0/fuse.min.js"></script><script src="deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="pkgdown.js"></script><link href="extra.css" rel="stylesheet">
-<script src="extra.js"></script><meta property="og:title" content="Export Shiny Applications as Desktop Apps using Tauri">
+<script src="deps/headroom-0.11.0/headroom.min.js"></script><script src="deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="deps/search-1.0.0/fuse.min.js"></script><script src="deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="pkgdown.js"></script><script src="extra.js"></script><meta property="og:title" content="Export Shiny Applications as Desktop Apps using Tauri">
 <meta name="description" content="Export Shiny applications written in R or Python as standalone desktop applications for macOS, Windows and Linux, built with the Tauri framework &lt;https://tauri.app/&gt;. An application can run on WebAssembly, bring its own R or Python, download one at its first start, use the one installed on the computer, or run in a container, so the people who use it do not always need R or Python themselves. Exporting an application compiles it with Rust on the computer of its author.">
 <meta property="og:description" content="Export Shiny applications written in R or Python as standalone desktop applications for macOS, Windows and Linux, built with the Tauri framework &lt;https://tauri.app/&gt;. An application can run on WebAssembly, bring its own R or Python, download one at its first start, use the one installed on the computer, or run in a container, so the people who use it do not always need R or Python themselves. Exporting an application compiles it with Rust on the computer of its author.">
+<meta property="og:image" content="https://r-pkg.thecoatlessprofessor.com/shinytauri/logo.svg">
 </head>
 <body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
@@ -82,11 +87,18 @@
 </nav><div class="container template-home">
 <div class="row">
   <main id="main" class="col-md-9"><div class="section level1">
-<div class="page-header"><h1 id="shinytauri">shinytauri<a class="anchor" aria-label="anchor" href="#shinytauri"></a>
-</h1></div>
+<div class="page-header">
+<img src="logo.svg" class="logo" alt=""><h1 id="shinytauri-">shinytauri <a href="https://r-pkg.thecoatlessprofessor.com/shinytauri/"><picture><source media="(prefers-color-scheme: dark)" srcset="reference/figures/logo-dark.svg"><img src="reference/figures/logo.svg" align="right" width="170" alt="The logo of shinytauri: the words Shiny and tauri in the window of an app, with a star on each i."></picture></a>
+<a class="anchor" aria-label="anchor" href="#shinytauri-"></a>
+</h1>
+</div>
 <!-- badges: start -->
 
 <p><strong>Shiny as a Tauri app.</strong> shinytauri turns any Shiny app, in R or Python, into a desktop application for macOS, Windows, and Linux. No web server, no browser tab, no deployment infrastructure. Just an <code>.app</code>, <code>.exe</code>, or AppImage your users double-click to open.</p>
+<p><picture><source media="(prefers-color-scheme: dark)" srcset="reference/figures/pipeline-overview-dark.svg"><img src="reference/figures/pipeline-overview.svg" width="100%" alt="The path of a Shiny app to the desktop. A file app.R or app.py goes through export(). The result is the same app, in a window of its own, on three computers: from a .dmg on macOS, from an .exe on Windows and from an .AppImage on Linux."></picture></p>
+<blockquote>
+<p><strong>Developer certificates:</strong> without one, macOS blocks your app until the user allows it, and Windows warns about it. <a href="https://r-pkg.thecoatlessprofessor.com/shinytauri/articles/code-signing.html">Code Signing</a> covers the certificates and the setup. <a href="https://apptrope.caffeinatedmath.com" class="external-link">Apptrope</a> needs no certificate from you: you send one file, and people open it in Apptrope, a free desktop app for macOS, Windows and Linux that runs Shiny apps in R and Python. Its <a href="https://apptrope.caffeinatedmath.com/docs/index.html" class="external-link">documentation</a> has the steps.</p>
+</blockquote>
 <blockquote>
 <p><strong>shinytauri is experimental.</strong> It brings <a href="https://github.com/coatless-rpkg/shinyelectron" class="external-link">shinyelectron</a> to <a href="https://tauri.app/" class="external-link">Tauri</a>: single apps and multi-app suites, in R and Python, build and run under all five runtime strategies, for the system they are built on, and installed apps can update themselves. Every change is tested on macOS, Windows and Linux.</p>
 </blockquote>
@@ -117,7 +129,7 @@
 <p>That’s the whole workflow: one call converts your app, wraps it in Tauri, builds a distributable, and launches it. The first export compiles the desktop shell and can take several minutes; later exports reuse it.</p>
 </div>
 <div class="section level2">
-<h2 id="what-you-can-export">What you can export<a class="anchor" aria-label="anchor" href="#what-you-can-export"></a>
+<h2 id="supported-apps">Supported apps<a class="anchor" aria-label="anchor" href="#supported-apps"></a>
 </h2>
 <p>shinytauri supports two app types, autodetected from the contents of your <code>appdir</code>:</p>
 <ul>
@@ -185,9 +197,6 @@
 <p><code>shinylive</code> is the default when <code>runtime_strategy</code> is not set. See the <a href="https://r-pkg.thecoatlessprofessor.com/shinytauri/articles/runtime-strategies.html">Runtime Strategies guide</a> for the full decision matrix.</p>
 <blockquote>
 <p><strong>R apps on Linux:</strong> the <code>bundled</code> and <code>auto-download</code> strategies rely on the <a href="https://github.com/portable-r" class="external-link">portable-r</a> project, which currently publishes builds for macOS and Windows only. On Linux, use <code>shinylive</code>, <code>system</code> (the user has R installed), or <code>container</code> (Docker or Podman). Python apps work with all strategies on Linux via <a href="https://github.com/astral-sh/python-build-standalone" class="external-link">python-build-standalone</a>.</p>
-</blockquote>
-<blockquote>
-<p><strong>No developer certificate?</strong> macOS blocks an unsigned app until the user allows it, and Windows warns about it. <a href="https://apptrope.caffeinatedmath.com" class="external-link">Apptrope</a> is another way to share a Shiny app, in R or Python, and needs no certificate from you. You send one file, and people open it in Apptrope, a free desktop app for macOS, Windows and Linux. Its <a href="https://apptrope.caffeinatedmath.com/docs/index.html" class="external-link">documentation</a> shows how.</p>
 </blockquote>
 </div>
 <div class="section level2">

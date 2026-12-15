@@ -40,28 +40,28 @@ system: 5 MB, then the app uses the R or Python already there.
 container: 5 MB, then R or Python runs in Docker or
 Podman.](../reference/figures/strategy-comparison-dark.svg)
 
-What each strategy puts into the installer, and what the app still needs
-after that.
+The size of the installer for each strategy, and the parts that come
+later.
 
-The decision tree asks one question at a time: packages, users, system
-libraries, network.
+The decision tree checks one condition at a time: packages, users,
+system libraries, network.
 
-![Four questions down a line. Do all your packages run in the browser?
-Yes leads to shinylive, the default. If not: does everyone have R or
-Python already? Yes leads to system, the smallest app. If not: does it
-need system libraries or drivers? Yes leads to container, which needs
-Docker or Podman. If not: is there internet the first time it opens? Yes
-leads to auto-download, a small installer, and no leads to bundled, with
-everything inside.](../reference/figures/runtime-decision.svg)![Four
-questions down a line. Do all your packages run in the browser? Yes
-leads to shinylive, the default. If not: does everyone have R or Python
-already? Yes leads to system, the smallest app. If not: does it need
-system libraries or drivers? Yes leads to container, which needs Docker
-or Podman. If not: is there internet the first time it opens? Yes leads
+![Four statements down a line. All packages run in the browser: yes
+leads to shinylive, the default. If not, everyone has R or Python
+already: yes leads to system, the smallest app. If not, the app needs
+system libraries or drivers: yes leads to container, which needs Docker
+or Podman. If not, internet is available at the first start: yes leads
 to auto-download, a small installer, and no leads to bundled, with
+everything inside.](../reference/figures/runtime-decision.svg)![Four
+statements down a line. All packages run in the browser: yes leads to
+shinylive, the default. If not, everyone has R or Python already: yes
+leads to system, the smallest app. If not, the app needs system
+libraries or drivers: yes leads to container, which needs Docker or
+Podman. If not, internet is available at the first start: yes leads to
+auto-download, a small installer, and no leads to bundled, with
 everything inside.](../reference/figures/runtime-decision-dark.svg)
 
-Four questions that lead to a strategy.
+Four statements that lead to a strategy.
 
 The table compares the strategies on what usually decides.
 
@@ -72,7 +72,7 @@ The table compares the strategies on what usually decides.
 | **Works offline** | Yes | Once the packages are there | Yes | After the first launch | Once the image is there |
 | **R packages** | Those that WebR has | Any that installs on the user’s computer | Any that installs at the build | Any that installs on the user’s computer | Any that installs in the image |
 | **Python packages** | Those that Pyodide has, and pure Python ones | Those with a wheel | Those with a wheel | Those with a wheel | Any that installs in the image |
-| **Where packages go** | In the app | R: R’s default library. Python: a virtual environment per app | In the app | As for `system` | In the image, or the container |
+| **Package location** | In the app | R: R’s default library. Python: a virtual environment per app | In the app | As for `system` | In the image, or the container |
 | **R apps on Linux** | Yes | Yes | No | No | Yes |
 | **Python apps on Linux** | Yes | Yes | Yes | Yes | Yes |
 
@@ -105,15 +105,14 @@ Shinylive runs your app as WebAssembly inside the window: WebR for R,
 Pyodide for Python. No R or Python process starts, and the user installs
 nothing.
 
-![What people see with shinylive, every time: the startup screen with
-your logo and name, a ring of hexagons while R or Python loads in the
-window, and your
-app.](../reference/figures/strategy-shinylive.svg)![What people see with
-shinylive, every time: the startup screen with your logo and name, a
+![The screens of shinylive, every time: the startup screen with your
+logo and name, a ring of hexagons while R or Python loads in the window,
+and your app.](../reference/figures/strategy-shinylive.svg)![The screens
+of shinylive, every time: the startup screen with your logo and name, a
 ring of hexagons while R or Python loads in the window, and your
 app.](../reference/figures/strategy-shinylive-dark.svg)
 
-What people see with `shinylive`: the same three screens every time.
+The `shinylive` screens: the same three every time.
 
 `shinylive` is the default, so a call without a strategy uses it.
 
@@ -166,17 +165,16 @@ when one of them does not run in WebR or Pyodide.
 The system strategy uses the R or Python that is already on the user’s
 computer.
 
-![What people see with system, for an R app. The first time: the startup
+![The screens of system, for an R app. The first time: the startup
 screen, Looking for R on the computer, Installing bslib if packages are
 missing, Starting R Shiny server, and your app. After that no packages
-are installed.](../reference/figures/strategy-system.svg)![What people
-see with system, for an R app. The first time: the startup screen,
-Looking for R on the computer, Installing bslib if packages are missing,
-Starting R Shiny server, and your app. After that no packages are
+are installed.](../reference/figures/strategy-system.svg)![The screens
+of system, for an R app. The first time: the startup screen, Looking for
+R on the computer, Installing bslib if packages are missing, Starting R
+Shiny server, and your app. After that no packages are
 installed.](../reference/figures/strategy-system-dark.svg)
 
-What people see with `system`. Packages are installed only when some are
-missing.
+The `system` screens. Only missing packages are installed.
 
 ``` r
 
@@ -228,15 +226,15 @@ in R or Python, and to try your app while you write it.
 A bundled app holds a portable R or Python with all the app’s packages.
 The user needs nothing else, and no network.
 
-![What people see with bundled, every time, for an R app: the startup
-screen with your logo and name, the message Starting R Shiny server
-while the R inside the app starts, and your
-app.](../reference/figures/strategy-bundled.svg)![What people see with
+![The screens of bundled, every time, for an R app: the startup screen
+with your logo and name, the message Starting R Shiny server while the R
+inside the app starts, and your
+app.](../reference/figures/strategy-bundled.svg)![The screens of
 bundled, every time, for an R app: the startup screen with your logo and
 name, the message Starting R Shiny server while the R inside the app
 starts, and your app.](../reference/figures/strategy-bundled-dark.svg)
 
-What people see with `bundled`: the same three screens every time.
+The `bundled` screens: the same three every time.
 
 ``` r
 
@@ -289,19 +287,19 @@ cannot count on a network at the first launch.
 An auto-download app holds no R or Python, but the address of one. It
 downloads it at the first launch and keeps it.
 
-![What people see with auto-download, for a Python app. The first time:
-the startup screen, Downloading Python runtime with a percentage,
-Installing numpy, 1 of 2 packages, Starting Python Shiny server, and
-your app. After that the download and the packages are
-skipped.](../reference/figures/strategy-auto-download.svg)![What people
-see with auto-download, for a Python app. The first time: the startup
-screen, Downloading Python runtime with a percentage, Installing numpy,
-1 of 2 packages, Starting Python Shiny server, and your app. After that
-the download and the packages are
+![The screens of auto-download, for a Python app. The first time: the
+startup screen, Downloading Python runtime with a percentage, Installing
+numpy, 1 of 2 packages, Starting Python Shiny server, and your app.
+After that the download and the packages are
+skipped.](../reference/figures/strategy-auto-download.svg)![The screens
+of auto-download, for a Python app. The first time: the startup screen,
+Downloading Python runtime with a percentage, Installing numpy, 1 of 2
+packages, Starting Python Shiny server, and your app. After that the
+download and the packages are
 skipped.](../reference/figures/strategy-auto-download-dark.svg)
 
-What people see with `auto-download`. The download and the packages come
-only the first time.
+The `auto-download` screens. The download and the packages come only the
+first time.
 
 ``` r
 
@@ -347,20 +345,19 @@ the first time they open the app.
 A container app runs inside Docker or Podman, and the window shows the
 Shiny server in the container.
 
-![What people see with container, for a Python app. The first time: the
+![The screens of container, for a Python app. The first time: the
 startup screen, Building container image with its step, Starting
 container, Installing Python package dependencies, and your app. After
 that the image is there already. An R app has its packages in the image,
 so it does not install
-them.](../reference/figures/strategy-container.svg)![What people see
-with container, for a Python app. The first time: the startup screen,
+them.](../reference/figures/strategy-container.svg)![The screens of
+container, for a Python app. The first time: the startup screen,
 Building container image with its step, Starting container, Installing
 Python package dependencies, and your app. After that the image is there
 already. An R app has its packages in the image, so it does not install
 them.](../reference/figures/strategy-container-dark.svg)
 
-What people see with `container`. The image is built only the first
-time.
+The `container` screens. The image is built only the first time.
 
 ``` r
 

@@ -5,9 +5,14 @@
 <meta http-equiv="X-UA-Compatible" content="IE=edge">
 <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
 <title>Building with GitHub Actions • shinytauri</title>
+<!-- favicons --><link rel="icon" type="image/png" sizes="96x96" href="../favicon-96x96.png">
+<link rel="icon" type="”image/svg+xml”" href="../favicon.svg">
+<link rel="apple-touch-icon" sizes="180x180" href="../apple-touch-icon.png">
+<link rel="icon" sizes="any" href="../favicon.ico">
+<link rel="manifest" href="../site.webmanifest">
 <script src="../lightswitch.js"></script><script src="../deps/jquery-3.6.0/jquery-3.6.0.min.js"></script><meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
 <link href="../deps/bootstrap-5.3.8/bootstrap.min.css" rel="stylesheet">
-<script src="../deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="../deps/Inter-0.5.0/font.css" rel="stylesheet">
+<script src="../deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="../deps/Figtree-0.5.0/font.css" rel="stylesheet">
 <link href="../deps/JetBrains_Mono-0.5.0/font.css" rel="stylesheet">
 <link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
@@ -107,8 +112,8 @@
       build();
     }
   })();
-  </script><!-- pkgdown --><script src="../pkgdown.js"></script><link href="../extra.css" rel="stylesheet">
-<script src="../extra.js"></script><meta property="og:title" content="Building with GitHub Actions">
+  </script><!-- pkgdown --><script src="../pkgdown.js"></script><script src="../extra.js"></script><meta property="og:title" content="Building with GitHub Actions">
+<meta property="og:image" content="https://r-pkg.thecoatlessprofessor.com/shinytauri/logo.svg">
 </head>
 <body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
@@ -176,8 +181,7 @@
 </nav><div class="container template-quarto">
 <div class="row">
   <main id="main" class="col-md-9"><div class="page-header">
-
-      <h1>Building with GitHub Actions</h1>
+      <img src="../logo.svg" class="logo" alt=""><h1>Building with GitHub Actions</h1>
 
 
 
@@ -194,7 +198,7 @@
     <p>Tauri builds an app only for the system it runs on: a disk image on macOS, an <code>.exe</code> installer on Windows, an AppImage on Linux. GitHub Actions has computers of each kind. shinytauri comes with a workflow that builds your app on all of them, and creates a GitHub release when you push a version tag.</p>
 <figure><img class="only-light" src="../reference/figures/ci-build-matrix.svg" alt="One git push starts four builds at once: macos-latest makes a .dmg for Macs with Apple silicon, macos-15-intel a .dmg for Intel Macs, windows-latest an .exe, and ubuntu-22.04 an .AppImage. For a tag such as v1.1.0 they come together as a GitHub release." style="width: 100%;"><img class="only-dark" src="../reference/figures/ci-build-matrix-dark.svg" alt="One git push starts four builds at once: macos-latest makes a .dmg for Macs with Apple silicon, macos-15-intel a .dmg for Intel Macs, windows-latest an .exe, and ubuntu-22.04 an .AppImage. For a tag such as v1.1.0 they come together as a GitHub release." style="width: 100%;"><figcaption>
 One push builds the app on each system. A version tag also makes a release.
-</figcaption></figure><section class="level2"><h2 id="why-automate">Why automate<a class="anchor" aria-label="anchor" href="#why-automate"></a>
+</figcaption></figure><section class="level2"><h2 id="benefits">Benefits<a class="anchor" aria-label="anchor" href="#benefits"></a>
 </h2>
 <table class="table caption-top">
 <colgroup>
@@ -446,7 +450,7 @@ One push builds the app on each system. A version tag also makes a release.
 <span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="kw">-</span><span class="at"> </span><span class="fu">run</span><span class="kw">:</span><span class="at"> pip install shiny shinylive</span></span></code></pre></div>
 <p>The packages in <code>requirements.txt</code> need no step. A <code>shinylive</code> export puts those that Pyodide has into the app, and the app downloads the others each time it starts. A <code>bundled</code> build installs them into the app. With the other strategies they are installed on the user’s computer.</p>
-</section><section class="level3"><h3 id="what-the-matrix-builds">What the matrix builds<a class="anchor" aria-label="anchor" href="#what-the-matrix-builds"></a>
+</section><section class="level3"><h3 id="builds-in-the-matrix">Builds in the matrix<a class="anchor" aria-label="anchor" href="#builds-in-the-matrix"></a>
 </h3>
 <table class="table caption-top">
 <colgroup>
@@ -546,7 +550,7 @@ One push builds the app on each system. A version tag also makes a release.
 </colgroup>
 <thead><tr class="header">
 <th>Secret</th>
-<th>What it holds</th>
+<th>Content</th>
 </tr></thead>
 <tbody>
 <tr class="odd">

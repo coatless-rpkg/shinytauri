@@ -5,9 +5,14 @@
 <meta http-equiv="X-UA-Compatible" content="IE=edge">
 <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
 <title>Troubleshooting Guide • shinytauri</title>
+<!-- favicons --><link rel="icon" type="image/png" sizes="96x96" href="../favicon-96x96.png">
+<link rel="icon" type="”image/svg+xml”" href="../favicon.svg">
+<link rel="apple-touch-icon" sizes="180x180" href="../apple-touch-icon.png">
+<link rel="icon" sizes="any" href="../favicon.ico">
+<link rel="manifest" href="../site.webmanifest">
 <script src="../lightswitch.js"></script><script src="../deps/jquery-3.6.0/jquery-3.6.0.min.js"></script><meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
 <link href="../deps/bootstrap-5.3.8/bootstrap.min.css" rel="stylesheet">
-<script src="../deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="../deps/Inter-0.5.0/font.css" rel="stylesheet">
+<script src="../deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="../deps/Figtree-0.5.0/font.css" rel="stylesheet">
 <link href="../deps/JetBrains_Mono-0.5.0/font.css" rel="stylesheet">
 <link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
@@ -107,8 +112,8 @@
       build();
     }
   })();
-  </script><!-- pkgdown --><script src="../pkgdown.js"></script><link href="../extra.css" rel="stylesheet">
-<script src="../extra.js"></script><meta property="og:title" content="Troubleshooting Guide">
+  </script><!-- pkgdown --><script src="../pkgdown.js"></script><script src="../extra.js"></script><meta property="og:title" content="Troubleshooting Guide">
+<meta property="og:image" content="https://r-pkg.thecoatlessprofessor.com/shinytauri/logo.svg">
 </head>
 <body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
@@ -176,8 +181,7 @@
 </nav><div class="container template-quarto">
 <div class="row">
   <main id="main" class="col-md-9"><div class="page-header">
-
-      <h1>Troubleshooting Guide</h1>
+      <img src="../logo.svg" class="logo" alt=""><h1>Troubleshooting Guide</h1>
 
 
 
@@ -193,8 +197,8 @@
 
     <p>This guide is for people who build apps with shinytauri. If someone gave you an app and it does not work, read <a href="troubleshooting-app-users.html">Troubleshooting for App Users</a>.</p>
 <p>Problems come in three phases: before the build, during <code><a href="../reference/export.html">export()</a></code>, and when the app runs.</p>
-<figure><img class="only-light" src="../reference/figures/troubleshooting-phases.svg" alt="Where to look for a problem. Before the build, sitrep_shinytauri() and app_check() find missing Rust, build tools, or R and Python packages. During export(), the last lines of the output say that packages were not installed or the Tauri build failed. When the app runs, Help, View Logs or run_tauri_app() shows why it does not start, crashes, or lacks a package." style="width: 100%;"><img class="only-dark" src="../reference/figures/troubleshooting-phases-dark.svg" alt="Where to look for a problem. Before the build, sitrep_shinytauri() and app_check() find missing Rust, build tools, or R and Python packages. During export(), the last lines of the output say that packages were not installed or the Tauri build failed. When the app runs, Help, View Logs or run_tauri_app() shows why it does not start, crashes, or lacks a package." style="width: 100%;"><figcaption>
-Three moments when something can go wrong, and where to look.
+<figure><img class="only-light" src="../reference/figures/troubleshooting-phases.svg" alt="The place to look for a problem at each stage. Before the build, sitrep_shinytauri() and app_check() find missing Rust, build tools, or R and Python packages. During export(), the last lines of the output say that packages were not installed or the Tauri build failed. In the running app, Help, View Logs or run_tauri_app() shows the reason for a failed start, a crash or a missing package." style="width: 100%;"><img class="only-dark" src="../reference/figures/troubleshooting-phases-dark.svg" alt="The place to look for a problem at each stage. Before the build, sitrep_shinytauri() and app_check() find missing Rust, build tools, or R and Python packages. During export(), the last lines of the output say that packages were not installed or the Tauri build failed. In the running app, Help, View Logs or run_tauri_app() shows the reason for a failed start, a crash or a missing package." style="width: 100%;"><figcaption>
+Three stages of an app, and the place to look for a problem in each.
 </figcaption></figure><section class="level2"><h2 id="start-with-a-full-report">Start with a full report<a class="anchor" aria-label="anchor" href="#start-with-a-full-report"></a>
 </h2>
 <p><code><a href="../reference/sitrep_shinytauri.html">sitrep_shinytauri()</a></code> looks at your computer and builds nothing.</p>
@@ -247,7 +251,7 @@ Three moments when something can go wrong, and where to look.
 </colgroup>
 <thead><tr class="header">
 <th>Function</th>
-<th>What it checks</th>
+<th>Checks</th>
 </tr></thead>
 <tbody>
 <tr class="odd">
@@ -287,8 +291,8 @@ Three moments when something can go wrong, and where to look.
 </h2>
 <table class="table caption-top">
 <thead><tr class="header">
-<th>You see</th>
-<th>What to do</th>
+<th>Message</th>
+<th>Solution</th>
 </tr></thead>
 <tbody>
 <tr class="odd">
@@ -378,9 +382,9 @@ Three moments when something can go wrong, and where to look.
 </h3>
 <table class="table caption-top">
 <thead><tr class="header">
-<th>You see</th>
-<th>The app</th>
-<th>What to do</th>
+<th>Message</th>
+<th>App</th>
+<th>Solution</th>
 </tr></thead>
 <tbody>
 <tr class="odd">
@@ -431,8 +435,8 @@ Three moments when something can go wrong, and where to look.
 <strong>An <code>msi</code> fails.</strong> It needs the optional Windows feature VBSCRIPT, and it holds only characters of Western European languages. The <code>.exe</code> installer has neither limit.</li>
 </ul></section><section class="level3"><h3 id="signing-or-updates-stop-the-build">Signing or updates stop the build<a class="anchor" aria-label="anchor" href="#signing-or-updates-stop-the-build"></a>
 </h3>
-<p>The settings are checked before anything is converted, and the keys and passwords before anything is compiled. The message names the setting or the variable. See <a href="code-signing.html#when-signing-fails">Code Signing</a> and <a href="auto-updates.html#when-something-fails">Automatic Updates</a>.</p>
-</section></section><section class="level2"><h2 id="runtime-problems">When the app runs<a class="anchor" aria-label="anchor" href="#runtime-problems"></a>
+<p>The settings are checked before anything is converted, and the keys and passwords before anything is compiled. The message names the setting or the variable. See <a href="code-signing.html#signing-errors">Code Signing</a> and <a href="auto-updates.html#troubleshooting">Automatic Updates</a>.</p>
+</section></section><section class="level2"><h2 id="runtime-problems">In the running app<a class="anchor" aria-label="anchor" href="#runtime-problems"></a>
 </h2>
 <p>Two places show what an app does:</p>
 <ul>

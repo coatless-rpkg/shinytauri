@@ -27,24 +27,24 @@ are driven automatically by what the runtime is doing.
 
 ![A line from the startup screen, with your logo and name, over the
 progress screen to your app, all in the same window. A side track holds
-a question if one is needed: install packages, or which R? A branch
+a prompt if one is needed: install packages, or choose an R. A branch
 leads to the error screen, with Retry and
 Quit.](../reference/figures/lifecycle-phases.svg)![A line from the
 startup screen, with your logo and name, over the progress screen to
-your app, all in the same window. A side track holds a question if one
-is needed: install packages, or which R? A branch leads to the error
+your app, all in the same window. A side track holds a prompt if one is
+needed: install packages, or choose an R. A branch leads to the error
 screen, with Retry and
 Quit.](../reference/figures/lifecycle-phases-dark.svg)
 
 The screens of one window, from the start to your app.
 
-| Phase | Shown when | What you control |
+| Phase | Shown for | Settings |
 |----|----|----|
-| Splash | The app is starting up | Logo image, loading text, text colour |
-| Preloader | The runtime is downloading or starting | Headline message |
-| Dependency confirmation | Missing R or Python packages were found | (automatic UI) |
-| Runtime picker | Several R or Python runtimes are installed | (automatic UI) |
-| Error | Anything failed during startup | (automatic UI with Retry / Quit) |
+| Splash | The first moments of a start | Logo image, loading text, text colour |
+| Preloader | The download or start of the runtime | Headline message |
+| Dependency confirmation | Missing R or Python packages | (automatic UI) |
+| Runtime picker | Several installed R or Python runtimes | (automatic UI) |
+| Error | Any failure during startup | (automatic UI with Retry / Quit) |
 
 ### Splash
 
@@ -53,11 +53,11 @@ animated pulse bar. The pieces you can change are the loading text, its
 colour, an optional logo image, and how long the splash lingers:
 
 ![A startup screen with its settings: the logo comes from splash.image,
-the name from app.name, the text and its colour from splash.text and
+the name from app.name, the text and its color from splash.text and
 splash.text_color, and the background from
 splash.background.](../reference/figures/splash-anatomy.svg)![A startup
 screen with its settings: the logo comes from splash.image, the name
-from app.name, the text and its colour from splash.text and
+from app.name, the text and its color from splash.text and
 splash.text_color, and the background from
 splash.background.](../reference/figures/splash-anatomy-dark.svg)
 
@@ -180,7 +180,7 @@ own screens: the splash, the progress, error and closing screens, and a
 suite’s launcher. shinytauri reads four values from it, using the
 [brand.yml](https://posit-dev.github.io/brand-yml/) format:
 
-| `_brand.yml` key | Where it shows |
+| `_brand.yml` key | Use |
 |----|----|
 | `color.background` | The page behind every screen |
 | `color.foreground` | Titles and text |
@@ -218,7 +218,7 @@ color.foreground for the text, color.primary for the app icons and
 color.background for the
 window.](../reference/figures/brand-roles-dark.svg)
 
-Which value of `_brand.yml` goes where, on the launcher of a suite.
+The values of `_brand.yml` on the launcher of a suite.
 
 ### Bootswatch themes
 
@@ -241,7 +241,7 @@ installed, or does not know the name, the export says so and leaves the
 theme out, so the screens use the colours under `color`, or the default
 colours when there are none.
 
-### Which setting wins
+### Order of precedence
 
 1.  `splash.background`, `splash.text_color` and `preloader.background`
     in `_shinytauri.yml`.
@@ -330,22 +330,22 @@ tray:
 | `tooltip` | Text shown when the user hovers the icon, until the app reports its first status. After that the tooltip reads `<name> - <status>`, such as `My Dashboard - Running` | App name |
 | `icon` | Path to a PNG tray icon, relative to the app directory. If the file is missing, the build warns and uses the app icon | App icon |
 
-### What the buttons do
+### Minimize and close buttons
 
 The two toggles route the window’s minimize and close buttons:
 
-![Where the window's buttons lead. Minimize goes to the tray with
+![The window's buttons and the tray. Minimize goes to the tray with
 minimize_to_tray: true, the default, and to the taskbar or Dock with
 false. Close goes to the tray with close_to_tray: true, and quits the
 app with false, the default. In the tray the app goes on
-running.](../reference/figures/tray-buttons.svg)![Where the window's
-buttons lead. Minimize goes to the tray with minimize_to_tray: true, the
+running.](../reference/figures/tray-buttons.svg)![The window's buttons
+and the tray. Minimize goes to the tray with minimize_to_tray: true, the
 default, and to the taskbar or Dock with false. Close goes to the tray
 with close_to_tray: true, and quits the app with false, the default. In
 the tray the app goes on
 running.](../reference/figures/tray-buttons-dark.svg)
 
-Where the window goes when people minimize or close it.
+The Minimize and Close buttons, with and without the tray.
 
 | `minimize_to_tray` | `close_to_tray` | Minimize button | Close button |
 |--------------------|-----------------|-----------------|--------------|
@@ -426,7 +426,7 @@ and an Edit menu so that Cmd+Q, Cmd+C and Cmd+V keep working. On Windows
 and Linux the window has no menu bar. A suite keeps its Apps menu either
 way.
 
-### What each template includes
+### Template contents
 
 ![Two lines past the menus App, File, Edit, View, Window and Help. The
 default template stops at all of them. The minimal template passes View

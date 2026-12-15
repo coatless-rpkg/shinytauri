@@ -5,9 +5,14 @@
 <meta http-equiv="X-UA-Compatible" content="IE=edge">
 <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
 <title>Troubleshooting for App Users • shinytauri</title>
+<!-- favicons --><link rel="icon" type="image/png" sizes="96x96" href="../favicon-96x96.png">
+<link rel="icon" type="”image/svg+xml”" href="../favicon.svg">
+<link rel="apple-touch-icon" sizes="180x180" href="../apple-touch-icon.png">
+<link rel="icon" sizes="any" href="../favicon.ico">
+<link rel="manifest" href="../site.webmanifest">
 <script src="../lightswitch.js"></script><script src="../deps/jquery-3.6.0/jquery-3.6.0.min.js"></script><meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
 <link href="../deps/bootstrap-5.3.8/bootstrap.min.css" rel="stylesheet">
-<script src="../deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="../deps/Inter-0.5.0/font.css" rel="stylesheet">
+<script src="../deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="../deps/Figtree-0.5.0/font.css" rel="stylesheet">
 <link href="../deps/JetBrains_Mono-0.5.0/font.css" rel="stylesheet">
 <link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
@@ -107,8 +112,8 @@
       build();
     }
   })();
-  </script><!-- pkgdown --><script src="../pkgdown.js"></script><link href="../extra.css" rel="stylesheet">
-<script src="../extra.js"></script><meta property="og:title" content="Troubleshooting for App Users">
+  </script><!-- pkgdown --><script src="../pkgdown.js"></script><script src="../extra.js"></script><meta property="og:title" content="Troubleshooting for App Users">
+<meta property="og:image" content="https://r-pkg.thecoatlessprofessor.com/shinytauri/logo.svg">
 </head>
 <body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
@@ -176,8 +181,7 @@
 </nav><div class="container template-quarto">
 <div class="row">
   <main id="main" class="col-md-9"><div class="page-header">
-
-      <h1>Troubleshooting for App Users</h1>
+      <img src="../logo.svg" class="logo" alt=""><h1>Troubleshooting for App Users</h1>
 
 
 
@@ -195,8 +199,8 @@
 <p>If you make apps yourself, read the <a href="troubleshooting.html">Troubleshooting Guide</a>.</p>
 <table class="table caption-top">
 <thead><tr class="header">
-<th>What happened</th>
-<th>Where to look</th>
+<th>Problem</th>
+<th>Section</th>
 </tr></thead>
 <tbody>
 <tr class="odd">
@@ -224,7 +228,7 @@
 <section class="level2"><h2 id="your-computer-blocked-the-app">Your computer blocked the app<a class="anchor" aria-label="anchor" href="#your-computer-blocked-the-app"></a>
 </h2>
 <p>macOS and Windows warn about a downloaded app when they do not know who made it. This does not mean that the app is harmful. It does mean that nobody checked it for you, so go on only if you trust the person who gave it to you.</p>
-<figure><img class="only-light" src="../reference/figures/os-block-dialogs.svg" alt="How to open an app that is not signed. macOS says that Apple could not verify the app: click Done, then in System Settings, under Privacy and Security, click Open Anyway. Windows says Windows protected your PC: click More info, check the name of the app, and click Run anyway." style="width: 100%;"><img class="only-dark" src="../reference/figures/os-block-dialogs-dark.svg" alt="How to open an app that is not signed. macOS says that Apple could not verify the app: click Done, then in System Settings, under Privacy and Security, click Open Anyway. Windows says Windows protected your PC: click More info, check the name of the app, and click Run anyway." style="width: 100%;"><figcaption>
+<figure><img class="only-light" src="../reference/figures/os-block-dialogs.svg" alt="The way to open an app that is not signed. macOS says that Apple could not verify the app: click Done, then in System Settings, under Privacy and Security, click Open Anyway. Windows says Windows protected your PC: click More info, check the name of the app, and click Run anyway." style="width: 100%;"><img class="only-dark" src="../reference/figures/os-block-dialogs-dark.svg" alt="The way to open an app that is not signed. macOS says that Apple could not verify the app: click Done, then in System Settings, under Privacy and Security, click Open Anyway. Windows says Windows protected your PC: click More info, check the name of the app, and click Run anyway." style="width: 100%;"><figcaption>
 The way past the warning for an app that is not signed.
 </figcaption></figure><section class="level3"><h3 id="macos">macOS<a class="anchor" aria-label="anchor" href="#macos"></a>
 </h3>
@@ -248,20 +252,20 @@ The way past the warning for an app that is not signed.
 </section></section><section class="level2"><h2 id="the-error-screen">The error screen<a class="anchor" aria-label="anchor" href="#the-error-screen"></a>
 </h2>
 <p>When an app cannot start, or stops, it shows this screen.</p>
-<figure><img class="only-light" src="../reference/figures/error-screen-anatomy.svg" alt="The error screen of an app. At the top what went wrong, here Application crashed, with the message R process exited unexpectedly (code 1). Show details opens what R or Python said last, here that there is no package called DT: send that to the developer. Below are two buttons: Retry, which starts the app again, and Quit." style="width: 100%;"><img class="only-dark" src="../reference/figures/error-screen-anatomy-dark.svg" alt="The error screen of an app. At the top what went wrong, here Application crashed, with the message R process exited unexpectedly (code 1). Show details opens what R or Python said last, here that there is no package called DT: send that to the developer. Below are two buttons: Retry, which starts the app again, and Quit." style="width: 100%;"><figcaption>
-The error screen, and what each part is for.
+<figure><img class="only-light" src="../reference/figures/error-screen-anatomy.svg" alt="The error screen of an app. At the top the problem, here Application crashed, with the message R process exited unexpectedly (code 1). Show details opens the last output of R or Python, here that there is no package called DT: send that to the developer. Below are two buttons: Retry, which starts the app again, and Quit." style="width: 100%;"><img class="only-dark" src="../reference/figures/error-screen-anatomy-dark.svg" alt="The error screen of an app. At the top the problem, here Application crashed, with the message R process exited unexpectedly (code 1). Show details opens the last output of R or Python, here that there is no package called DT: send that to the developer. Below are two buttons: Retry, which starts the app again, and Quit." style="width: 100%;"><figcaption>
+The parts of the error screen.
 </figcaption></figure><p>Click <strong>Retry</strong> first. It starts the app again, and many problems are gone then, such as a network that was away for a moment.</p>
 <p>If the error comes back, look at the title. It tells you how far the app got.</p>
-<figure><img class="only-light" src="../reference/figures/app-startup-steps.svg" alt="What an app does when it opens, and the title of the error screen if a step fails. Find R, Python or the container, or download it: Failed to start. Install packages, in some apps: Package installation failed. Start the app: Application crashed. Wait for it, 3 minutes at most: Failed to start. Show it: The window stopped unexpectedly." style="width: 100%;"><img class="only-dark" src="../reference/figures/app-startup-steps-dark.svg" alt="What an app does when it opens, and the title of the error screen if a step fails. Find R, Python or the container, or download it: Failed to start. Install packages, in some apps: Package installation failed. Start the app: Application crashed. Wait for it, 3 minutes at most: Failed to start. Show it: The window stopped unexpectedly." style="width: 100%;"><figcaption>
-The steps of a start. The title of the error screen tells you how far the app got.
+<figure><img class="only-light" src="../reference/figures/app-startup-steps.svg" alt="The steps of an app's start, and the title of the error screen if a step fails. Find R, Python or the container, or download it: Failed to start. Install packages, in some apps: Package installation failed. Start the app: Application crashed. Wait for it, 3 minutes at most: Failed to start. Show it: The window stopped unexpectedly." style="width: 100%;"><img class="only-dark" src="../reference/figures/app-startup-steps-dark.svg" alt="The steps of an app's start, and the title of the error screen if a step fails. Find R, Python or the container, or download it: Failed to start. Install packages, in some apps: Package installation failed. Start the app: Application crashed. Wait for it, 3 minutes at most: Failed to start. Show it: The window stopped unexpectedly." style="width: 100%;"><figcaption>
+The steps of a start, and the title of the error screen for each.
 </figcaption></figure><p>Some apps have an error screen of their own design, which looks different.</p>
 <section class="level3"><h3 id="failed-to-start">Failed to start<a class="anchor" aria-label="anchor" href="#failed-to-start"></a>
 </h3>
 <p>The app could not get R, Python or its container to run. The message says why.</p>
 <table class="table caption-top">
 <thead><tr class="header">
-<th>The message says</th>
-<th>What to do</th>
+<th>Message</th>
+<th>Solution</th>
 </tr></thead>
 <tbody>
 <tr class="odd">
@@ -299,8 +303,8 @@ The steps of a start. The title of the error screen tells you how far the app go
 <p>Some apps run in a container, which needs the program Docker or Podman:</p>
 <table class="table caption-top">
 <thead><tr class="header">
-<th>The message says</th>
-<th>What to do</th>
+<th>Message</th>
+<th>Solution</th>
 </tr></thead>
 <tbody>
 <tr class="odd">
@@ -364,20 +368,20 @@ R process exited unexpectedly (signal SIGKILL)</code></pre>
 </colgroup>
 <thead><tr class="header">
 <th>Choice</th>
-<th>When to take it</th>
+<th>Best for</th>
 </tr></thead>
 <tbody>
 <tr class="odd">
 <td><strong>System library (R default)</strong></td>
-<td>You use R yourself, and want the packages there too</td>
+<td>People who use R themselves and want the packages there too</td>
 </tr>
 <tr class="even">
 <td><strong>App-local library</strong></td>
-<td>You do not use R, or you want to keep your own R as it is. Only this app uses that folder</td>
+<td>People who do not use R, or who want to keep their own R as it is. Only this app uses that folder</td>
 </tr>
 <tr class="odd">
 <td><strong>Custom path…</strong></td>
-<td>Someone told you which folder to use</td>
+<td>A folder that someone told you to use</td>
 </tr>
 </tbody>
 </table>
@@ -422,7 +426,7 @@ R process exited unexpectedly (signal SIGKILL)</code></pre>
 </section><section class="level3"><h3 id="the-app-does-not-open-on-an-older-mac">The app does not open on an older Mac<a class="anchor" aria-label="anchor" href="#the-app-does-not-open-on-an-older-mac"></a>
 </h3>
 <p>It needs macOS 15 or newer.</p>
-</section></section><section class="level2"><h2 id="what-to-send-the-developer">What to send the developer<a class="anchor" aria-label="anchor" href="#what-to-send-the-developer"></a>
+</section></section><section class="level2"><h2 id="information-for-the-developer">Information for the developer<a class="anchor" aria-label="anchor" href="#information-for-the-developer"></a>
 </h2>
 <ol type="1">
 <li>The title and the message of the error screen.</li>
