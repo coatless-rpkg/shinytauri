@@ -561,7 +561,8 @@ pub fn load_config(resources: &Path) -> Result<ShellConfig, ConfigError> {
 /// `env_value` (the value of `SHINYTAURI_RESOURCES`) wins when it is not
 /// empty, holds the file, and `exe_dir` is a cargo output folder: an
 /// installed app ignores the variable. Otherwise `<resource_dir>/resources`
-/// is used when it holds the file.
+/// is used when it holds the file, without the `\\?\` that Windows puts in
+/// front of a canonical path when the path is valid without it.
 pub fn resolve_resources_dir(
     env_value: Option<&OsStr>,
     resource_dir: Option<&Path>,
@@ -577,7 +578,9 @@ pub fn resolve_resources_dir(
         }
     }
     if let Some(resource_dir) = resource_dir {
-        let bundled = resource_dir.join("resources");
+        // tauri-utils canonicalizes the app's own path. R cannot read a
+        // `\\?\` path, and Python's static files refuse one that holds `/`.
+        let bundled = dunce::simplified(resource_dir).join("resources");
         if holds_config(&bundled, &mut tried) {
             return Ok(bundled);
         }
@@ -1007,6 +1010,22 @@ mod tests {
             resolve_resources_dir(Some(env.as_os_str()), Some(&bundled), Some(&exe)).unwrap(),
             bundled.join("resources")
         );
+    }
+
+    #[test]
+    fn gives_the_bundled_folder_without_windows_verbatim_prefix() {
+        // A canonical path on Windows starts with `\\?\`, as the resource
+        // folder tauri-utils gives an installed app does.
+        let tmp = tempfile::tempdir().unwrap();
+        let bundled = fs::canonicalize(tmp.path()).unwrap().join("bundled");
+        write_config(&bundled.join("resources"), FULL_CONFIG);
+        let found = resolve_resources_dir(None, Some(&bundled), None).unwrap();
+        assert!(
+            !found.to_string_lossy().starts_with(r"\\?\"),
+            "{}",
+            found.display()
+        );
+        assert!(found.join(CONFIG_FILE).is_file());
     }
 
     #[test]

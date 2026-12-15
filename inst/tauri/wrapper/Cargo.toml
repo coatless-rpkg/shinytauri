@@ -35,6 +35,7 @@ reqwest = { version = "0.13", default-features = false, features = ["rustls-no-p
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 sha2 = { version = "0.11", default-features = false }
 tempfile = "3"
+dunce = "1"
 rfd = { version = "=0.18.0", default-features = false, features = ["gtk3", "common-controls-v6"] }
 png = { version = "0.18", optional = true }
 tauri-plugin-updater = { version = "=2.14.1", default-features = false, features = ["rustls-tls"] }

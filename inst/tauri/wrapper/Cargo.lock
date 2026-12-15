@@ -3141,6 +3141,7 @@ dependencies = [
  "base64 0.23.1",
  "block2",
  "bytes",
+ "dunce",
  "http-body-util",
  "hyper",
  "hyper-util",
