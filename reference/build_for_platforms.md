@@ -98,6 +98,10 @@ failed.
 
 ## Details
 
+A build that makes a Windows installer first checks that the installer
+can open every file in `resources/`
+([`check_windows_path_lengths()`](https://r-pkg.thecoatlessprofessor.com/shinytauri/reference/check_windows_path_lengths.md)).
+
 A signed macOS build signs the programs and libraries in `resources/`
 first
 ([`sign_macos_files()`](https://r-pkg.thecoatlessprofessor.com/shinytauri/reference/sign_macos_files.md)),

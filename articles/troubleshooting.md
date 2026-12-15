@@ -249,6 +249,13 @@ that start with `warning:` do not stop a build.
   and it holds only characters of Western European languages. The `.exe`
   installer has neither limit.
 
+On Windows a build also stops, before anything compiles, when a file in
+the app’s resources would have a path of 260 characters or more. The
+installer cannot open such a file. A bundled Python holds files 145
+characters deep, so a folder whose path is longer than about 100
+characters is enough. The message says how long the folder’s path may
+be. Export to a folder with a shorter path, such as `C:\apps\myapp`.
+
 ### Signing or updates stop the build
 
 The settings are checked before anything is converted, and the keys and

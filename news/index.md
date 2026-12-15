@@ -59,7 +59,10 @@ and follows it up to commit `f22d49e`. Settings live in
   `webr::eval_js(await = TRUE)` fail. A UTF-16 text file that R
   downloads arrives there as UTF-8.
 - `build.formats` adds an `msi` on Windows and a `deb` or an `rpm` on
-  Linux. `installer.per_machine` installs a Windows app for all users.
+  Linux. `installer.per_machine` installs a Windows app for all users. A
+  Windows build stops before it compiles when a file of the app would
+  have a path of 260 characters or more, which the installer cannot
+  open. The message says how long the folder’s path may be.
 - `sign = TRUE` signs apps on macOS, Windows and Linux, the bundled R or
   Python included, and notarizes macOS apps. Unsigned macOS apps get an
   ad-hoc signature.

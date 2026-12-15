@@ -165,7 +165,9 @@ failed.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p>A signed macOS build signs the programs and libraries in <code>resources/</code> first
+    <p>A build that makes a Windows installer first checks that the installer can
+open every file in <code>resources/</code> (<code><a href="check_windows_path_lengths.html">check_windows_path_lengths()</a></code>).</p>
+<p>A signed macOS build signs the programs and libraries in <code>resources/</code> first
 (<code><a href="sign_macos_files.html">sign_macos_files()</a></code>), and has each built app checked
 (<code><a href="check_macos_app.html">check_macos_app()</a></code>).</p>
 <p>With updates on, <code>dist</code> also gets the update files with their signatures, and

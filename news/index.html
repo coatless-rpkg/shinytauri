@@ -83,7 +83,7 @@
 <li>An app keeps working while its window is hidden, so it can go on using the processor and the battery there.</li>
 <li>From macOS 27 on, <code>shinylive</code> apps run R on the page’s own thread, as a plot needs more stack than a worker has there. The window does not react while R computes, and <code><a href="https://rdrr.io/r/base/readline.html" class="external-link">readline()</a></code>, <code><a href="https://rdrr.io/r/base/browser.html" class="external-link">browser()</a></code> and <code>webr::eval_js(await = TRUE)</code> fail. A UTF-16 text file that R downloads arrives there as UTF-8.</li>
 <li>
-<code>build.formats</code> adds an <code>msi</code> on Windows and a <code>deb</code> or an <code>rpm</code> on Linux. <code>installer.per_machine</code> installs a Windows app for all users.</li>
+<code>build.formats</code> adds an <code>msi</code> on Windows and a <code>deb</code> or an <code>rpm</code> on Linux. <code>installer.per_machine</code> installs a Windows app for all users. A Windows build stops before it compiles when a file of the app would have a path of 260 characters or more, which the installer cannot open. The message says how long the folder’s path may be.</li>
 <li>
 <code>sign = TRUE</code> signs apps on macOS, Windows and Linux, the bundled R or Python included, and notarizes macOS apps. Unsigned macOS apps get an ad-hoc signature.</li>
 <li>

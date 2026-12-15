@@ -433,7 +433,9 @@ Three stages of an app, and the place to look for a problem in each.
 <strong>On Windows, the app is still open.</strong> Windows does not let a build replace a program that runs. Close the app and build again.</li>
 <li>
 <strong>An <code>msi</code> fails.</strong> It needs the optional Windows feature VBSCRIPT, and it holds only characters of Western European languages. The <code>.exe</code> installer has neither limit.</li>
-</ul></section><section class="level3"><h3 id="signing-or-updates-stop-the-build">Signing or updates stop the build<a class="anchor" aria-label="anchor" href="#signing-or-updates-stop-the-build"></a>
+</ul>
+<p>On Windows a build also stops, before anything compiles, when a file in the app’s resources would have a path of 260 characters or more. The installer cannot open such a file. A bundled Python holds files 145 characters deep, so a folder whose path is longer than about 100 characters is enough. The message says how long the folder’s path may be. Export to a folder with a shorter path, such as <code>C:\apps\myapp</code>.</p>
+</section><section class="level3"><h3 id="signing-or-updates-stop-the-build">Signing or updates stop the build<a class="anchor" aria-label="anchor" href="#signing-or-updates-stop-the-build"></a>
 </h3>
 <p>The settings are checked before anything is converted, and the keys and passwords before anything is compiled. The message names the setting or the variable. See <a href="code-signing.html#signing-errors">Code Signing</a> and <a href="auto-updates.html#troubleshooting">Automatic Updates</a>.</p>
 </section></section><section class="level2"><h2 id="runtime-problems">In the running app<a class="anchor" aria-label="anchor" href="#runtime-problems"></a>
