@@ -6,7 +6,7 @@ puts the app. A suite reads `_brand.yml` at its root, then the one in
 its first app's source folder, the first `apps` entry's `path` resolved
 against the root with
 [`resolve_config_path()`](https://r-pkg.thecoatlessprofessor.com/shinytauri/reference/resolve_config_path.md).
-With neither, the pages get the default colours. That brand styles the
+With neither, the pages get the default colors. That brand styles the
 launcher, and the startup page of each app without a `_brand.yml` of its
 own.
 [`export_multi_app()`](https://r-pkg.thecoatlessprofessor.com/shinytauri/reference/export_multi_app.md)
@@ -46,4 +46,4 @@ resolve_brand_yml(output_dir, is_multi_app, suite_root = NULL, apps = NULL)
 
 ## Value
 
-List with brand settings, or `NULL` for the default colours.
+List with brand settings, or `NULL` for the default colors.

@@ -471,6 +471,6 @@ Remove anything private from it first, such as folder names.
   Suites](https://r-pkg.thecoatlessprofessor.com/shinytauri/articles/multi-app-suites.md):
   several apps in one window
 - [Customizations](https://r-pkg.thecoatlessprofessor.com/shinytauri/articles/customizations.md):
-  colours, menus and startup screens
+  colors, menus and startup screens
 - [Troubleshooting](https://r-pkg.thecoatlessprofessor.com/shinytauri/articles/troubleshooting.md):
   common errors and how to fix them

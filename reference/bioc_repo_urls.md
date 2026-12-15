@@ -5,7 +5,7 @@ them, and never on a mirror set on the build machine with
 `options(BioC_mirror)` or `R_BIOC_MIRROR`. The addresses go to the
 users, and
 [`is_bioc_repo_url()`](https://r-pkg.thecoatlessprofessor.com/shinytauri/reference/is_bioc_repo_url.md)
-recognises Bioconductor by them.
+recognizes Bioconductor by them.
 
 ## Usage
 

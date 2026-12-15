@@ -218,7 +218,7 @@ The screens of one window, from the start to your app.
 <tr class="odd">
 <td>Splash</td>
 <td>The first moments of a start</td>
-<td>Logo image, loading text, text colour</td>
+<td>Logo image, loading text, text color</td>
 </tr>
 <tr class="even">
 <td>Preloader</td>
@@ -244,7 +244,7 @@ The screens of one window, from the start to your app.
 </table>
 <section class="level3"><h3 id="splash">Splash<a class="anchor" aria-label="anchor" href="#splash"></a>
 </h3>
-<p>The first thing the user sees. By default, the app’s name above an animated pulse bar. The pieces you can change are the loading text, its colour, an optional logo image, and how long the splash lingers:</p>
+<p>The first thing the user sees. By default, the app’s name above an animated pulse bar. The pieces you can change are the loading text, its color, an optional logo image, and how long the splash lingers:</p>
 <figure><img class="only-light" src="../reference/figures/splash-anatomy.svg" alt="A startup screen with its settings: the logo comes from splash.image, the name from app.name, the text and its color from splash.text and splash.text_color, and the background from splash.background." style="width: 100%;"><img class="only-dark" src="../reference/figures/splash-anatomy-dark.svg" alt="A startup screen with its settings: the logo comes from splash.image, the name from app.name, the text and its color from splash.text and splash.text_color, and the background from splash.background." style="width: 100%;"><figcaption>
 The parts of the startup screen, and the setting for each.
 </figcaption></figure><div class="sourceCode" id="cb1"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="fu">splash</span><span class="kw">:</span></span>
@@ -282,7 +282,7 @@ The parts of the startup screen, and the setting for each.
 </tr>
 <tr class="even">
 <td><code>text_color</code></td>
-<td>Colour of the loading text (hex or CSS colour)</td>
+<td>Color of the loading text (hex or CSS color)</td>
 <td><code>"#333333"</code></td>
 </tr>
 <tr class="odd">
@@ -292,18 +292,18 @@ The parts of the startup screen, and the setting for each.
 </tr>
 <tr class="even">
 <td><code>background</code></td>
-<td>Background colour of the lifecycle window during the splash phase (hex or CSS colour)</td>
+<td>Background color of the lifecycle window during the splash phase (hex or CSS color)</td>
 <td>
 <code>null</code> (inherit from <code>_brand.yml</code>)</td>
 </tr>
 </tbody>
 </table>
-<p>If you set <code>splash.background</code>, that wins. Otherwise the window inherits its background colour from <a href="https://posit-dev.github.io/brand-yml/" class="external-link"><code>_brand.yml &gt; color &gt; background</code></a>, and falls back to a soft off-white (<code>#f8fafc</code>) when no brand file is present.</p>
+<p>If you set <code>splash.background</code>, that wins. Otherwise the window inherits its background color from <a href="https://posit-dev.github.io/brand-yml/" class="external-link"><code>_brand.yml &gt; color &gt; background</code></a>, and falls back to a soft off-white (<code>#f8fafc</code>) when no brand file is present.</p>
 <p>If you do not set any splash keys at all, the splash still shows: the app name comes from <code>app.name</code>, and the rest uses defaults. Override only the keys you care about.</p>
 <div>
 <blockquote>
 <p><strong>Tip</strong></p>
-<p>A PNG with a transparent background sits cleanly on whatever colour the lifecycle window happens to use, light or dark.</p>
+<p>A PNG with a transparent background sits cleanly on whatever color the lifecycle window happens to use, light or dark.</p>
 </blockquote>
 </div>
 </section><section class="level3"><h3 id="preloader">Preloader<a class="anchor" aria-label="anchor" href="#preloader"></a>
@@ -338,7 +338,7 @@ The parts of the startup screen, and the setting for each.
 </tr>
 <tr class="odd">
 <td><code>background</code></td>
-<td>Background colour during the preloader phase (hex or CSS colour)</td>
+<td>Background color during the preloader phase (hex or CSS color)</td>
 <td>
 <code>null</code> (inherit from <code>_brand.yml</code>)</td>
 </tr>
@@ -435,7 +435,7 @@ The three styles of the progress screen.
 <p><code>custom_splash_html</code> and <code>custom_error_html</code> replace the full inner content of the corresponding state <code>&lt;div&gt;</code>. Any HTML is accepted; inline styles are allowed by the lifecycle window’s Content Security Policy. Leave both <code>null</code> to use the branded defaults driven by your other splash and preloader settings.</p>
 </section></section><section class="level2"><h2 id="brand">Brand<a class="anchor" aria-label="anchor" href="#brand"></a>
 </h2>
-<p>A <code>_brand.yml</code> next to your app sets the colours and font of the shell’s own screens: the splash, the progress, error and closing screens, and a suite’s launcher. shinytauri reads four values from it, using the <a href="https://posit-dev.github.io/brand-yml/" class="external-link">brand.yml</a> format:</p>
+<p>A <code>_brand.yml</code> next to your app sets the colors and font of the shell’s own screens: the splash, the progress, error and closing screens, and a suite’s launcher. shinytauri reads four values from it, using the <a href="https://posit-dev.github.io/brand-yml/" class="external-link">brand.yml</a> format:</p>
 <table class="table caption-top">
 <colgroup>
 <col style="width: 52%">
@@ -465,7 +465,7 @@ The three styles of the progress screen.
 </tr>
 </tbody>
 </table>
-<p>The other colours, such as cards, grey text, tags, borders and the progress track, are blended from the background and the foreground. A dark brand gets light text on slightly lighter cards, and a light brand the reverse. Text on the primary colour is white or near-black, whichever reads better, and error and warning messages keep a red or amber tint that stays readable on both.</p>
+<p>The other colors, such as cards, gray text, tags, borders and the progress track, are blended from the background and the foreground. A dark brand gets light text on slightly lighter cards, and a light brand the reverse. Text on the primary color is white or near-black, whichever reads better, and error and warning messages keep a red or amber tint that stays readable on both.</p>
 <div class="sourceCode" id="cb4"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="co"># _brand.yml</span></span>
 <span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="fu">color</span><span class="kw">:</span></span>
 <span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">background</span><span class="kw">:</span><span class="at"> </span><span class="st">"#222222"</span></span>
@@ -473,7 +473,7 @@ The three styles of the progress screen.
 <span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">primary</span><span class="kw">:</span><span class="at"> </span><span class="st">"#375a7f"</span></span>
 <span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a><span class="fu">typography</span><span class="kw">:</span></span>
 <span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">base</span><span class="kw">:</span><span class="at"> Lato</span></span></code></pre></div>
-<p>Colours are hex values, such as <code>"#375a7f"</code>, or colour names, such as <code>darkslategray</code>. A key can also name a colour from <code>color.palette</code>. Anything else is ignored, so a <code>_brand.yml</code> cannot change the screens’ layout.</p>
+<p>Colors are hex values, such as <code>"#375a7f"</code>, or color names, such as <code>darkslategray</code>. A key can also name a color from <code>color.palette</code>. Anything else is ignored, so a <code>_brand.yml</code> cannot change the screens’ layout.</p>
 <figure><img class="only-light" src="../reference/figures/brand-roles.svg" alt="A dark launcher with the brand values it uses: typography.base.family for the font, color.foreground for the text, color.primary for the app icons and color.background for the window." style="width: 100%;"><img class="only-dark" src="../reference/figures/brand-roles-dark.svg" alt="A dark launcher with the brand values it uses: typography.base.family for the font, color.foreground for the text, color.primary for the app icons and color.background for the window." style="width: 100%;"><figcaption>
 The values of <code>_brand.yml</code> on the launcher of a suite.
 </figcaption></figure><section class="level3"><h3 id="bootswatch-themes">Bootswatch themes<a class="anchor" aria-label="anchor" href="#bootswatch-themes"></a>
@@ -484,17 +484,17 @@ The values of <code>_brand.yml</code> on the launcher of a suite.
 <span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">shiny</span><span class="kw">:</span></span>
 <span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">theme</span><span class="kw">:</span></span>
 <span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">preset</span><span class="kw">:</span><span class="at"> darkly</span></span></code></pre></div>
-<p>shinytauri reads the theme’s colours and font from bslib when you export, so bslib must be installed on the machine that builds the app. Colours set under <code>color</code> win over the theme’s. If bslib is not installed, or does not know the name, the export says so and leaves the theme out, so the screens use the colours under <code>color</code>, or the default colours when there are none.</p>
+<p>shinytauri reads the theme’s colors and font from bslib when you export, so bslib must be installed on the machine that builds the app. Colors set under <code>color</code> win over the theme’s. If bslib is not installed, or does not know the name, the export says so and leaves the theme out, so the screens use the colors under <code>color</code>, or the default colors when there are none.</p>
 </section><section class="level3"><h3 id="order-of-precedence">Order of precedence<a class="anchor" aria-label="anchor" href="#order-of-precedence"></a>
 </h3>
 <ol type="1">
 <li>
 <code>splash.background</code>, <code>splash.text_color</code> and <code>preloader.background</code> in <code>_shinytauri.yml</code>.</li>
-<li>The colours and font in <code>_brand.yml</code>.</li>
+<li>The colors and font in <code>_brand.yml</code>.</li>
 <li>The Bootswatch theme named in <code>_brand.yml</code>.</li>
-<li>The default light colours.</li>
+<li>The default light colors.</li>
 </ol>
-<p>With a brand and no <code>splash.text_color</code>, the splash’s loading text uses the brand’s grey text. When the brand’s text would not read on <code>splash.background</code> or <code>preloader.background</code>, those screens use white or dark text instead. A value that is not a CSS colour is left out with a warning. Without a <code>_brand.yml</code>, every screen keeps its default colours.</p>
+<p>With a brand and no <code>splash.text_color</code>, the splash’s loading text uses the brand’s gray text. When the brand’s text would not read on <code>splash.background</code> or <code>preloader.background</code>, those screens use white or dark text instead. A value that is not a CSS color is left out with a warning. Without a <code>_brand.yml</code>, every screen keeps its default colors.</p>
 <div>
 <blockquote>
 <p><strong>Note</strong></p>
@@ -607,7 +607,7 @@ The Minimize and Close buttons, with and without the tray.
 <p>Clicking the tray icon opens a built-in menu: a left click on macOS and Linux, and a right click on Windows. On Windows, a double click on the icon brings the window forward. The menu has three entries:</p>
 <ul>
 <li>
-<strong>Status: …</strong>, a greyed-out line that says what the app is doing, such as Starting… or Running.</li>
+<strong>Status: …</strong>, a grayed-out line that says what the app is doing, such as Starting… or Running.</li>
 <li>
 <strong>Show</strong> brings the window forward.</li>
 <li>
@@ -641,7 +641,7 @@ The Minimize and Close buttons, with and without the tray.
 <div>
 <blockquote>
 <p><strong>Note</strong></p>
-<p>The default icon, a window outline, is a <em>template</em> image on macOS: the menu bar draws it in the colour of its text, for light and dark mode. An icon you supply is shown as it is, in its own colours.</p>
+<p>The default icon, a window outline, is a <em>template</em> image on macOS: the menu bar draws it in the color of its text, for light and dark mode. An icon you supply is shown as it is, in its own colors.</p>
 </blockquote>
 </div>
 <p>The tray reads PNG files only, on every platform. So when the app icon is an <code>.icns</code> or an <code>.ico</code> file, set <code>tray.icon</code> to a PNG. Otherwise <code><a href="../reference/export.html">export()</a></code> warns, and the tray shows a built-in icon, a small window outline. The tray also shows this icon when neither <code>tray.icon</code> nor an app icon is set, and when the PNG cannot be read at run time.</p>

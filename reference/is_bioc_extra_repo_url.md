@@ -1,4 +1,4 @@
-# Recognise Bioconductor addresses other than the three the export keeps
+# Recognize Bioconductor addresses other than the three the export keeps
 
 The export replaces Bioconductor addresses with the software, annotation
 and experiment repositories of one release. Addresses such as

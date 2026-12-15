@@ -1,6 +1,6 @@
-# Recognise Bioconductor repository addresses
+# Recognize Bioconductor repository addresses
 
-Recognise Bioconductor repository addresses
+Recognize Bioconductor repository addresses
 
 ## Usage
 

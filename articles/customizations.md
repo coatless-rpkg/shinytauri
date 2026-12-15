@@ -40,7 +40,7 @@ The screens of one window, from the start to your app.
 
 | Phase | Shown for | Settings |
 |----|----|----|
-| Splash | The first moments of a start | Logo image, loading text, text colour |
+| Splash | The first moments of a start | Logo image, loading text, text color |
 | Preloader | The download or start of the runtime | Headline message |
 | Dependency confirmation | Missing R or Python packages | (automatic UI) |
 | Runtime picker | Several installed R or Python runtimes | (automatic UI) |
@@ -50,7 +50,7 @@ The screens of one window, from the start to your app.
 
 The first thing the user sees. By default, the app’s name above an
 animated pulse bar. The pieces you can change are the loading text, its
-colour, an optional logo image, and how long the splash lingers:
+color, an optional logo image, and how long the splash lingers:
 
 ![A startup screen with its settings: the logo comes from splash.image,
 the name from app.name, the text and its color from splash.text and
@@ -77,12 +77,12 @@ splash:
 | `enabled` | Show the splash state at all; if `false`, the lifecycle window opens directly to the preloader | `true` |
 | `duration` | Minimum display time in milliseconds before transitioning out of the splash | `1500` |
 | `text` | Loading text shown under the logo | `"Loading..."` |
-| `text_color` | Colour of the loading text (hex or CSS colour) | `"#333333"` |
+| `text_color` | Color of the loading text (hex or CSS color) | `"#333333"` |
 | `image` | Path to a PNG logo, relative to the app directory; rendered at up to 128 px square. If the file is missing, the build warns and the splash shows the app’s initial | none |
-| `background` | Background colour of the lifecycle window during the splash phase (hex or CSS colour) | `null` (inherit from `_brand.yml`) |
+| `background` | Background color of the lifecycle window during the splash phase (hex or CSS color) | `null` (inherit from `_brand.yml`) |
 
 If you set `splash.background`, that wins. Otherwise the window inherits
-its background colour from
+its background color from
 [`_brand.yml > color > background`](https://posit-dev.github.io/brand-yml/),
 and falls back to a soft off-white (`#f8fafc`) when no brand file is
 present.
@@ -93,8 +93,8 @@ only the keys you care about.
 
 > **Tip**
 >
-> A PNG with a transparent background sits cleanly on whatever colour
-> the lifecycle window happens to use, light or dark.
+> A PNG with a transparent background sits cleanly on whatever color the
+> lifecycle window happens to use, light or dark.
 
 ### Preloader
 
@@ -115,7 +115,7 @@ preloader:
 |----|----|----|
 | `message` | Headline shown above the phase detail | `"Loading application..."` |
 | `style` | Loading indicator: `"spinner"`, `"bar"`, or `"dots"` | `"spinner"` |
-| `background` | Background colour during the preloader phase (hex or CSS colour) | `null` (inherit from `_brand.yml`) |
+| `background` | Background color during the preloader phase (hex or CSS color) | `null` (inherit from `_brand.yml`) |
 
 The three styles render differently above the progress bar:
 
@@ -175,7 +175,7 @@ splash and preloader settings.
 
 ## Brand
 
-A `_brand.yml` next to your app sets the colours and font of the shell’s
+A `_brand.yml` next to your app sets the colors and font of the shell’s
 own screens: the splash, the progress, error and closing screens, and a
 suite’s launcher. shinytauri reads four values from it, using the
 [brand.yml](https://posit-dev.github.io/brand-yml/) format:
@@ -187,12 +187,12 @@ suite’s launcher. shinytauri reads four values from it, using the
 | `color.primary` | The logo tile, progress bars, buttons and launcher icons |
 | `typography.base` | The font, with the system font after it |
 
-The other colours, such as cards, grey text, tags, borders and the
+The other colors, such as cards, gray text, tags, borders and the
 progress track, are blended from the background and the foreground. A
 dark brand gets light text on slightly lighter cards, and a light brand
-the reverse. Text on the primary colour is white or near-black,
-whichever reads better, and error and warning messages keep a red or
-amber tint that stays readable on both.
+the reverse. Text on the primary color is white or near-black, whichever
+reads better, and error and warning messages keep a red or amber tint
+that stays readable on both.
 
 ``` yaml
 # _brand.yml
@@ -204,8 +204,8 @@ typography:
   base: Lato
 ```
 
-Colours are hex values, such as `"#375a7f"`, or colour names, such as
-`darkslategray`. A key can also name a colour from `color.palette`.
+Colors are hex values, such as `"#375a7f"`, or color names, such as
+`darkslategray`. A key can also name a color from `color.palette`.
 Anything else is ignored, so a `_brand.yml` cannot change the screens’
 layout.
 
@@ -234,27 +234,26 @@ defaults:
       preset: darkly
 ```
 
-shinytauri reads the theme’s colours and font from bslib when you
-export, so bslib must be installed on the machine that builds the app.
-Colours set under `color` win over the theme’s. If bslib is not
-installed, or does not know the name, the export says so and leaves the
-theme out, so the screens use the colours under `color`, or the default
-colours when there are none.
+shinytauri reads the theme’s colors and font from bslib when you export,
+so bslib must be installed on the machine that builds the app. Colors
+set under `color` win over the theme’s. If bslib is not installed, or
+does not know the name, the export says so and leaves the theme out, so
+the screens use the colors under `color`, or the default colors when
+there are none.
 
 ### Order of precedence
 
 1.  `splash.background`, `splash.text_color` and `preloader.background`
     in `_shinytauri.yml`.
-2.  The colours and font in `_brand.yml`.
+2.  The colors and font in `_brand.yml`.
 3.  The Bootswatch theme named in `_brand.yml`.
-4.  The default light colours.
+4.  The default light colors.
 
 With a brand and no `splash.text_color`, the splash’s loading text uses
-the brand’s grey text. When the brand’s text would not read on
+the brand’s gray text. When the brand’s text would not read on
 `splash.background` or `preloader.background`, those screens use white
-or dark text instead. A value that is not a CSS colour is left out with
-a warning. Without a `_brand.yml`, every screen keeps its default
-colours.
+or dark text instead. A value that is not a CSS color is left out with a
+warning. Without a `_brand.yml`, every screen keeps its default colors.
 
 > **Note**
 >
@@ -359,7 +358,7 @@ Clicking the tray icon opens a built-in menu: a left click on macOS and
 Linux, and a right click on Windows. On Windows, a double click on the
 icon brings the window forward. The menu has three entries:
 
-- **Status: …**, a greyed-out line that says what the app is doing, such
+- **Status: …**, a grayed-out line that says what the app is doing, such
   as Starting… or Running.
 - **Show** brings the window forward.
 - **Quit** exits the app.
@@ -375,8 +374,8 @@ icon brings the window forward. The menu has three entries:
 > **Note**
 >
 > The default icon, a window outline, is a *template* image on macOS:
-> the menu bar draws it in the colour of its text, for light and dark
-> mode. An icon you supply is shown as it is, in its own colours.
+> the menu bar draws it in the color of its text, for light and dark
+> mode. An icon you supply is shown as it is, in its own colors.
 
 The tray reads PNG files only, on every platform. So when the app icon
 is an `.icns` or an `.ico` file, set `tray.icon` to a PNG. Otherwise

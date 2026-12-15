@@ -347,11 +347,11 @@ install anything twice.
 
 ## Theming a suite
 
-A `_brand.yml` at the suite’s root sets the colours and font of the
+A `_brand.yml` at the suite’s root sets the colors and font of the
 launcher, and of the startup, progress and error screens of every app.
 An app with a `_brand.yml` of its own uses that one instead, for its
 launcher card and its startup screens. Back at the launcher, the suite’s
-colours return.
+colors return.
 
     my-suite/
     ├── _shinytauri.yml

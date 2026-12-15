@@ -96,8 +96,8 @@ read by `apps_manifest.rs`. Lists a suite's apps for the launcher.
       ]
     }
 
-Each app's `theme` holds its shell colours and font, from its own
+Each app's `theme` holds its shell colors and font, from its own
 `_brand.yml` or else the suite's, with the names `shell_theme_vars()`
-gives. The launcher colours the app's card from `primary` and
+gives. The launcher colors the app's card from `primary` and
 `on_primary`, and the startup page sets every entry as a `--se-<name>`
 CSS property when it opens for that app.

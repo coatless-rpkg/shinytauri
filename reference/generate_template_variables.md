@@ -83,8 +83,8 @@ A double mustache HTML-escapes an entry, so it belongs in HTML markup.
 Text in a page's script comes as JSON from
 [`json_for_script()`](https://r-pkg.thecoatlessprofessor.com/shinytauri/reference/json_for_script.md).
 
-The pages' colours and font reach them only as `theme_css` and
+The pages' colors and font reach them only as `theme_css` and
 `launcher_theme_css`, one `--se-<name>: <value>;` line per entry, which
 each page places unescaped in its `:root` rule. Every value in them is a
-parsed hex colour, a CSS colour checked by `css_color()`, or a font list
+parsed hex color, a CSS color checked by `css_color()`, or a font list
 checked by `brand_font_stack()`.

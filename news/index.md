@@ -34,7 +34,7 @@ and follows it up to commit `f22d49e`. Settings live in
 - Container apps build their own Docker or Podman image at first launch.
   The window names the step or the package being installed, and the
   engine’s own output goes to the log.
-- `_brand.yml` sets the colours and font of the launcher, startup and
+- `_brand.yml` sets the colors and font of the launcher, startup and
   error screens, for each app of a suite too.
 - Apps keep 30 days of logs in `~/.shinytauri/apps/<slug>/logs/`, show a
   crash screen with Retry when the server ends, ask before closing while

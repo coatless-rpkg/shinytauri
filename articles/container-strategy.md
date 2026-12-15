@@ -141,7 +141,7 @@ computer, named after the app’s slug and tagged with `container.tag`,
 which defaults to the R or Python version:
 `shinytauri/my-containerized-app:4.6.2`, for example. Two apps share an
 image only when they have the same slug, so give each app a slug of its
-own. The image is labelled with the hash of its Dockerfile, whose last
+own. The image is labeled with the hash of its Dockerfile, whose last
 line names the hash of the entrypoint beside it, and the Dockerfile
 lists the app’s packages, so when an update of the app changes them, the
 next launch builds the image again under the same name. If that build
