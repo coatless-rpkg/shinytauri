@@ -272,7 +272,8 @@ Two places show what an app does:
 
 The error screen says **Application crashed** or **Failed to start**,
 and **Show details** holds the last lines that R or Python printed. The
-usual reason is a package that shinytauri did not find in your code:
+log holds them too, under `R output:` or `Python output:`. The usual
+reason is a package that shinytauri did not find in your code:
 
     Error in library(DT) : there is no package called 'DT'
     ModuleNotFoundError: No module named 'pandas'

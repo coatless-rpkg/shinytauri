@@ -447,7 +447,7 @@ Three stages of an app, and the place to look for a problem in each.
 </ul>
 <section class="level3"><h3 id="the-app-works-in-r-or-python-but-not-as-a-desktop-app">The app works in R or Python but not as a desktop app<a class="anchor" aria-label="anchor" href="#the-app-works-in-r-or-python-but-not-as-a-desktop-app"></a>
 </h3>
-<p>The error screen says <strong>Application crashed</strong> or <strong>Failed to start</strong>, and <strong>Show details</strong> holds the last lines that R or Python printed. The usual reason is a package that shinytauri did not find in your code:</p>
+<p>The error screen says <strong>Application crashed</strong> or <strong>Failed to start</strong>, and <strong>Show details</strong> holds the last lines that R or Python printed. The log holds them too, under <code>R output:</code> or <code>Python output:</code>. The usual reason is a package that shinytauri did not find in your code:</p>
 <pre><code>Error in library(DT) : there is no package called 'DT'
 ModuleNotFoundError: No module named 'pandas'</code></pre>
 <p>shinytauri finds the packages of an R app in its code, such as <code><a href="https://github.com/rstudio/DT" class="external-link">library(DT)</a></code> and <code>DT::datatable()</code>. For a Python app it reads <code>requirements.txt</code>, or else <code>pyproject.toml</code>, and never the <code>import</code> lines. Add what is missing to that file, or name it in <code>_shinytauri.yml</code>:</p>
