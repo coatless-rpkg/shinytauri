@@ -140,10 +140,22 @@ test_that("installer.per_machine picks the install mode of the NSIS installer", 
     tauri_conf("Demo App", "demo-app", "1.0.0", "com.example.demo",
                list(installer = list(per_machine = per_machine)), bundles)$bundle$windows
   }
-  expect_equal(windows(TRUE)$nsis, list(installMode = "perMachine"))
-  expect_equal(windows(FALSE)$nsis, list(installMode = "currentUser"))
-  expect_null(windows(NULL)$nsis)
+  expect_equal(windows(TRUE)$nsis$installMode, "perMachine")
+  expect_equal(windows(FALSE)$nsis$installMode, "currentUser")
+  expect_null(windows(NULL)$nsis$installMode)
   expect_null(windows(TRUE, c("app", "dmg"))$nsis)
+})
+
+test_that("the NSIS installer and its uninstaller show the app's icon", {
+  nsis <- function(bundles) {
+    tauri_conf("Demo App", "demo-app", "1.0.0", "com.example.demo", list(), bundles)$bundle$windows$nsis
+  }
+  # The icon set's own .ico, which the app icon or icons.win replaces.
+  icons <- list(installerIcon = "icons/icon.ico", uninstallerIcon = "icons/icon.ico")
+  expect_equal(nsis("nsis"), icons)
+  expect_equal(nsis(c("nsis", "msi")), icons)
+  expect_null(nsis("msi"))
+  expect_null(nsis(c("app", "dmg")))
 })
 
 test_that("an msi gets an upgrade code from the identifier, whatever the app's name", {

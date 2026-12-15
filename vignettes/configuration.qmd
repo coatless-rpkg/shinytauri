@@ -379,7 +379,7 @@ If you want different artwork on one system (for example, a monochrome Windows i
 | `win` | string | `.ico` | Windows icon, used for a Windows build |
 | `linux` | string | `.png` | Linux icon; it is the app icon only when `icon` is not set and Linux is the first target |
 
-Paths are relative to the app directory, or to the suite root of a multi-app suite, whatever the working directory (see [File paths](#file-paths)). The app icon is `icon` when it is set, and otherwise the `icons` entry for the first target platform. The `icon` argument of `export()` overrides both, and is relative to the working directory. When `icon` is set, `icons.mac` replaces the macOS icon only if it is an `.icns` file, and `icons.win` the Windows icon only if it is an `.ico` file. If the chosen file does not exist, `export()` stops with an error that names the key and the path it checked. When no icon is set at all, the build uses a default icon.
+Paths are relative to the app directory, or to the suite root of a multi-app suite, whatever the working directory (see [File paths](#file-paths)). The app icon is `icon` when it is set, and otherwise the `icons` entry for the first target platform. The `icon` argument of `export()` overrides both, and is relative to the working directory. When `icon` is set, `icons.mac` replaces the macOS icon only if it is an `.icns` file, and `icons.win` the Windows icon only if it is an `.ico` file. If the chosen file does not exist, `export()` stops with an error that names the key and the path it checked. When no icon is set at all, the build uses a default icon. On Windows, the installer and its uninstaller show the app icon too.
 
 ::: {.callout-tip}
 ## Creating icons

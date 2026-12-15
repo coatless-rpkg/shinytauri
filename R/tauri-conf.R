@@ -106,8 +106,12 @@ tauri_conf <- function(product_name, app_slug, version, identifier, config,
     install_mode$silent <- TRUE
   }
   windows <- list(webviewInstallMode = install_mode)
-  if ("nsis" %in% bundles && !is.null(per_machine)) {
-    windows$nsis <- list(installMode = if (isTRUE(per_machine)) "perMachine" else "currentUser")
+  if ("nsis" %in% bundles) {
+    # Without these the installer and its uninstaller show NSIS's own icon.
+    windows$nsis <- list(installerIcon = "icons/icon.ico", uninstallerIcon = "icons/icon.ico")
+    if (!is.null(per_machine)) {
+      windows$nsis$installMode <- if (isTRUE(per_machine)) "perMachine" else "currentUser"
+    }
   }
   if ("msi" %in% bundles) {
     windows$wix <- list(upgradeCode = uuid_v5(identifier))
