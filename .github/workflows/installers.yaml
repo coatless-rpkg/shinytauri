@@ -185,7 +185,10 @@ jobs:
           status=0
           Rscript e2e-tests/installers.R --strategy bundled \
             --out "$SMOKE_OUT/bundled-r" --timeout 300 || status=1
-          Rscript e2e-tests/installers.R --strategy bundled --app e2e-tests/py-min \
+          # makensis cannot open a path of 260 characters or more, and a .pyc
+          # in shiny's templates is 145 characters inside the project's
+          # resources: the build goes in the runner's shorter temp folder.
+          TMPDIR="$RUNNER_TEMP" Rscript e2e-tests/installers.R --strategy bundled --app e2e-tests/py-min \
             --out "$SMOKE_OUT/bundled-py" --timeout 300 || status=1
           exit "$status"
 
