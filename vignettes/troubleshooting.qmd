@@ -218,7 +218,7 @@ Two places show what an app does:
 
 ### The app works in R or Python but not as a desktop app
 
-The error screen says **Application crashed** or **Failed to start**, and **Show details** holds the last lines that R or Python printed. The usual reason is a package that shinytauri did not find in your code:
+The error screen says **Application crashed** or **Failed to start**, and **Show details** holds the last lines that R or Python printed. The log holds them too, under `R output:` or `Python output:`. The usual reason is a package that shinytauri did not find in your code:
 
 ```
 Error in library(DT) : there is no package called 'DT'

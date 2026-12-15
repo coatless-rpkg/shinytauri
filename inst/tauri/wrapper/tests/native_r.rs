@@ -666,6 +666,33 @@ async fn a_crash_before_ready_is_server_crashed() {
     assert!(stderr.contains("there is no package called"), "{stderr:?}");
 }
 
+/// The log file says why R ended, and not only that it did: what R printed
+/// goes there before the status.
+#[tokio::test]
+async fn a_crash_before_ready_writes_what_r_printed_to_the_log() {
+    let _serial = ONE_AT_A_TIME.lock().await;
+    let fx = Fixture::new(json!({"mode": "crash"}));
+    let r = fx.native_r(free_port());
+    let log = StatusLog::new();
+    let watch = watch_log();
+
+    assert_eq!(start(&r, &log).await, Err(StartError::Reported));
+    let lines = watch.lines();
+    let output = lines
+        .iter()
+        .position(|line| line.starts_with("ERROR R output:\n  "))
+        .unwrap_or_else(|| panic!("no R output in {lines:#?}"));
+    assert!(
+        lines[output].contains("there is no package called"),
+        "{}",
+        lines[output]
+    );
+    let status = lines
+        .iter()
+        .position(|line| line.contains("server_crashed: R process exited unexpectedly"));
+    assert!(status.is_some_and(|status| status > output), "{lines:#?}");
+}
+
 /// R writes more stderr than a pipe holds, so it ends only if every line is
 /// read, and the report keeps them all.
 #[tokio::test]

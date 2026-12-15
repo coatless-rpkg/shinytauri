@@ -22,6 +22,7 @@ use crate::debug::{self, Level};
 use crate::download::{
     DownloadLimits, Failure, Online, check_online, client, install_runtime, redirect_check,
 };
+use crate::logfile;
 use crate::ports::{PortConflict, choose_port};
 use crate::preferences::{
     DEFAULT_SLUG, LibContext, LibTarget, PrefKeys, Preferences, app_dir, create_library, pref_keys,
@@ -1159,10 +1160,12 @@ impl Core {
                 let waited = u64::try_from(self.startup_timeout.as_millis()).unwrap_or(u64::MAX);
                 let message = (texts.timeout)(&format_seconds(waited));
                 let stderr = rest_of_stderr(&mut started.stderr, &started.tail).await;
+                log_output(texts, &stderr);
                 Status::new(Phase::Error, message).with_detail(json!({"stderr": stderr}))
             }
             Outcome::Ended(exit) => {
                 let stderr = rest_of_stderr(&mut started.stderr, &started.tail).await;
+                log_output(texts, &stderr);
                 if crashed(&exit) {
                     crash_status(texts, &exit, stderr)
                 } else {
@@ -1316,7 +1319,31 @@ async fn watch_after_ready(
         return;
     }
     let stderr = rest_of_stderr(&mut stderr, &tail).await;
+    log_output(texts, &stderr);
     let _ = shared.finish(generation, &log, crash_status(texts, &exit, stderr));
+}
+
+/// The log entry for what a server printed before it failed: `<R|Python>
+/// output:` and then `stderr` without the blank space at its ends, laid out
+/// by [`logfile::escape_block`], as the container backend writes a
+/// container's logs. Output that is only blank space gives none.
+fn output_dump(texts: &Texts, stderr: &str) -> Option<String> {
+    let output = stderr.trim();
+    (!output.is_empty()).then(|| {
+        format!(
+            "{} output:\n{}",
+            texts.lang.name(),
+            logfile::escape_block(output)
+        )
+    })
+}
+
+/// Writes [`output_dump`] at ERROR, before the failure's status, so the log
+/// file says why the server ended and not only that it did.
+fn log_output(texts: &Texts, stderr: &str) {
+    if let Some(dump) = output_dump(texts, stderr) {
+        debug::log(Level::Error, &dump);
+    }
 }
 
 /// Whether the process ended by a signal or with a code other than 0.
@@ -1635,6 +1662,20 @@ mod tests {
             crash_status(&R_TEXTS, &exit(Some(2), None), "oops".into()).detail,
             Some(json!({"stderr": "oops", "code": 2, "signal": null}))
         );
+    }
+
+    #[test]
+    fn a_failed_server_s_output_is_one_block() {
+        assert_eq!(
+            output_dump(&R_TEXTS, "\nError in loadNamespace(x) : there is no package called 'shiny'\nExecution halted\n\n")
+                .as_deref(),
+            Some("R output:\n  Error in loadNamespace(x) : there is no package called 'shiny'\n  Execution halted")
+        );
+        assert_eq!(
+            output_dump(&PY_TEXTS, "Traceback\n").as_deref(),
+            Some("Python output:\n  Traceback")
+        );
+        assert_eq!(output_dump(&R_TEXTS, " \n\t\n"), None);
     }
 
     #[test]
