@@ -1,9 +1,9 @@
-# Colours and font for the shell's own pages (the launcher and the startup,
+# Colors and font for the shell's own pages (the launcher and the startup,
 # progress, error and shutdown screens), worked out from a _brand.yml.
 
-#' The shell's colours without a brand
+#' The shell's colors without a brand
 #'
-#' These are the exact colours the launcher and startup screens have always
+#' These are the exact colors the launcher and startup screens have always
 #' used, so a project without a `_brand.yml` looks as it did.
 #'
 #' @keywords internal
@@ -28,7 +28,7 @@ SHELL_THEME_DEFAULT <- list(
   font = "system-ui, -apple-system, BlinkMacSystemFont, sans-serif"
 )
 
-# The text colours offered on primary-coloured buttons and badges.
+# The text colors offered on primary-colored buttons and badges.
 ON_PRIMARY_CHOICES <- c("#ffffff", "#111827")
 
 # Font names that already are system fonts: a preset naming one of these adds
@@ -38,16 +38,16 @@ SYSTEM_FONT_NAMES <- c(
   "monospace", "Segoe UI"
 )
 
-# Preset colours read from bslib, by preset name, for the whole R session. A
+# Preset colors read from bslib, by preset name, for the whole R session. A
 # preset that could not be read is stored as FALSE, so its message shows once.
 brand_preset_cache <- new.env(parent = emptyenv())
 
-#' Read a brand colour as `#rrggbb`
+#' Read a brand color as `#rrggbb`
 #'
-#' @param x A colour from a brand: `#rgb`, `#rrggbb`, `#rrggbbaa` (the alpha is
-#'   dropped) or a colour name R knows.
+#' @param x A color from a brand: `#rgb`, `#rrggbb`, `#rrggbbaa` (the alpha is
+#'   dropped) or a color name R knows.
 #' @return A lower-case `"#rrggbb"` string, or `NULL` for anything else, so a
-#'   brand value never reaches a page unless it is a plain colour.
+#'   brand value never reaches a page unless it is a plain color.
 #' @keywords internal
 #' @noRd
 parse_brand_color <- function(x) {
@@ -71,9 +71,9 @@ hex_to_rgb <- function(hex) {
   strtoi(substring(hex, c(2, 4, 6), c(3, 5, 7)), 16L)
 }
 
-#' Blend two colours
+#' Blend two colors
 #'
-#' @param a,b Colours as `"#rrggbb"`.
+#' @param a,b Colors as `"#rrggbb"`.
 #' @param amount How far to go from `a` toward `b`, from 0 to 1.
 #' @return The blend as `"#rrggbb"`.
 #' @keywords internal
@@ -89,9 +89,9 @@ relative_luminance <- function(hex) {
   sum(c(0.2126, 0.7152, 0.0722) * linear)
 }
 
-#' Contrast between two colours, as WCAG 2 defines it
+#' Contrast between two colors, as WCAG 2 defines it
 #'
-#' @param a,b Colours as `"#rrggbb"`.
+#' @param a,b Colors as `"#rrggbb"`.
 #' @return A ratio from 1 to 21.
 #' @keywords internal
 #' @noRd
@@ -111,7 +111,7 @@ is_dark_color <- function(color) {
 }
 
 # The least blend of `fg` into `bg`, starting at `from`, that reaches `ratio`
-# against every colour in `against`; `fg` itself when none does.
+# against every color in `against`; `fg` itself when none does.
 readable_blend <- function(bg, fg, from, ratio, against) {
   for (amount in seq(from, 1, by = 0.05)) {
     color <- mix_colors(bg, fg, amount)
@@ -122,7 +122,7 @@ readable_blend <- function(bg, fg, from, ratio, against) {
   fg
 }
 
-# `color` itself when it reaches `ratio` against every colour in `against`,
+# `color` itself when it reaches `ratio` against every color in `against`,
 # else the least blend of it toward `target` that does; `target` when none
 # does.
 readable_toward <- function(color, target, ratio, against) {
@@ -158,7 +158,7 @@ pluck_list <- function(x, ...) {
 
 bslib_installed <- function() requireNamespace("bslib", quietly = TRUE)
 
-#' Read a Bootswatch preset's colours and font from bslib
+#' Read a Bootswatch preset's colors and font from bslib
 #'
 #' @param preset A preset name, such as `"darkly"`.
 #' @return `list(background, foreground, primary, font)`, or `NULL` when bslib
@@ -183,7 +183,7 @@ read_bslib_preset <- function(preset) {
   if (!bslib_installed()) {
     cli::cli_inform(c(
       "i" = "Ignoring the {.val {preset}} theme in {.file _brand.yml}: the shell
-             reads its colours from the {.pkg bslib} package, which is not installed."
+             reads its colors from the {.pkg bslib} package, which is not installed."
     ))
     return(NULL)
   }
@@ -227,12 +227,12 @@ brand_font_stack <- function(family) {
   paste0("\"", trimws(family), "\", ", SHELL_THEME_DEFAULT$font)
 }
 
-#' The shell's colours and font for a brand
+#' The shell's colors and font for a brand
 #'
 #' Reads `color.background`, `color.foreground`, `color.primary` and
 #' `typography.base` from a brand. A Bootswatch theme named under
 #' `defaults: shiny: theme: preset` fills what those leave out. Without a
-#' background or foreground, the neutral colours stay as they are today;
+#' background or foreground, the neutral colors stay as they are today;
 #' with one, the others are blended from it so that text stays readable on a
 #' dark or a light brand.
 #'
@@ -267,14 +267,14 @@ brand_theme <- function(brand) {
   c(theme_colors(bg, fg, theme$primary), list(font = theme$font))
 }
 
-#' The shell's colours for a background and text colour
+#' The shell's colors for a background and text color
 #'
-#' The cards, borders and grey text are blended from the two. Error and
-#' warning text, and the secondary button's label, start from today's colours
+#' The cards, borders and gray text are blended from the two. Error and
+#' warning text, and the secondary button's label, start from today's colors
 #' and move toward white or black until they read at 4.5:1, so they stay
 #' readable on a mid-tone background too.
 #'
-#' @param bg,fg,primary Colours as `"#rrggbb"`.
+#' @param bg,fg,primary Colors as `"#rrggbb"`.
 #' @return A list with the names of `SHELL_THEME_DEFAULT` but `font`.
 #' @keywords internal
 #' @noRd
@@ -306,16 +306,16 @@ theme_colors <- function(bg, fg, primary) {
   )
 }
 
-# The CSS colour functions a splash or preloader setting may use. Inside the
+# The CSS color functions a splash or preloader setting may use. Inside the
 # parentheses only letters, digits, spaces and . , % / + - are allowed, so a
 # value can neither leave its declaration nor open a comment or a string.
 CSS_COLOR_FUNCTION <- "^(rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\\([-+0-9A-Za-z.,%/ ]*\\)$"
 
-#' Read a splash or preloader colour from _shinytauri.yml
+#' Read a splash or preloader color from _shinytauri.yml
 #'
-#' @param x The value as written: a hex colour, a colour name, or one CSS
-#'   colour function such as `rgb(26, 26, 46)`. A trailing `;` is dropped.
-#' @return The colour as written, or `NULL` for anything else.
+#' @param x The value as written: a hex color, a color name, or one CSS
+#'   color function such as `rgb(26, 26, 46)`. A trailing `;` is dropped.
+#' @return The color as written, or `NULL` for anything else.
 #' @keywords internal
 #' @noRd
 css_color <- function(x) {
@@ -331,8 +331,8 @@ css_color <- function(x) {
 #' Everything the startup page styles itself with
 #'
 #' The splash and preloader settings win over the brand. When the brand's
-#' text does not read on one of their colours, that part of the page gets
-#' text colours worked out for it instead.
+#' text does not read on one of their colors, that part of the page gets
+#' text colors worked out for it instead.
 #'
 #' @param brand A parsed `_brand.yml`, or `NULL`.
 #' @param config The app's configuration, for its `splash` and `preloader`
@@ -362,7 +362,7 @@ shell_theme_vars <- function(brand, config) {
     readable_text_on(splash_hex)
   }
 
-  # The config is merged with the defaults, so the default text colour means
+  # The config is merged with the defaults, so the default text color means
   # that none was set.
   default_text <- SHINYTAURI_DEFAULTS$splash$text_color
   text_color <- config$splash$text_color

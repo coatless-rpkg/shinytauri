@@ -169,7 +169,7 @@ container:                   # Used when runtime_strategy is "container"
 splash:                      # Startup screen
   enabled: true
   duration: 1500             # Shortest time to show it (ms)
-  background: null           # null = the _brand.yml colour
+  background: null           # null = the _brand.yml color
   image: null                # PNG logo, up to 128 px square
   text: "Loading..."
   text_color: "#333333"
@@ -177,7 +177,7 @@ splash:                      # Startup screen
 preloader:                   # Progress screen
   style: "spinner"           # "spinner", "bar" or "dots"
   message: "Loading application..."
-  background: null           # null = the _brand.yml colour
+  background: null           # null = the _brand.yml color
 
 tray:
   enabled: false
@@ -716,13 +716,13 @@ These sections shape the screens and menus around your app. The [Customizations]
 |-----|------|---------|-------------|
 | `splash.enabled` | boolean | `true` | Show the startup screen; with `false`, the window opens on the progress screen |
 | `splash.duration` | integer (ms) | `1500` | Shortest time to show the startup screen |
-| `splash.background` | string | `null` | CSS colour; `null` uses the `_brand.yml` colour |
+| `splash.background` | string | `null` | CSS color; `null` uses the `_brand.yml` color |
 | `splash.image` | string | `null` | PNG logo, shown up to 128 px square |
 | `splash.text` | string | `"Loading..."` | Text under the app name |
-| `splash.text_color` | string | `"#333333"` | CSS colour of that text |
+| `splash.text_color` | string | `"#333333"` | CSS color of that text |
 | `preloader.style` | string | `"spinner"` | `"spinner"`, `"bar"`, or `"dots"` |
 | `preloader.message` | string | `"Loading application..."` | Headline of the progress screen |
-| `preloader.background` | string | `null` | CSS colour; `null` uses the `_brand.yml` colour |
+| `preloader.background` | string | `null` | CSS color; `null` uses the `_brand.yml` color |
 | `menu.enabled` | boolean | `true` | Build the application menu |
 | `menu.template` | string | `"default"` | `"default"` or `"minimal"` |
 | `menu.show_dev_tools` | boolean | `false` | Build the app with DevTools and add Toggle Developer Tools to the View menu |

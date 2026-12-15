@@ -1,5 +1,5 @@
-// Behaviour test for the startup page's head script (inst/tauri/ui/lifecycle.html), which gives a suite app's startup screen
-// that app's colours. Runs from any folder:
+// Behavior test for the startup page's head script (inst/tauri/ui/lifecycle.html), which gives a suite app's startup screen
+// that app's colors. Runs from any folder:
 //   node --test inst/tauri/wrapper/tests/js/startup-theme.test.js
 'use strict';
 
@@ -65,7 +65,7 @@ test('the app named in ?app= gets its theme, in order', () => {
   ]);
 });
 
-test('no theme for the app means no colours set', () => {
+test('no theme for the app means no colors set', () => {
   for (const search of ['', '?app=beta', '?app=__proto__', '?app=constructor', '?app=hasOwnProperty', '?app=']) {
     assert.deepEqual(run(search, THEMES), [], `search ${JSON.stringify(search)}`);
   }

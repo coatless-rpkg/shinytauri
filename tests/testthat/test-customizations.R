@@ -63,7 +63,7 @@ test_that("splash defaults flow through to template variables", {
   expect_equal(.property(vars$theme_css, "splash-text"), "#333333")
 })
 
-test_that("colours reach the templates only through the theme's CSS properties", {
+test_that("colors reach the templates only through the theme's CSS properties", {
   vars <- .cust_template_vars(
     splash = list(background = "#000000", text_color = "#ffffff"),
     preloader = list(background = "#222222")
@@ -124,7 +124,7 @@ test_that("preloader.background falls back to brand background, then to a litera
   grepl(paste0("--se-", name, ": ", value), root, fixed = TRUE)
 }
 
-test_that("with no brand the pages render today's colours", {
+test_that("with no brand the pages render today's colors", {
   vars <- .cust_template_vars()
   for (page in c("launcher.html", "lifecycle.html")) {
     html <- .render_page(page, vars)
@@ -141,7 +141,7 @@ test_that("with no brand the pages render today's colours", {
       expect_true(.has_property(root, "splash-text", "#333333;"))
     }
 
-    # Every other colour on the page comes from those properties, but for the
+    # Every other color on the page comes from those properties, but for the
     # error icon's red and white and the cards' shadows.
     rest <- sub(root, "", html, fixed = TRUE)
     hexes <- regmatches(rest, gregexpr("#[0-9A-Fa-f]{3,8}\\b", rest))[[1]]
@@ -153,7 +153,7 @@ test_that("with no brand the pages render today's colours", {
   }
 })
 
-test_that("a brand's colours and font reach the pages", {
+test_that("a brand's colors and font reach the pages", {
   brand <- list(
     color = list(background = "#222222", foreground = "#ffffff"),
     typography = list(base = list(family = "Lato"))
@@ -166,7 +166,7 @@ test_that("a brand's colours and font reach the pages", {
   }
   root <- .root_rule(.render_page("lifecycle.html", vars))
   expect_true(.has_property(root, "splash-background", "#222222;"))
-  # Without a splash text colour of its own, the splash text is the brand's grey.
+  # Without a splash text color of its own, the splash text is the brand's gray.
   expect_true(.has_property(root, "splash-text", paste0(brand_theme(brand)$muted, ";")))
 })
 
@@ -201,7 +201,7 @@ test_that("splash and preloader settings still win over the brand", {
   expect_true(.has_property(root, "splash-text", "#eaeaea;"))
 })
 
-test_that("a splash or preloader colour that could break the page is not used", {
+test_that("a splash or preloader color that could break the page is not used", {
   for (bad in c("rgb(30, 30, 30", "#123456 /* dark", "url('bg.png #111111", "red; }")) {
     vars <- .cust_template_vars(
       splash = list(background = bad, text_color = bad),
@@ -214,7 +214,7 @@ test_that("a splash or preloader colour that could break the page is not used", 
   }
 })
 
-test_that("validate_config drops a splash or preloader colour that is not a CSS colour", {
+test_that("validate_config drops a splash or preloader color that is not a CSS color", {
   for (bad in c("rgb(30, 30, 30", "#123456 /* dark", "url('bg.png #111111", "red; }", "12")) {
     expect_warning(v <- validate_config(list(splash = list(background = bad))), "splash.background")
     expect_null(v$splash$background)
@@ -225,7 +225,7 @@ test_that("validate_config drops a splash or preloader colour that is not a CSS 
   }
 })
 
-test_that("CSS colours in splash and preloader settings are kept", {
+test_that("CSS colors in splash and preloader settings are kept", {
   for (good in c("#1a1a2e", "darkslategray", "rebeccapurple", "transparent",
                  "rgb(30 30 30 / 50%)", "hsl(220, 20%, 10%)")) {
     expect_no_warning(v <- validate_config(list(splash = list(background = good))))
@@ -236,7 +236,7 @@ test_that("CSS colours in splash and preloader settings are kept", {
   expect_identical(v$preloader$background, "#1a1a2e")
 })
 
-test_that("text stays readable on a splash or preloader colour unlike the brand's", {
+test_that("text stays readable on a splash or preloader color unlike the brand's", {
   dark <- list(color = list(background = "#222222", foreground = "#ffffff"))
   cases <- list(
     list(brand = dark, bg = "#ffffff"),
@@ -257,7 +257,7 @@ test_that("text stays readable on a splash or preloader colour unlike the brand'
   }
 })
 
-test_that("with splash off, the startup page opens in the preloader's colours", {
+test_that("with splash off, the startup page opens in the preloader's colors", {
   page <- .render_page("lifecycle.html", .cust_template_vars(splash = list(enabled = FALSE)))
   expect_match(page, '<body class="no-splash">', fixed = TRUE)
   page <- .render_page("lifecycle.html", .cust_template_vars())
@@ -310,7 +310,7 @@ test_that("resolve_brand_palette resolves brand.yml color references", {
   out <- resolve_brand_palette(brand)
   expect_equal(out$color$primary, "#6d28d9")     # palette reference resolved
   expect_equal(out$color$background, "#fdf7ff")   # palette reference resolved
-  expect_equal(out$color$foreground, "#111111")   # literal colour left untouched
+  expect_equal(out$color$foreground, "#111111")   # literal color left untouched
 
   # A brand with no palette is returned unchanged.
   plain <- list(color = list(primary = "#abcdef"))

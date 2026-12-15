@@ -25,7 +25,7 @@ const ATTEMPT_CAP: Duration = Duration::from_millis(8000);
 pub enum Readiness {
     Ready,
     TimedOut,
-    Cancelled,
+    Canceled,
 }
 
 /// How long one attempt may take when `remaining` is left before the
@@ -50,7 +50,7 @@ pub fn format_seconds(ms: u64) -> String {
 }
 
 /// Ask `127.0.0.1:<port>` for [`READY_PATH`] until it answers HTTP, until
-/// `timeout` has passed, or until `cancelled()`, which is checked before
+/// `timeout` has passed, or until `canceled()`, which is checked before
 /// every attempt, returns true. Any HTTP answer, a 404 included, means ready.
 /// Only one attempt is open at a time: each runs under [`attempt_limit`], and
 /// a failed one is followed by a pause of `interval`. Since an attempt gets
@@ -60,12 +60,12 @@ pub async fn wait_for_server(
     port: u16,
     timeout: Duration,
     interval: Duration,
-    cancelled: impl Fn() -> bool,
+    canceled: impl Fn() -> bool,
 ) -> Readiness {
     let start = Instant::now();
     loop {
-        if cancelled() {
-            return Readiness::Cancelled;
+        if canceled() {
+            return Readiness::Canceled;
         }
         let remaining = timeout.saturating_sub(start.elapsed());
         if remaining.is_zero() {
@@ -238,26 +238,26 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn cancelled_stops_polling() {
+    async fn canceled_stops_polling() {
         let (listener, port) = listener().await;
         let counts = serve_silently(listener, false);
         let result = wait_for_server(port, Duration::from_secs(5), POLL_INTERVAL, || true).await;
-        assert_eq!(result, Readiness::Cancelled);
+        assert_eq!(result, Readiness::Canceled);
         tokio::time::sleep(Duration::from_millis(100)).await;
         assert_eq!(counts.total.load(SeqCst), 0);
     }
 
     #[tokio::test]
-    async fn cancelled_is_checked_before_each_attempt() {
+    async fn canceled_is_checked_before_each_attempt() {
         let (listener, port) = listener().await;
         let counts = serve_silently(listener, false);
         let checks = Cell::new(0);
-        let cancelled = || {
+        let canceled = || {
             checks.set(checks.get() + 1);
             checks.get() == 3
         };
-        let result = wait_for_server(port, Duration::from_secs(5), POLL_INTERVAL, cancelled).await;
-        assert_eq!(result, Readiness::Cancelled);
+        let result = wait_for_server(port, Duration::from_secs(5), POLL_INTERVAL, canceled).await;
+        assert_eq!(result, Readiness::Canceled);
         tokio::time::sleep(Duration::from_millis(100)).await;
         assert_eq!(counts.total.load(SeqCst), 2);
     }

@@ -99,9 +99,9 @@ suite's apps for the launcher.
 \}
 }\if{html}{\out{</div>}}
 
-Each app's \code{theme} holds its shell colours and font, from its own
+Each app's \code{theme} holds its shell colors and font, from its own
 \verb{_brand.yml} or else the suite's, with the names \code{shell_theme_vars()}
-gives. The launcher colours the app's card from \code{primary} and
+gives. The launcher colors the app's card from \code{primary} and
 \code{on_primary}, and the startup page sets every entry as a \verb{--se-<name>}
 CSS property when it opens for that app.
 }

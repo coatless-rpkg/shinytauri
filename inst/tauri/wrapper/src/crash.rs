@@ -278,7 +278,7 @@ pub fn retry_step(ready: Readiness, quitting: bool) -> RetryStep {
         _ if quitting => RetryStep::Nothing,
         Readiness::Ready => RetryStep::LoadCrashed,
         Readiness::TimedOut => RetryStep::Restart,
-        Readiness::Cancelled => RetryStep::Nothing,
+        Readiness::Canceled => RetryStep::Nothing,
     }
 }
 
@@ -421,14 +421,14 @@ mod tests {
     }
 
     /// A server that answers gets its page back, one
-    /// that does not gets a restart, and a quit or a cancelled wait gets
+    /// that does not gets a restart, and a quit or a canceled wait gets
     /// nothing.
     #[test]
     fn retry_steps() {
         assert_eq!(retry_step(Readiness::Ready, false), RetryStep::LoadCrashed);
         assert_eq!(retry_step(Readiness::TimedOut, false), RetryStep::Restart);
-        assert_eq!(retry_step(Readiness::Cancelled, false), RetryStep::Nothing);
-        for ready in [Readiness::Ready, Readiness::TimedOut, Readiness::Cancelled] {
+        assert_eq!(retry_step(Readiness::Canceled, false), RetryStep::Nothing);
+        for ready in [Readiness::Ready, Readiness::TimedOut, Readiness::Canceled] {
             assert_eq!(retry_step(ready, true), RetryStep::Nothing, "{ready:?}");
         }
     }

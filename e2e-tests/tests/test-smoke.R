@@ -1091,7 +1091,7 @@ test_that("the page script check writes all three scripts", {
   expect_false(grepl("var apps =", read(scripts[[1]]), fixed = TRUE))
   expect_match(read(scripts[[2]]), "var apps =", fixed = TRUE)
   # A suite's startup page holds both apps' themes: a dark brand and the
-  # default colours.
+  # default colors.
   suite <- read(scripts[[3]])
   expect_match(suite, 'var appThemes = {"app-one":{', fixed = TRUE)
   expect_match(suite, '"background":"#1a1a2e"', fixed = TRUE)

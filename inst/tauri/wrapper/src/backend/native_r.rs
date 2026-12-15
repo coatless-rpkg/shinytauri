@@ -12,7 +12,7 @@ use tokio::task::JoinHandle;
 use super::generation::Attempt;
 use super::native::{
     Core, Found, Libraries, Limits, R_TEXTS, Settings, SystemLibraries, folder, succeeded,
-    unless_cancelled,
+    unless_canceled,
 };
 use super::{StartError, UsageTarget};
 use crate::bioc::{
@@ -640,7 +640,7 @@ impl NativeR {
         let fetched = match client(&limits.download) {
             Ok(client) => {
                 let fetch = fetch_config(&client, &limits.bioc_url, limits.bioc_fetch);
-                unless_cancelled(&attempt.cancel, fetch).await?
+                unless_canceled(&attempt.cancel, fetch).await?
             }
             Err(reason) => Err(reason),
         };
@@ -739,7 +739,7 @@ impl NativeR {
         let mut task = tokio::spawn(install_packages(request, attempt.cancel.clone(), events));
         let joined = tokio::select! {
             biased;
-            () = attempt.cancel.cancelled() => {
+            () = attempt.cancel.canceled() => {
                 tokio::spawn(log_interrupted_install(task));
                 return Err(StartError::Superseded);
             }
@@ -747,7 +747,7 @@ impl NativeR {
         };
         let installed = match joined {
             Ok(installed) => installed,
-            // Nothing aborts the task, so it is cancelled only as the
+            // Nothing aborts the task, so it is canceled only as the
             // runtime shuts down; a panic in it is the start's own.
             Err(err) => match err.try_into_panic() {
                 Ok(panic) => std::panic::resume_unwind(panic),

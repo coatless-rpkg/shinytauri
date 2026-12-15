@@ -44,7 +44,7 @@ test_that("a suite without container apps has no container keys", {
 })
 
 test_that("the lifecycle page has two inline scripts and the launcher one", {
-  # The startup page sets its app's colours in a script of its own, in
+  # The startup page sets its app's colors in a script of its own, in
   # <head>, before the body's script.
   out <- withr::local_tempdir()
   write_shell_pages(out, suite_variables(list(kind = "native", path = "src/apps/box",

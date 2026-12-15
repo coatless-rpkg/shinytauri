@@ -100,7 +100,7 @@ process_templates <- function(output_dir, app_name, app_type,
 #' [copy_app_files()] puts the app. A suite reads `_brand.yml` at its root,
 #' then the one in its first app's source folder, the first `apps` entry's
 #' `path` resolved against the root with [resolve_config_path()]. With
-#' neither, the pages get the default colours. That brand styles the
+#' neither, the pages get the default colors. That brand styles the
 #' launcher, and the startup page of each app without a `_brand.yml` of its
 #' own. [export_multi_app()] reads the brands itself and passes the suite's
 #' to [process_templates()], so this lookup serves direct callers. Without a
@@ -113,7 +113,7 @@ process_templates <- function(output_dir, app_name, app_type,
 #' @param suite_root Character or `NULL`. The suite's root, the folder that
 #'   holds its `_shinytauri.yml`.
 #' @param apps List or `NULL`. The suite's `apps` entries.
-#' @return List with brand settings, or `NULL` for the default colours.
+#' @return List with brand settings, or `NULL` for the default colors.
 #' @keywords internal
 resolve_brand_yml <- function(output_dir, is_multi_app, suite_root = NULL,
                               apps = NULL) {

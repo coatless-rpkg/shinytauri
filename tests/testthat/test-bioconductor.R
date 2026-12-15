@@ -16,7 +16,7 @@ test_that("bioc_current_release is the release row", {
   expect_null(bioc_current_release(NULL))
 })
 
-test_that("Bioconductor addresses are recognised by their release folder", {
+test_that("Bioconductor addresses are recognized by their release folder", {
   urls <- c("https://bioconductor.org/packages/3.22/bioc", "http://bioconductor.org/packages/3.24/data/annotation",
             "https://cloud.r-project.org", "https://me.r-universe.dev")
   expect_equal(is_bioc_repo_url(urls), c(TRUE, TRUE, FALSE, FALSE))

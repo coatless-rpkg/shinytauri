@@ -2,7 +2,7 @@
 % Please edit documentation in R/bioconductor.R
 \name{is_bioc_repo_url}
 \alias{is_bioc_repo_url}
-\title{Recognise Bioconductor repository addresses}
+\title{Recognize Bioconductor repository addresses}
 \usage{
 is_bioc_repo_url(url)
 }
@@ -13,6 +13,6 @@ is_bioc_repo_url(url)
 A logical vector.
 }
 \description{
-Recognise Bioconductor repository addresses
+Recognize Bioconductor repository addresses
 }
 \keyword{internal}

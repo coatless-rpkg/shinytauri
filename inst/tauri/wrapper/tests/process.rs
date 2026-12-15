@@ -455,7 +455,7 @@ async fn the_group_wait_ends_with_the_group_or_its_limit() {
 }
 
 #[tokio::test]
-async fn run_tool_stops_when_cancelled() {
+async fn run_tool_stops_when_canceled() {
     let _shared = GROUPS.read().await;
     let (dir, spec) = installer(json!({"install": "hang"}));
     let (handle, cancel) = cancel_pair();
@@ -470,25 +470,25 @@ async fn run_tool_stops_when_cancelled() {
         handle.cancel();
         Instant::now()
     };
-    let (run, cancelled_at) = timeout(LIMIT, async {
+    let (run, canceled_at) = timeout(LIMIT, async {
         tokio::join!(run_tool(&spec, None, &cancel), canceller)
     })
     .await
     .expect("the cancel ends the run");
-    let took = cancelled_at.elapsed();
-    assert_eq!(run.end, ToolEnd::Cancelled);
+    let took = canceled_at.elapsed();
+    assert_eq!(run.end, ToolEnd::Canceled);
     assert!(took < Duration::from_secs(3), "the cancel took {took:?}");
     assert_gone(dir.path()).await;
 }
 
 #[tokio::test]
-async fn run_tool_does_not_start_when_already_cancelled() {
+async fn run_tool_does_not_start_when_already_canceled() {
     let _shared = GROUPS.read().await;
     let (dir, spec) = installer(json!({"install": "hang"}));
     let (handle, cancel) = cancel_pair();
     handle.cancel();
     let run = run_within_limit(&spec, None, &cancel).await;
-    assert_eq!(run.end, ToolEnd::Cancelled);
+    assert_eq!(run.end, ToolEnd::Canceled);
     assert!(run.ring.is_empty() && run.stdout.is_empty(), "{run:?}");
     assert_eq!(log_lines(dir.path()), Vec::<String>::new());
 }
@@ -779,7 +779,7 @@ async fn run_probe_stops_at_the_limit() {
 }
 
 #[tokio::test]
-async fn run_probe_stops_when_cancelled() {
+async fn run_probe_stops_when_canceled() {
     let _shared = GROUPS.read().await;
     let (dir, spec) = installer(json!({"install": "hang"}));
     let (handle, cancel) = cancel_pair();
@@ -798,18 +798,18 @@ async fn run_probe_stops_when_cancelled() {
     })
     .await
     .expect("the cancel ends the probe");
-    assert_eq!(probe.end, ToolEnd::Cancelled);
+    assert_eq!(probe.end, ToolEnd::Canceled);
     assert_gone(dir.path()).await;
 }
 
 #[tokio::test]
-async fn run_probe_does_not_start_when_already_cancelled() {
+async fn run_probe_does_not_start_when_already_canceled() {
     let _shared = GROUPS.read().await;
     let (dir, spec) = installer(json!({"install": "hang"}));
     let (handle, cancel) = cancel_pair();
     handle.cancel();
     let probe = probe_within_limit(&spec, None, &cancel).await;
-    assert_eq!(probe.end, ToolEnd::Cancelled);
+    assert_eq!(probe.end, ToolEnd::Canceled);
     assert!(
         probe.stdout.is_empty() && probe.stderr.is_empty(),
         "{probe:?}"

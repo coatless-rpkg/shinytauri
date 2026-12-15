@@ -449,7 +449,7 @@ fn found(engine: &str) -> [Status; 2] {
     ]
 }
 
-/// A container present when the daemon starts, labelled for `app`, whose
+/// A container present when the daemon starts, labeled for `app`, whose
 /// ID is `c` 64 times.
 fn leftover(c: char, state: &str, app: &str) -> Value {
     json!({
@@ -1135,7 +1135,7 @@ const KEY: &str = "d29fd43165f00272";
 /// The filter of the instance sweep's listing.
 const INSTANCE_FILTER: &str = "label=io.shinytauri.instance=d29fd43165f00272";
 
-/// [`leftover`] for the app `demo-app`, labelled for the instance `key`
+/// [`leftover`] for the app `demo-app`, labeled for the instance `key`
 /// when one is given.
 fn instance_leftover(c: char, state: &str, key: Option<&str>) -> Value {
     let mut container = leftover(c, state, "demo-app");
@@ -6043,7 +6043,7 @@ async fn a_failed_rebuild_uses_the_image_built_before() {
 /// The WARN of a start that runs on the image
 /// built before reaches the log file, as
 /// `vignettes/container-strategy.qmd:95` says. The build's text after the
-/// WARN's first line is indented, its colour codes escaped, so a build
+/// WARN's first line is indented, its color codes escaped, so a build
 /// line that reads as a log line stays inside the WARN.
 #[tokio::test]
 async fn the_image_fallback_warn_reaches_the_file() {

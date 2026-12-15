@@ -269,7 +269,7 @@ export_multi_app <- function(appdir, destdir, config,
 
     # Each app's own _brand.yml, read from its source folder. The suite's brand
     # styles the launcher: the one at the suite's root, else the first app's.
-    # An app without a brand of its own starts up in the suite's colours.
+    # An app without a brand of its own starts up in the suite's colors.
     app_brands <- lapply(config$apps, function(a) read_brand_yml(resolve_config_path(a$path, appdir)))
     names(app_brands) <- vapply(config$apps, function(a) a$id, character(1))
     suite_brand <- read_brand_yml(appdir) %||% app_brands[[1]]

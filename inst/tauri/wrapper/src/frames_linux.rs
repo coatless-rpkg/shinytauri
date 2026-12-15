@@ -11,7 +11,7 @@
 //! shown, which opens nowhere. Its load then fails, and `load-failed` keeps
 //! WebKit's error page out of the window for it. The one request the page made
 //! still reaches the outside server. Other failed loads are logged, unless
-//! they were cancelled.
+//! they were canceled.
 
 use std::cell::RefCell;
 use std::collections::VecDeque;
@@ -156,7 +156,7 @@ fn stop_outside_page(
 }
 
 /// WebKitGTK's `load-failed`, for the main frame's page: the
-/// failure line, unless the load was cancelled; and `true`, no error page,
+/// failure line, unless the load was canceled; and `true`, no error page,
 /// for an address the guard stopped.
 fn load_failed(failing_uri: &str, error: &glib::Error, stopped: &RefCell<Stopped>) -> bool {
     if !is_cancellation(error) {
@@ -168,7 +168,7 @@ fn load_failed(failing_uri: &str, error: &glib::Error, stopped: &RefCell<Stopped
     stopped.borrow_mut().take(failing_uri)
 }
 
-/// Whether a failed load is a cancelled one, which is no failure line: replaced by another load, or refused by the wrapper's
+/// Whether a failed load is a canceled one, which is no failure line: replaced by another load, or refused by the wrapper's
 /// own rules, this guard's included.
 fn is_cancellation(error: &glib::Error) -> bool {
     error.matches(NetworkError::Cancelled)
@@ -180,7 +180,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn cancelled_loads_are_not_failures() {
+    fn canceled_loads_are_not_failures() {
         assert!(is_cancellation(&glib::Error::new(
             NetworkError::Cancelled,
             "Load request cancelled"

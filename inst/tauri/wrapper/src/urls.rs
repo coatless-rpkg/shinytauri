@@ -170,7 +170,7 @@ pub fn shell_page_url(page: &str, windows: bool) -> Url {
 
 /// `url` with `app=<id>` added to its query, the id form-encoded: a suite's
 /// startup page for a pick, `lifecycle.html?app=<id>`, whose head script
-/// reads the id and takes that app's colours.
+/// reads the id and takes that app's colors.
 pub fn with_app(url: &Url, app_id: &str) -> Url {
     let mut url = url.clone();
     url.query_pairs_mut().append_pair("app", app_id);
@@ -186,7 +186,7 @@ fn bare(url: &Url) -> Url {
 }
 
 /// Whether a lifecycle command came from a shell page in the main window:
-/// the webview is labelled `main` and shows one of `shell_urls`, query and
+/// the webview is labeled `main` and shows one of `shell_urls`, query and
 /// fragment aside.
 pub fn is_trusted_sender(label: &str, url: &Url, shell_urls: &[Url]) -> bool {
     let url = bare(url);

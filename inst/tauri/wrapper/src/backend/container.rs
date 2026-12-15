@@ -838,7 +838,7 @@ impl Teardown {
         };
         let status = tokio::select! {
             biased;
-            () = cancel.cancelled() => None,
+            () = cancel.canceled() => None,
             status = report => status,
         };
         follower.stop().await;
@@ -1351,7 +1351,7 @@ impl Container {
         Err(StartError::Reported)
     }
 
-    /// Runs the engine command `spec` under `limit` and the start's cancel. A cancelled command ends the start as superseded.
+    /// Runs the engine command `spec` under `limit` and the start's cancel. A canceled command ends the start as superseded.
     async fn probe(
         &self,
         attempt: &Attempt<Slot>,
@@ -1359,7 +1359,7 @@ impl Container {
         limit: Duration,
     ) -> Result<Probe, StartError> {
         let probe = run_probe(&spec, Some(limit), &attempt.cancel).await;
-        if probe.end == ToolEnd::Cancelled {
+        if probe.end == ToolEnd::Canceled {
             Err(StartError::Superseded)
         } else {
             Ok(probe)
@@ -1796,13 +1796,13 @@ impl Container {
     }
 
     /// The build of the app's own image from `<resources>/dockerfiles`,
-    /// labelled `label`: `downloading_runtime` `opening` with `percent: -1`,
+    /// labeled `label`: `downloading_runtime` `opening` with `percent: -1`,
     /// `buildx version`, then `buildx build`, or `build` when that failed. It
     /// has no limit. A build that fails or would not start ends the start with
     /// the error, unless the image built before is there: then that image is
     /// used, with a WARN and the note [`ImageNote::BuildFailed`], which this
     /// gives (`a947dca:inst/electron/backends/container.js:542-556`). A
-    /// cancelled build ends the start as superseded.
+    /// canceled build ends the start as superseded.
     async fn build(
         &self,
         attempt: &Attempt<Slot>,
@@ -1862,7 +1862,7 @@ impl Container {
         long: Long,
         limit: Option<Duration>,
     ) -> Result<LongRun, StartError> {
-        if attempt.cancel.is_cancelled() {
+        if attempt.cancel.is_canceled() {
             return Err(StartError::Superseded);
         }
         let (child, pipes) = match start_group(spec) {
@@ -1884,13 +1884,13 @@ impl Container {
         let mut ticks = interval(self.limits.status_window);
         ticks.set_missed_tick_behavior(MissedTickBehavior::Delay);
         let mut exited = pin!(child.exited());
-        let mut cancelled = pin!(attempt.cancel.cancelled());
+        let mut canceled = pin!(attempt.cancel.canceled());
         let mut ran_out = pin!(run_out(limit));
         let end = loop {
             tokio::select! {
                 biased;
                 exit = &mut exited => break ToolEnd::Exited(exit),
-                () = &mut cancelled => break ToolEnd::Cancelled,
+                () = &mut canceled => break ToolEnd::Canceled,
                 () = &mut ran_out => break ToolEnd::TimedOut,
                 _ = ticks.tick() => {
                     // A superseded start shows nothing; its cancel ends the
@@ -1902,7 +1902,7 @@ impl Container {
         if !matches!(end, ToolEnd::Exited(_)) {
             child.stop(STOP_GRACE).await;
         }
-        if end == ToolEnd::Cancelled {
+        if end == ToolEnd::Canceled {
             stdout.abort();
             stderr.abort();
             return Err(StartError::Superseded);
@@ -2015,7 +2015,7 @@ impl Container {
         cancel: &Cancel,
     ) -> Result<CopyLock, StartError> {
         loop {
-            if cancel.is_cancelled() {
+            if cancel.is_canceled() {
                 return Err(StartError::Superseded);
             }
             match file.try_lock() {
@@ -2023,7 +2023,7 @@ impl Container {
                 Err(TryLockError::WouldBlock) => {
                     tokio::select! {
                         () = tokio::time::sleep(self.limits.lock_retry) => {}
-                        () = cancel.cancelled() => return Err(StartError::Superseded),
+                        () = cancel.canceled() => return Err(StartError::Superseded),
                     }
                 }
                 Err(TryLockError::Error(err)) => {
@@ -2071,7 +2071,7 @@ impl Container {
         }
         let listing = engine.spec(running_args(slug));
         let listing = run_probe(&listing, Some(self.limits.ps), cancel).await;
-        if listing.end == ToolEnd::Cancelled {
+        if listing.end == ToolEnd::Canceled {
             return Err(StartError::Superseded);
         }
         if listing.succeeded() && parse_ids(&listing.stdout).is_empty() {
@@ -2267,7 +2267,7 @@ impl Container {
                     Err(_) => Err(None),
                 }
             }
-            Ok(Readiness::Cancelled) => Err(None),
+            Ok(Readiness::Canceled) => Err(None),
             Ok(Readiness::TimedOut) => {
                 // The watcher's result once more: `ready_or_not`'s race
                 // gives the timeout when both are ready in one poll.
@@ -2301,7 +2301,7 @@ impl Container {
         let mut port = pin!(run_probe(&spec, Some(self.limits.port), &stopped));
         let end = tokio::select! {
             biased;
-            () = cancel.cancelled() => None,
+            () = cancel.canceled() => None,
             end = ended(ends) => Some(end),
             port = &mut port => return Ok(port),
         };
@@ -2328,10 +2328,10 @@ impl Container {
             host_port,
             self.settings.startup_timeout,
             self.limits.ready_interval,
-            || cancel.is_cancelled(),
+            || cancel.is_canceled(),
         );
         let mut ready = pin!(ready);
-        let mut cancelled = pin!(cancel.cancelled());
+        let mut canceled = pin!(cancel.canceled());
         let mut ended = pin!(ended(ends));
         let mut ticks = interval(self.limits.status_window);
         ticks.set_missed_tick_behavior(MissedTickBehavior::Delay);
@@ -2339,7 +2339,7 @@ impl Container {
             tokio::select! {
                 biased;
                 readiness = &mut ready => return Ok(readiness),
-                () = &mut cancelled => return Ok(Readiness::Cancelled),
+                () = &mut canceled => return Ok(Readiness::Canceled),
                 end = &mut ended => return Err(end),
                 _ = ticks.tick() => {
                     // A superseded start shows nothing; its cancel ends the
@@ -2439,7 +2439,7 @@ impl Container {
         };
         tokio::select! {
             biased;
-            () = attempt.cancel.cancelled() => return None,
+            () = attempt.cancel.canceled() => return None,
             _ = follower.ended(self.limits.log_end) => {}
         }
         let followed = follower.text();
@@ -2475,7 +2475,7 @@ async fn watch_container(
     let mut budget = RestartBudget::new(limits.wait_restarts, limits.wait_restart_window);
     loop {
         let wait = run_probe(&engine.spec(wait_args(id)), None, cancel).await;
-        if wait.end == ToolEnd::Cancelled {
+        if wait.end == ToolEnd::Canceled {
             return None;
         }
         if let Some(code) = parse_wait_code(&wait.stdout) {
@@ -2486,7 +2486,7 @@ async fn watch_container(
         }
         let inspect = engine.spec(inspect_status_args(id));
         let inspect = run_probe(&inspect, Some(limits.inspect), cancel).await;
-        if inspect.end == ToolEnd::Cancelled {
+        if inspect.end == ToolEnd::Canceled {
             return None;
         }
         if answered_not_found(&inspect) {
@@ -2498,7 +2498,7 @@ async fn watch_container(
         }
         tokio::select! {
             biased;
-            () = cancel.cancelled() => return None,
+            () = cancel.canceled() => return None,
             () = tokio::time::sleep(limits.wait_restart_delay) => {}
         }
     }
@@ -2554,7 +2554,7 @@ fn end_without_port(port: &Probe, seen: Option<WatchEnd>) -> Option<WatchEnd> {
 async fn tail_logs(engine: &Engine, id: &str, limit: Duration, cancel: &Cancel) -> Option<String> {
     let tail = run_probe(&engine.spec(logs_tail_args(id)), Some(limit), cancel).await;
     match tail.end {
-        ToolEnd::Cancelled => None,
+        ToolEnd::Canceled => None,
         _ if tail.succeeded() => Some(joined(&tail.stdout, &tail.stderr)),
         _ => Some(String::new()),
     }
@@ -2826,7 +2826,7 @@ fn follow_line(
             // Held while the sink runs, so a stop that sets it waits for
             // the line in hand, and none follows.
             let quiet = lock(&quiet);
-            if !*quiet && !cancel.is_cancelled() {
+            if !*quiet && !cancel.is_canceled() {
                 sink(text);
             }
         }
@@ -2896,7 +2896,7 @@ fn run_failure_text(kind: EngineKind, end: &ToolEnd, limit: Duration) -> Option<
     let why = match end {
         ToolEnd::NotStarted(error) => error.clone(),
         ToolEnd::TimedOut => format!("no answer within {}", format_seconds(millis(limit))),
-        ToolEnd::Exited(_) | ToolEnd::Cancelled => return None,
+        ToolEnd::Exited(_) | ToolEnd::Canceled => return None,
     };
     Some(format!("Failed to run {}: {why}", kind.name()))
 }
@@ -3052,8 +3052,8 @@ fn pull_end_text(kind: EngineKind, end: &ToolEnd) -> String {
         }) => format!("{engine} exited with status null."),
         ToolEnd::NotStarted(error) => format!("Could not run {engine} pull: {error}"),
         ToolEnd::TimedOut => PULL_TOO_LONG.to_owned(),
-        // Never shown: a cancelled pull ends the start with no status.
-        ToolEnd::Cancelled => format!("{engine} pull was cancelled."),
+        // Never shown: a canceled pull ends the start with no status.
+        ToolEnd::Canceled => format!("{engine} pull was canceled."),
     }
 }
 
@@ -3118,7 +3118,7 @@ impl Drop for CopyLock {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Copied {
     Done,
-    Cancelled,
+    Canceled,
 }
 
 /// Runs `work` in tokio's blocking pool. A panic there reads as an error.
@@ -3160,7 +3160,7 @@ async fn refresh(
     };
     match copied {
         Ok(Copied::Done) => {}
-        Ok(Copied::Cancelled) => return Err(StartError::Superseded),
+        Ok(Copied::Canceled) => return Err(StartError::Superseded),
         Err(err) => {
             delete_or_leave(&part).await;
             return Err(copy_failed(copy, &err));
@@ -3186,7 +3186,7 @@ async fn refresh(
                 ));
                 tokio::select! {
                     () = tokio::time::sleep(wait) => {}
-                    () = cancel.cancelled() => return Err(StartError::Superseded),
+                    () = cancel.canceled() => return Err(StartError::Superseded),
                 }
             }
             _ => {
@@ -3204,8 +3204,8 @@ async fn refresh(
 fn copy_tree(from: &Path, to: &Path, cancel: &Cancel) -> io::Result<Copied> {
     std::fs::create_dir(to)?;
     for entry in std::fs::read_dir(from)? {
-        if cancel.is_cancelled() {
-            return Ok(Copied::Cancelled);
+        if cancel.is_canceled() {
+            return Ok(Copied::Canceled);
         }
         let entry = entry?;
         let (source, target) = (entry.path(), to.join(entry.file_name()));
@@ -3214,8 +3214,8 @@ fn copy_tree(from: &Path, to: &Path, cancel: &Cancel) -> io::Result<Copied> {
         if kind.is_symlink() {
             copy_link(&source, &target)?;
         } else if kind.is_dir() {
-            if copy_tree(&source, &target, cancel)? == Copied::Cancelled {
-                return Ok(Copied::Cancelled);
+            if copy_tree(&source, &target, cancel)? == Copied::Canceled {
+                return Ok(Copied::Canceled);
             }
         } else {
             std::fs::copy(&source, &target)?;
@@ -3296,7 +3296,7 @@ fn leave(path: &Path, err: &io::Error) {
 
 /// Why an engine command did not succeed, for a WARN line:
 /// `exit code <n>: <last non-empty stderr line>`, `no answer within <N>`
-/// (`limit`, by `format_seconds`), `cancelled`, or `could not start:
+/// (`limit`, by `format_seconds`), `canceled`, or `could not start:
 /// <error>`. A command that a signal ended gives `signal <name>` for its
 /// code, and one with no stderr has no `: <line>` part.
 fn failure_reason(probe: &Probe, limit: Duration) -> String {
@@ -3309,7 +3309,7 @@ fn failure_reason(probe: &Probe, limit: Duration) -> String {
             }
         }
         ToolEnd::TimedOut => format!("no answer within {}", format_seconds(millis(limit))),
-        ToolEnd::Cancelled => "cancelled".to_owned(),
+        ToolEnd::Canceled => "canceled".to_owned(),
         ToolEnd::NotStarted(error) => format!("could not start: {error}"),
     }
 }
@@ -3452,7 +3452,7 @@ mod tests {
             ),
             (ended(exited(None, None), ""), "exit code unknown"),
             (ended(ToolEnd::TimedOut, ""), "no answer within 10 seconds"),
-            (ended(ToolEnd::Cancelled, ""), "cancelled"),
+            (ended(ToolEnd::Canceled, ""), "canceled"),
             (
                 ended(ToolEnd::NotStarted("No such file".to_owned()), ""),
                 "could not start: No such file",
@@ -3700,11 +3700,11 @@ mod tests {
         assert_eq!(app_line("Error: No such container: c0ffee"), None);
     }
 
-    /// Colour codes and line breaks in a piece are
+    /// Color codes and line breaks in a piece are
     /// escaped, so an `[app]` line stays one line and cannot pass for one of
     /// the wrapper's own; replacement characters stay as they are.
     #[test]
-    fn coloured_output_is_escaped() {
+    fn colored_output_is_escaped() {
         assert_eq!(
             app_line("\u{1b}[31mError\u{1b}[0m").as_deref(),
             Some("[app] \\u{1b}[31mError\\u{1b}[0m")
@@ -3740,7 +3740,7 @@ mod tests {
         assert_eq!(
             run_failure_text(
                 EngineKind::Docker,
-                &ToolEnd::Cancelled,
+                &ToolEnd::Canceled,
                 Duration::from_secs(1)
             ),
             None

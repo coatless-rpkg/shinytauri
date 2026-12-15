@@ -58,7 +58,7 @@ async fn fetch(url: &str, limits: &DownloadLimits) -> (TempDir, PathBuf, Transfe
 fn failed(result: Result<Fetched, Failure>) -> (String, String) {
     match result {
         Err(Failure::Failed { reason, stderr }) => (reason, stderr),
-        Err(Failure::Cancelled) => panic!("cancelled, not failed"),
+        Err(Failure::Canceled) => panic!("canceled, not failed"),
         Ok(fetched) => panic!("succeeded with {} bytes", fetched.bytes),
     }
 }
@@ -252,7 +252,7 @@ async fn cancel_aborts_the_transfer() {
     )
     .await
     .expect("the cancel ends the transfer");
-    assert!(matches!(transfer.result, Err(Failure::Cancelled)));
+    assert!(matches!(transfer.result, Err(Failure::Canceled)));
 }
 
 /// A `200` head announcing 1000 bytes, then the first 10 of them, then
@@ -363,7 +363,7 @@ async fn cancel_aborts_the_transfer_inside_the_body() {
     )
     .await
     .expect("the cancel ends the transfer");
-    assert!(matches!(transfer.result, Err(Failure::Cancelled)));
+    assert!(matches!(transfer.result, Err(Failure::Canceled)));
     assert_eq!(transfer.calls.last(), Some(&(10, Some(1000))));
 }
 
@@ -582,7 +582,7 @@ fn installed(result: Result<PathBuf, Failure>) -> PathBuf {
     match result {
         Ok(exe) => exe,
         Err(Failure::Failed { reason, .. }) => panic!("the install failed: {reason}"),
-        Err(Failure::Cancelled) => panic!("the install was cancelled"),
+        Err(Failure::Canceled) => panic!("the install was canceled"),
     }
 }
 
@@ -590,7 +590,7 @@ fn installed(result: Result<PathBuf, Failure>) -> PathBuf {
 fn install_failed(result: Result<PathBuf, Failure>) -> String {
     match result {
         Err(Failure::Failed { reason, .. }) => reason,
-        Err(Failure::Cancelled) => panic!("cancelled, not failed"),
+        Err(Failure::Canceled) => panic!("canceled, not failed"),
         Ok(exe) => panic!("installed {}", exe.display()),
     }
 }
@@ -881,7 +881,7 @@ async fn a_refused_rename_is_tried_again_on_windows() {
     let (handle, cancel) = cancel_pair();
     handle.cancel();
     let (moved, _) = move_for(Os::Windows, cancel).await;
-    assert!(matches!(moved, Err(Failure::Cancelled)));
+    assert!(matches!(moved, Err(Failure::Canceled)));
     assert!(staging.is_dir(), "the caller deletes the staging folder");
 }
 
@@ -955,7 +955,7 @@ async fn a_cancel_during_the_transfer_leaves_nothing() {
     )
     .await
     .expect("the cancel ends the install");
-    assert!(matches!(install.result, Err(Failure::Cancelled)));
+    assert!(matches!(install.result, Err(Failure::Canceled)));
     assert!(part_siblings(&home.install_path).is_empty());
     assert!(!home.install_path.exists());
 }
@@ -991,7 +991,7 @@ async fn a_cancel_during_the_extraction_leaves_nothing() {
     )
     .await
     .expect("the cancel ends the install");
-    assert!(matches!(result, Err(Failure::Cancelled)));
+    assert!(matches!(result, Err(Failure::Canceled)));
     assert_eq!(
         sent.last(),
         Some(&("Extracting R runtime...".to_owned(), -1))
@@ -1336,7 +1336,7 @@ async fn a_stop_during_the_retry_wait_ends_at_once() {
     .await
     .expect("the stop ends the install");
     let took = stopped_at.expect("a report of the next try").elapsed();
-    assert!(matches!(result, Err(Failure::Cancelled)), "{result:?}");
+    assert!(matches!(result, Err(Failure::Canceled)), "{result:?}");
     assert!(took < Duration::from_secs(1), "{took:?}");
     assert_eq!(server.connections(), 1);
     assert!(part_siblings(&home.install_path).is_empty());

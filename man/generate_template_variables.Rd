@@ -56,10 +56,10 @@ new placeholder requires adding it here.
 A double mustache HTML-escapes an entry, so it belongs in HTML markup. Text
 in a page's script comes as JSON from \code{\link[=json_for_script]{json_for_script()}}.
 
-The pages' colours and font reach them only as \code{theme_css} and
+The pages' colors and font reach them only as \code{theme_css} and
 \code{launcher_theme_css}, one \verb{--se-<name>: <value>;} line per entry, which
 each page places unescaped in its \verb{:root} rule. Every value in them is a
-parsed hex colour, a CSS colour checked by \code{css_color()}, or a font list
+parsed hex color, a CSS color checked by \code{css_color()}, or a font list
 checked by \code{brand_font_stack()}.
 }
 \keyword{internal}

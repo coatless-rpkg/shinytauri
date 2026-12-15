@@ -8,7 +8,7 @@
 TEST_NAME <- "Shinytauri Test App"
 TEST_SLUG <- "shinytauri-test-app"
 TEST_PUBLISHER <- "Shinytauri Tests"
-TEST_LICENSE <- "Licence of the test app: {braces}, a \\ and \u00fc."
+TEST_LICENSE <- "License of the test app: {braces}, a \\ and \u00fc."
 TEST_PASSWORD <- "for this test only"
 INSTALL_LIMIT <- 300        # s for an installer, whatever --timeout is
 

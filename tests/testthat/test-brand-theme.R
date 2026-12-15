@@ -8,7 +8,7 @@ preset_brand <- function(preset, ...) {
   list(defaults = list(shiny = list(theme = list(preset = preset))), ...)
 }
 
-# The text the shell draws on colours it derives must read, whatever the
+# The text the shell draws on colors it derives must read, whatever the
 # brand: error and warning text, and the secondary button's label.
 expect_readable_status <- function(t, info = NULL) {
   pairs <- list(
@@ -25,7 +25,7 @@ expect_readable_status <- function(t, info = NULL) {
   expect_true(contrast_ratio(t$on_primary, t$primary) >= contrast_ratio(other, t$primary), info = info)
 }
 
-# The colour rules every derived theme must meet, light or dark.
+# The color rules every derived theme must meet, light or dark.
 expect_readable_theme <- function(t) {
   expect_gte(contrast_ratio(t$muted, t$background), 4.5)
   expect_gte(contrast_ratio(t$muted, t$surface), 4.5)
@@ -40,7 +40,7 @@ test_that("brand_theme without a brand is today's theme", {
   expect_identical(brand_theme(list()), SHELL_THEME_DEFAULT)
 })
 
-test_that("parse_brand_color reads hex and colour names and drops the rest", {
+test_that("parse_brand_color reads hex and color names and drops the rest", {
   expect_identical(parse_brand_color("#222"), "#222222")
   expect_identical(parse_brand_color("#1A1A2E"), "#1a1a2e")
   expect_identical(parse_brand_color("#1a1a2eff"), "#1a1a2e")
@@ -50,7 +50,7 @@ test_that("parse_brand_color reads hex and colour names and drops the rest", {
   }
 })
 
-test_that("a brand with only primary or typography keeps today's neutral colours", {
+test_that("a brand with only primary or typography keeps today's neutral colors", {
   t <- brand_theme(list(color = list(primary = "#ff0000")))
   keep <- setdiff(names(SHELL_THEME_DEFAULT), c("primary", "on_primary"))
   expect_identical(t[keep], SHELL_THEME_DEFAULT[keep])
@@ -78,7 +78,7 @@ test_that("a light brand gives readable text", {
   expect_readable_theme(t)
 })
 
-test_that("a preset fills colours the brand leaves out", {
+test_that("a preset fills colors the brand leaves out", {
   local_mocked_bindings(brand_preset_colors = function(preset) {
     if (identical(preset, "darkly")) {
       list(background = "#222222", foreground = "#ffffff", primary = "#375a7f", font = "Lato")

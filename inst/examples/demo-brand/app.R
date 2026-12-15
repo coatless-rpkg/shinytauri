@@ -3,13 +3,13 @@ library(bslib)
 
 # A small app whose only job is to make branding visible. shinytauri themes
 # the startup page from _brand.yml; bslib themes the app itself from the same
-# file. If the brand is applied, the accent colour,
+# file. If the brand is applied, the accent color,
 # background, and font all come from _brand.yml.
 ui <- page_fluid(
   theme = bs_theme(),
   card(
     card_header("shinytauri Brand Demo"),
-    p("The histogram bars use the brand primary colour. The startup page",
+    p("The histogram bars use the brand primary color. The startup page",
       "should match."),
     sliderInput("n", "Observations", min = 50, max = 500, value = 200),
     plotOutput("plot")

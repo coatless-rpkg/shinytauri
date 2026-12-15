@@ -316,5 +316,5 @@ The [Troubleshooting Guide](troubleshooting.html) covers more errors. If yours i
 - [Building with GitHub Actions](github-actions.html): one push, and an app for each system
 - [Security Considerations](security.html): what the app may do, and where passwords belong
 - [Multi-App Suites](multi-app-suites.html): several apps in one window
-- [Customizations](customizations.html): colours, menus and startup screens
+- [Customizations](customizations.html): colors, menus and startup screens
 - [Troubleshooting](troubleshooting.html): common errors and how to fix them

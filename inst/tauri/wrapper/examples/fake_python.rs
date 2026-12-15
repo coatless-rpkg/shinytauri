@@ -340,7 +340,7 @@ impl Fake {
         }
     }
 
-    /// The normalised names pip has installed.
+    /// The normalized names pip has installed.
     fn installed(&self) -> Vec<String> {
         fs::read_to_string(self.installed_file())
             .map(|text| text.lines().map(str::to_owned).collect())

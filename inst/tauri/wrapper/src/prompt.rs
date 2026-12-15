@@ -60,7 +60,7 @@ impl LifecycleAction {
 
     /// The action as the page sends it, such as `{"type":"skip_install"}`.
     pub(crate) fn to_json(&self) -> String {
-        // A derived enum of strings always serialises; the name stands in
+        // A derived enum of strings always serializes; the name stands in
         // only to avoid a panic.
         serde_json::to_string(self).unwrap_or_else(|_| self.name().to_string())
     }
@@ -506,7 +506,7 @@ mod tests {
     }
 
     #[test]
-    fn actions_serialise_as_the_page_sends_them() {
+    fn actions_serialize_as_the_page_sends_them() {
         let json = |action: LifecycleAction| serde_json::to_string(&action).unwrap();
         assert_eq!(json(install(None)), r#"{"type":"install"}"#);
         assert_eq!(

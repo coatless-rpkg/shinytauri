@@ -18,7 +18,7 @@
       user-select: none;
       transition: background 0.4s ease;
     }
-    /* Without a splash, the page opens straight in the preloader's colours. */
+    /* Without a splash, the page opens straight in the preloader's colors. */
     body.no-splash { background: var(--se-preloader-background); color: var(--se-foreground); }
     .container { text-align: center; max-width: 480px; padding: 40px; -webkit-app-region: no-drag; }
 
@@ -107,9 +107,9 @@
     @keyframes spin { to { transform: rotate(360deg); } }
   </style>
   <script>
-    // In a suite, show the colours of the app being started, named by the
+    // In a suite, show the colors of the app being started, named by the
     // ?app= in this page's address. Its theme replaces the suite's. This runs
-    // before the body exists, so the page never shows the suite's colours
+    // before the body exists, so the page never shows the suite's colors
     // first.
     (function() {
       var appThemes = {{{app_themes_json}}};

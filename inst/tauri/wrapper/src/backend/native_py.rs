@@ -14,7 +14,7 @@ use tokio::task::JoinSet;
 
 use super::generation::Attempt;
 use super::native::{
-    Core, Found, Limits, PY_TEXTS, Settings, SystemLibraries, folder, succeeded, unless_cancelled,
+    Core, Found, Limits, PY_TEXTS, Settings, SystemLibraries, folder, succeeded, unless_canceled,
 };
 use super::{StartError, UsageTarget};
 use crate::debug::{self, Level};
@@ -368,7 +368,7 @@ impl NativePy {
         }
         // On a cancel the set is dropped, which aborts each probe, and each
         // probe's child is killed as its `run_short` is dropped.
-        let mut probed = unless_cancelled(&attempt.cancel, async {
+        let mut probed = unless_canceled(&attempt.cancel, async {
             let mut probed = Vec::new();
             while let Some(done) = probes.join_next().await {
                 probed.extend(done.ok());
@@ -416,7 +416,7 @@ impl NativePy {
         // A start this one superseded may still be stopping its `-m venv`
         // and removing what that left; until then, its half-made venv would
         // look made.
-        let _step = unless_cancelled(&attempt.cancel, self.venv_step.lock()).await?;
+        let _step = unless_canceled(&attempt.cancel, self.venv_step.lock()).await?;
         let (shared, generation) = (&self.core.shared, attempt.generation);
         let dir = venv_dir(&self.core.home, &self.core.settings.slug);
         let python = venv_python(&dir, self.discovery.os);
@@ -491,7 +491,7 @@ impl NativePy {
         let spec = py_child(&base.path, base.source, work_dir).args(venv_args(dir, clear));
         let run = run_tool(&spec, Some(limit), &attempt.cancel).await;
         let superseded =
-            run.end == ToolEnd::Cancelled || !self.core.shared.is_current(attempt.generation);
+            run.end == ToolEnd::Canceled || !self.core.shared.is_current(attempt.generation);
         let failure = failure_lines(&run.end, run.ring, limit);
         if superseded {
             if failure.is_some() {
@@ -586,7 +586,7 @@ impl NativePy {
         if let Some(value) = self.launch_pythonpath(lib) {
             check = check.env("PYTHONPATH", value);
         }
-        // A cancelled run drops `dir`, which deletes it.
+        // A canceled run drops `dir`, which deletes it.
         let run = self
             .core
             .run(attempt, &check, self.core.limits.py_check)
@@ -707,7 +707,7 @@ fn exists(path: &Path) -> bool {
 /// `None` when it ended by itself with status 0: the last lines of its
 /// output, else how it ended, as shinyelectron falls back to the error's
 /// message (afb9f1e:inst/electron/backends/dependency-checker.js:279).
-/// `limit` is the limit it ran under. A cancelled run supersedes its start,
+/// `limit` is the limit it ran under. A canceled run supersedes its start,
 /// so its lines are never shown; for a venv they mark it as not made.
 fn failure_lines(end: &ToolEnd, ring: Vec<String>, limit: Duration) -> Option<Vec<String>> {
     let how = match end {
@@ -730,7 +730,7 @@ fn failure_lines(end: &ToolEnd, ring: Vec<String>, limit: Duration) -> Option<Ve
             let ms = u64::try_from(limit.as_millis()).unwrap_or(u64::MAX);
             format!("Python did not finish within {}", format_seconds(ms))
         }
-        ToolEnd::Cancelled => "Python was stopped".to_owned(),
+        ToolEnd::Canceled => "Python was stopped".to_owned(),
         ToolEnd::NotStarted(err) => format!("Python could not be started: {err}"),
     };
     Some(if ring.is_empty() { vec![how] } else { ring })
@@ -1130,7 +1130,7 @@ mod tests {
             Some(vec!["Python did not finish within 60 seconds".to_owned()])
         );
         assert_eq!(
-            how(&ToolEnd::Cancelled),
+            how(&ToolEnd::Canceled),
             Some(vec!["Python was stopped".to_owned()])
         );
         assert_eq!(

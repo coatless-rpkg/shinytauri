@@ -639,7 +639,7 @@ pub fn limit_in_words(limit: Duration) -> String {
 }
 
 /// The `install_error` message for an install of `package` that ended
-/// this way, or `None` when it succeeded or was cancelled. `lines` are
+/// this way, or `None` when it succeeded or was canceled. `lines` are
 /// the last lines R wrote that are not blank (the run's ring), and `limit`
 /// the time limit it ran under. A run stopped at its limit fails whatever R
 /// then did. Otherwise the message is `Failed to install <package>:` and
@@ -657,7 +657,7 @@ pub fn install_failed_message(
             signal: Some(signal),
             ..
         }) => format!("R was stopped by {signal}."),
-        ToolEnd::Exited(ExitInfo { code: Some(0), .. }) | ToolEnd::Cancelled => return None,
+        ToolEnd::Exited(ExitInfo { code: Some(0), .. }) | ToolEnd::Canceled => return None,
         ToolEnd::Exited(ExitInfo {
             code: Some(code), ..
         }) => format!("R exited with status {code}."),
@@ -1319,7 +1319,7 @@ mod tests {
             Some("The install of rematch did not finish within 1.5 seconds.")
         );
         assert_eq!(silent(&exited(Some(0), None)), None);
-        assert_eq!(silent(&ToolEnd::Cancelled), None);
+        assert_eq!(silent(&ToolEnd::Canceled), None);
     }
 
     /// Whole minutes in minutes, anything else in seconds, as

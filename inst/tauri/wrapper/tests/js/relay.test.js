@@ -1,4 +1,4 @@
-// Behaviour test for the wrapper's console relay script (inst/tauri/wrapper/src/relay.js). Runs from any folder:
+// Behavior test for the wrapper's console relay script (inst/tauri/wrapper/src/relay.js). Runs from any folder:
 //   node --test inst/tauri/wrapper/tests/js/relay.test.js
 'use strict';
 

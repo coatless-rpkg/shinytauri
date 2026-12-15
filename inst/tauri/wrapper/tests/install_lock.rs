@@ -446,7 +446,7 @@ async fn a_lock_whose_processes_ended_is_removed() {
 
 /// A cancel ends the wait at once and leaves the other lock.
 #[tokio::test]
-async fn a_wait_stops_when_cancelled() {
+async fn a_wait_stops_when_canceled() {
     let _one = ONE_AT_A_TIME.lock().await;
     let fx = Fixture::new(json!({}));
     let other = StandIn::start();
@@ -456,10 +456,10 @@ async fn a_wait_stops_when_cancelled() {
     let running = Running::start(fx.lib_request(&["a"], quick()));
     running.waited().await;
     running.cancel.cancel();
-    let cancelled = Instant::now();
+    let canceled = Instant::now();
     let (result, events) = running.result().await;
     assert_eq!(result, Err(InstallError::Stopped));
-    assert!(cancelled.elapsed() < Duration::from_secs(1));
+    assert!(canceled.elapsed() < Duration::from_secs(1));
     assert_eq!(events, [InstallEvent::Waiting]);
     assert_eq!(read(&place.lock), text);
     assert_eq!(fx.installers(), Vec::<String>::new());

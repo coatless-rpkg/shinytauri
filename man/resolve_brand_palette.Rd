@@ -14,9 +14,9 @@ The brand list with \code{color} roles resolved against \code{color.palette}.
 }
 \description{
 In a brand.yml \code{color} block the semantic roles (\code{primary}, \code{background},
-\code{foreground}, ...) may either hold a colour directly or name an entry in
-\code{color.palette}. The startup page and the launcher need a colour, so a
+\code{foreground}, ...) may either hold a color directly or name an entry in
+\code{color.palette}. The startup page and the launcher need a color, so a
 reference such as \code{primary: plum} must be resolved to its palette value
-before use. Roles that already hold a literal colour are left untouched.
+before use. Roles that already hold a literal color are left untouched.
 }
 \keyword{internal}

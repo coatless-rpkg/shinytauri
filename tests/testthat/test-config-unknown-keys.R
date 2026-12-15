@@ -60,7 +60,7 @@ test_that("collect_unknown_config_keys exempts apps entries and icon only at the
   cfg <- list(
     icon = "icon.png",
     apps = list(
-      list(id = "a", name = "A", path = "a", colour = "red"),
+      list(id = "a", name = "A", path = "a", color = "red"),
       list(id = "b", name = "B", path = "b")
     ),
     window = list(icon = "icon.png")
@@ -124,7 +124,7 @@ test_that("read_config does not report apps entries or the icon shortcut", {
     "  - id: a",
     "    name: A",
     "    path: apps/a",
-    "    colour: red",
+    "    color: red",
     "  - id: b",
     "    name: B",
     "    path: apps/b"

@@ -2,7 +2,7 @@
 % Please edit documentation in R/bioconductor.R
 \name{is_bioc_extra_repo_url}
 \alias{is_bioc_extra_repo_url}
-\title{Recognise Bioconductor addresses other than the three the export keeps}
+\title{Recognize Bioconductor addresses other than the three the export keeps}
 \usage{
 is_bioc_extra_repo_url(url)
 }

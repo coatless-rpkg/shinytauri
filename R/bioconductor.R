@@ -129,7 +129,7 @@ bioc_current_release <- function(map) {
 #' Always on bioconductor.org, as the apps' first-launch installer builds
 #' them, and never on a mirror set on the build machine with
 #' `options(BioC_mirror)` or `R_BIOC_MIRROR`. The addresses go to the users,
-#' and [is_bioc_repo_url()] recognises Bioconductor by them.
+#' and [is_bioc_repo_url()] recognizes Bioconductor by them.
 #'
 #' @param release Bioconductor release, such as "3.24".
 #' @return A named character vector with `BioCsoft`, `BioCann` and `BioCexp`.
@@ -145,7 +145,7 @@ bioc_repo_urls <- function(release) {
 
 bioc_repo_pattern <- "^https?://(www\\.)?bioconductor\\.org/packages/([0-9]+\\.[0-9]+)/"
 
-#' Recognise Bioconductor repository addresses
+#' Recognize Bioconductor repository addresses
 #'
 #' @param url Character vector of repository addresses.
 #' @return A logical vector.
@@ -154,7 +154,7 @@ is_bioc_repo_url <- function(url) {
   grepl(bioc_repo_pattern, url)
 }
 
-#' Recognise Bioconductor addresses other than the three the export keeps
+#' Recognize Bioconductor addresses other than the three the export keeps
 #'
 #' The export replaces Bioconductor addresses with the software, annotation
 #' and experiment repositories of one release. Addresses such as `workflows`

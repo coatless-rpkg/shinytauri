@@ -365,7 +365,7 @@ check_project_container <- function(results, project_dir, settings, verbose) {
     env = setting("container_env"),
     app_slug = setting("app_slug")
   )
-  # As plain text, without the console's colours and links.
+  # As plain text, without the console's colors and links.
   issues <- c(issues, vapply(problems, function(p) {
     cli::ansi_strip(cli::format_inline(p$message[[1]], .envir = p$env))
   }, character(1)))

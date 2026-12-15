@@ -458,7 +458,7 @@ mod download_watch {
     };
 
     /// Adds the handler, which WebView2 calls on the UI thread. A download
-    /// is cancelled unless the window shows the app page and its
+    /// is canceled unless the window shows the app page and its
     /// `ResultFilePath` sits directly in `downloads`; otherwise `Handled`
     /// stays false, so WebView2's screen runs, and the operation's end is
     /// logged.
@@ -873,7 +873,7 @@ mod console_relay {
         unsafe { core.CallDevToolsProtocolMethod(w!("Runtime.enable"), w!("{}"), &enabled) }
     }
 
-    /// Logs each main-frame load that failed, except a cancelled one, which
+    /// Logs each main-frame load that failed, except a canceled one, which
     /// is the wrapper's own refusal. The address is the
     /// web view's `Source`, as wry reads it for the same event
     /// (`wry-0.58.2/src/webview2/mod.rs:774-781`, `:1542-1545`).
@@ -1033,7 +1033,7 @@ pub fn page_kind(nav: &NavPolicy, url: &Url, windows: bool) -> Option<Page> {
 
 /// Pairs the main window's finished loads with its started ones. Every
 /// system reports a load as started once it commits. WebView2 also reports
-/// a navigation that ended before it committed, a cancelled one, as
+/// a navigation that ended before it committed, a canceled one, as
 /// finished with no start before it, under the URL of the page still shown:
 /// wry 0.58.2 raises `Finished` from `NavigationCompleted` whatever its
 /// `IsSuccess`, and reads the URL from `Source()`
@@ -1057,8 +1057,8 @@ impl PageLoads {
 }
 
 /// Hands a finished load to a suite's controller as the page `url` shows, unless no started load was waiting for it. On
-/// Windows such a finish is a cancelled navigation that names the page
-/// still shown. The first shinylive pick's lifecycle page, cancelled by the
+/// Windows such a finish is a canceled navigation that names the page
+/// still shown. The first shinylive pick's lifecycle page, canceled by the
 /// app's navigation, would read as the launcher, and the launcher takes the
 /// next preset `select_app`.
 fn finish_for_suite(
@@ -1745,7 +1745,7 @@ mod tests {
                 })
                 .collect()
         };
-        // win-ipc-probe-system-run.log: the cancelled lifecycle page as
+        // win-ipc-probe-system-run.log: the canceled lifecycle page as
         // about:blank, the app, then the app again after an outside link
         // and after the blocked lifecycle page.
         assert_eq!(
@@ -1789,7 +1789,7 @@ mod tests {
             assert_eq!(suite.current().as_deref(), Some("a"));
             assert_eq!(presets.len(), 1);
 
-            // The lifecycle page the app's navigation cancelled.
+            // The lifecycle page the app's navigation canceled.
             finish(&launcher);
             assert_eq!(presets.len(), 1, "with windows {windows}");
 

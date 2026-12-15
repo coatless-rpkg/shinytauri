@@ -155,7 +155,7 @@ pub enum InstallEvent {
 /// Why an install did not finish.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum InstallError {
-    /// The caller stopped wanting it, or it was cancelled.
+    /// The caller stopped wanting it, or it was canceled.
     Stopped,
     /// It failed, with this `install_error` message.
     Failed(String),
@@ -203,7 +203,7 @@ pub async fn install_packages(
     let place = lock_place(&request.home, request.lib.as_deref(), &request.r.program);
     let queued = tokio::select! {
         biased;
-        () = cancel.cancelled() => return Err(InstallError::Stopped),
+        () = cancel.canceled() => return Err(InstallError::Stopped),
         queued = queue_entry(&place.key).lock_owned() => queued,
     };
     sweep_install_folders(&request.temp, &request.lock);
@@ -260,7 +260,7 @@ async fn install_each(
     let total = request.packages.len();
     let never = Cancel::never();
     for (index, package) in request.packages.iter().enumerate() {
-        if cancel.is_cancelled() {
+        if cancel.is_canceled() {
             return Err(InstallError::Stopped);
         }
         if !held.still_ours() {
@@ -636,7 +636,7 @@ pub async fn take_lock(
             remove_left_over_lock(&place.lock, &read).map_err(TakeError::Folder)?;
             continue;
         }
-        if cancel.is_cancelled() {
+        if cancel.is_canceled() {
             return Err(TakeError::Stopped);
         }
         if !told {
@@ -645,7 +645,7 @@ pub async fn take_lock(
         }
         tokio::select! {
             () = tokio::time::sleep(limits.poll) => {}
-            () = cancel.cancelled() => return Err(TakeError::Stopped),
+            () = cancel.canceled() => return Err(TakeError::Stopped),
         }
     }
 }
@@ -787,7 +787,7 @@ pub async fn wait_for_library(
     let queue = queue_entry(&place.key);
     let mut waited = false;
     loop {
-        if cancel.is_cancelled() {
+        if cancel.is_canceled() {
             return Err(TakeError::Stopped);
         }
         let queued = queue.try_lock().is_err();
@@ -807,7 +807,7 @@ pub async fn wait_for_library(
         };
         tokio::select! {
             () = turn => {}
-            () = cancel.cancelled() => return Err(TakeError::Stopped),
+            () = cancel.canceled() => return Err(TakeError::Stopped),
         }
     }
 }

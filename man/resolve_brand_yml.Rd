@@ -17,14 +17,14 @@ holds its \verb{_shinytauri.yml}.}
 \item{apps}{List or \code{NULL}. The suite's \code{apps} entries.}
 }
 \value{
-List with brand settings, or \code{NULL} for the default colours.
+List with brand settings, or \code{NULL} for the default colors.
 }
 \description{
 A single app's brand file is \verb{resources/app/_brand.yml}, where
 \code{\link[=copy_app_files]{copy_app_files()}} puts the app. A suite reads \verb{_brand.yml} at its root,
 then the one in its first app's source folder, the first \code{apps} entry's
 \code{path} resolved against the root with \code{\link[=resolve_config_path]{resolve_config_path()}}. With
-neither, the pages get the default colours. That brand styles the
+neither, the pages get the default colors. That brand styles the
 launcher, and the startup page of each app without a \verb{_brand.yml} of its
 own. \code{\link[=export_multi_app]{export_multi_app()}} reads the brands itself and passes the suite's
 to \code{\link[=process_templates]{process_templates()}}, so this lookup serves direct callers. Without a

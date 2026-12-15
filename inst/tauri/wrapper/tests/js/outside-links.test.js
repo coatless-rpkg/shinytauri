@@ -1,4 +1,4 @@
-// Behaviour test for the wrapper's link script (inst/tauri/wrapper/src/outside_links.js). Runs from any folder:
+// Behavior test for the wrapper's link script (inst/tauri/wrapper/src/outside_links.js). Runs from any folder:
 //   node --test inst/tauri/wrapper/tests/js/outside-links.test.js
 'use strict';
 

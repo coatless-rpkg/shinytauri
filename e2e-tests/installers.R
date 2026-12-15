@@ -196,7 +196,7 @@ checks <- switch(os,
       }
       wanted <- list(NAME = TEST_SLUG, VERSION = VERSION, RELEASE = "1",
                      ARCH = "x86_64", URL = "https://example.org/")
-      # Tauri gets no licence for an rpm: the setting is for Windows.
+      # Tauri gets no license for an rpm: the setting is for Windows.
       note("the rpm's License is '", field("LICENSE"), "'")
       all_of(
         function() must_match(lapply(stats::setNames(nm = names(wanted)), field), wanted),

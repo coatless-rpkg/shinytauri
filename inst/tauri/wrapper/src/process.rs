@@ -619,7 +619,7 @@ pub struct CancelHandle {
     sender: watch::Sender<bool>,
 }
 
-/// Tells whether its pair's [`CancelHandle`] has cancelled. Clones share the
+/// Tells whether its pair's [`CancelHandle`] has canceled. Clones share the
 /// answer.
 #[derive(Clone, Debug)]
 pub struct Cancel {
@@ -645,18 +645,18 @@ impl Cancel {
         cancel_pair().1
     }
 
-    /// Whether the pair has been cancelled.
-    pub fn is_cancelled(&self) -> bool {
+    /// Whether the pair has been canceled.
+    pub fn is_canceled(&self) -> bool {
         *self.receiver.borrow()
     }
 
-    /// Completes once the pair is cancelled, at once if it already is. Once
+    /// Completes once the pair is canceled, at once if it already is. Once
     /// every handle is gone without a cancel none can come, so it never
     /// completes.
-    pub fn cancelled(&self) -> impl Future<Output = ()> + Send + use<> {
+    pub fn canceled(&self) -> impl Future<Output = ()> + Send + use<> {
         let mut receiver = self.receiver.clone();
         async move {
-            if receiver.wait_for(|cancelled| *cancelled).await.is_err() {
+            if receiver.wait_for(|canceled| *canceled).await.is_err() {
                 std::future::pending::<()>().await;
             }
         }
@@ -709,8 +709,8 @@ pub enum ToolEnd {
     Exited(ExitInfo),
     /// It ran past its limit and was stopped.
     TimedOut,
-    /// It was cancelled, and stopped if it had started.
-    Cancelled,
+    /// It was canceled, and stopped if it had started.
+    Canceled,
     /// It could not be started, for this reason.
     NotStarted(String),
 }
@@ -741,7 +741,7 @@ struct ToolOutput {
 /// stdout with the pieces of each line joined. It waits for the exit,
 /// for `limit` to pass (`None`: no limit) or for the cancel; on the limit or
 /// the cancel it stops the group with [`STOP_GRACE`]. A spec already
-/// cancelled is not started.
+/// canceled is not started.
 pub async fn run_tool(spec: &ChildSpec, limit: Option<Duration>, cancel: &Cancel) -> ToolRun {
     run_tool_started(spec, limit, cancel, |_| {}).await
 }
@@ -760,8 +760,8 @@ pub async fn run_tool_started(
         stdout: String::new(),
         ring: Vec::new(),
     };
-    if cancel.is_cancelled() {
-        return unstarted(ToolEnd::Cancelled);
+    if cancel.is_canceled() {
+        return unstarted(ToolEnd::Canceled);
     }
     let (child, pipes) = match start_group(spec) {
         Ok(group) => group,
@@ -832,15 +832,15 @@ impl Probe {
 /// the exit, for `limit` to pass (`None`: no limit) or for the cancel,
 /// stopping the group with [`STOP_GRACE`] on the limit or the cancel. It
 /// keeps the last [`STDERR_TAIL_BYTES`] of stdout and of stderr apart and
-/// logs nothing. A spec already cancelled is not started.
+/// logs nothing. A spec already canceled is not started.
 pub async fn run_probe(spec: &ChildSpec, limit: Option<Duration>, cancel: &Cancel) -> Probe {
     let unstarted = |end| Probe {
         end,
         stdout: String::new(),
         stderr: String::new(),
     };
-    if cancel.is_cancelled() {
-        return unstarted(ToolEnd::Cancelled);
+    if cancel.is_canceled() {
+        return unstarted(ToolEnd::Canceled);
     }
     let (child, pipes) = match start_group(spec) {
         Ok(started) => started,
@@ -875,9 +875,9 @@ async fn run_end(child: &Supervised, limit: Option<Duration>, cancel: &Cancel) -
     tokio::select! {
         biased;
         exit = child.exited() => ToolEnd::Exited(exit),
-        () = cancel.cancelled() => {
+        () = cancel.canceled() => {
             child.stop(STOP_GRACE).await;
-            ToolEnd::Cancelled
+            ToolEnd::Canceled
         }
         () = run_out(limit) => {
             child.stop(STOP_GRACE).await;
@@ -1556,32 +1556,32 @@ mod tests {
     async fn cancel_pairs() {
         let (handle, cancel) = cancel_pair();
         let copy = cancel.clone();
-        let waiting = tokio::spawn(cancel.cancelled());
-        assert!(!cancel.is_cancelled());
+        let waiting = tokio::spawn(cancel.canceled());
+        assert!(!cancel.is_canceled());
         handle.cancel();
-        assert!(cancel.is_cancelled());
-        assert!(copy.is_cancelled());
-        timeout(Duration::from_millis(100), cancel.cancelled())
+        assert!(cancel.is_canceled());
+        assert!(copy.is_canceled());
+        timeout(Duration::from_millis(100), cancel.canceled())
             .await
-            .expect("cancelled() completes after a cancel");
+            .expect("canceled() completes after a cancel");
         timeout(Duration::from_millis(100), waiting)
             .await
             .expect("a wait made before the cancel completes")
             .expect("the wait ran");
 
         let never = Cancel::never();
-        assert!(!never.is_cancelled());
-        let waited = timeout(Duration::from_millis(200), never.cancelled()).await;
-        assert!(waited.is_err(), "Cancel::never() was cancelled");
+        assert!(!never.is_canceled());
+        let waited = timeout(Duration::from_millis(200), never.canceled()).await;
+        assert!(waited.is_err(), "Cancel::never() was canceled");
     }
 
     #[tokio::test]
     async fn a_dropped_handle_never_cancels() {
         let (handle, cancel) = cancel_pair();
         drop(handle);
-        let waited = timeout(Duration::from_millis(200), cancel.cancelled()).await;
-        assert!(waited.is_err(), "cancelled without a cancel");
-        assert!(!cancel.is_cancelled());
+        let waited = timeout(Duration::from_millis(200), cancel.canceled()).await;
+        assert!(waited.is_err(), "canceled without a cancel");
+        assert!(!cancel.is_canceled());
     }
 
     #[tokio::test]

@@ -18,7 +18,7 @@ knitr:
 library(shinytauri)
 
 # Helper: render a directory tree from a bundled demo, stripped of any ANSI
-# colour codes and with the absolute path swapped for the suite name.
+# color codes and with the absolute path swapped for the suite name.
 print_demo_tree <- function(suite_dir) {
   root <- system.file(paste0("demos/", suite_dir), package = "shinytauri")
   output <- capture.output(fs::dir_tree(root))
@@ -232,7 +232,7 @@ Only one app is on screen at a time, and the apps of a suite do not install anyt
 
 ## Theming a suite
 
-A `_brand.yml` at the suite's root sets the colours and font of the launcher, and of the startup, progress and error screens of every app. An app with a `_brand.yml` of its own uses that one instead, for its launcher card and its startup screens. Back at the launcher, the suite's colours return.
+A `_brand.yml` at the suite's root sets the colors and font of the launcher, and of the startup, progress and error screens of every app. An app with a `_brand.yml` of its own uses that one instead, for its launcher card and its startup screens. Back at the launcher, the suite's colors return.
 
 ```
 my-suite/

@@ -1,4 +1,4 @@
-// Behaviour test for the script that runs shinylive's R on the page's thread (inst/tauri/wrapper/src/r_on_page.js). Runs from any folder:
+// Behavior test for the script that runs shinylive's R on the page's thread (inst/tauri/wrapper/src/r_on_page.js). Runs from any folder:
 //   node --test inst/tauri/wrapper/tests/js/r-on-page.test.js
 'use strict';
 

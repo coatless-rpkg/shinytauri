@@ -2019,7 +2019,7 @@ test_that("each app's theme comes from its own brand, else the suite's", {
                    app_name = "Suite", runtime_strategy = "system",
                    build = FALSE, overwrite = TRUE, verbose = FALSE)
   apps <- jsonlite::read_json(file.path(destdir, "apps-manifest.json"))$apps
-  # App a's own brand sets only a primary colour, so its neutrals are today's.
+  # App a's own brand sets only a primary color, so its neutrals are today's.
   expect_identical(apps[[1]]$theme$primary, "#ff6600")
   expect_identical(apps[[1]]$theme$background, "#f8fafc")
   expect_identical(apps[[2]]$theme$primary, "#375a7f")
@@ -2092,7 +2092,7 @@ test_that("broken suite brand files each warn once", {
   expect_true(any(grepl("--se-background: #f8fafc;", launcher, fixed = TRUE)))
 })
 
-test_that("an app's brand reaches the pages only as colours", {
+test_that("an app's brand reaches the pages only as colors", {
   skip_if_not_installed("renv")
   skip_if_not_installed("mockery")
   local_layout_build()
@@ -2176,7 +2176,7 @@ test_that("an app's own brand is read from a folder with spaces and accents", {
   expect_identical(apps$live$theme$primary, "#2563eb")
 })
 
-test_that("an app's own brand can name a palette colour", {
+test_that("an app's own brand can name a palette color", {
   skip_if_not_installed("renv")
   local_layout_build()
   appdir <- file.path(withr::local_tempdir(), "suite")
@@ -2189,7 +2189,7 @@ test_that("an app's own brand can name a palette colour", {
   expect_identical(apps$dash$theme$primary, "#e94560")
 })
 
-test_that("the suite's splash colour wins over an app's own brand, with readable text", {
+test_that("the suite's splash color wins over an app's own brand, with readable text", {
   skip_if_not_installed("renv")
   local_layout_build()
   appdir <- file.path(withr::local_tempdir(), "suite")
@@ -2202,7 +2202,7 @@ test_that("the suite's splash colour wins over an app's own brand, with readable
 
   expect_identical(theme$background, "#1a1a2e")
   expect_identical(theme$splash_background, "#ffffff")
-  # contrast_ratio() reads a missing colour as black, so check both are there.
+  # contrast_ratio() reads a missing color as black, so check both are there.
   expect_type(theme$splash_foreground, "character")
   expect_type(theme$splash_text, "character")
   expect_gte(contrast_ratio(theme$splash_foreground, "#ffffff"), 4.5)

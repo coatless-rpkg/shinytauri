@@ -22,7 +22,7 @@ pub(crate) struct Shared<H> {
     /// What the latest start to hold something holds.
     current: Mutex<Option<Current<H>>>,
     /// The newest start and the handle that cancels it, replaced and
-    /// cancelled only while `current` is locked.
+    /// canceled only while `current` is locked.
     newest: Mutex<Newest>,
     /// The newest generation whose start has settled: it has ended, or, once
     /// superseded, has let go of what it held. It never goes down. A stop
@@ -438,12 +438,12 @@ mod tests {
         let (first, first_cancel) = shared.begin();
         let (second, second_cancel) = shared.begin();
         assert_eq!((first, second), (1, 2));
-        assert!(first_cancel.is_cancelled());
-        assert!(!second_cancel.is_cancelled());
+        assert!(first_cancel.is_canceled());
+        assert!(!second_cancel.is_canceled());
         let (current, newest) = shared.end();
         assert!(current.is_none());
         assert_eq!(newest, 2);
-        assert!(second_cancel.is_cancelled());
+        assert!(second_cancel.is_canceled());
         assert!(!shared.is_current(2));
     }
 }

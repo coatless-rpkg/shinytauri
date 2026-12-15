@@ -12,10 +12,10 @@
 #' A double mustache HTML-escapes an entry, so it belongs in HTML markup. Text
 #' in a page's script comes as JSON from [json_for_script()].
 #'
-#' The pages' colours and font reach them only as `theme_css` and
+#' The pages' colors and font reach them only as `theme_css` and
 #' `launcher_theme_css`, one `--se-<name>: <value>;` line per entry, which
 #' each page places unescaped in its `:root` rule. Every value in them is a
-#' parsed hex colour, a CSS colour checked by `css_color()`, or a font list
+#' parsed hex color, a CSS color checked by `css_color()`, or a font list
 #' checked by `brand_font_stack()`.
 #'
 #' @param app_name Character. Display name of the app.
@@ -84,7 +84,7 @@ generate_template_variables <- function(app_name, app_slug, app_type,
     backend_module = backend_module,
     backend_config = backend,
 
-    # The pages' colours and font, as CSS custom properties: the startup page's
+    # The pages' colors and font, as CSS custom properties: the startup page's
     # from _brand.yml and the splash and preloader settings, the launcher's
     # from _brand.yml alone.
     theme_css = theme_css_vars(theme_vars),
@@ -139,7 +139,7 @@ generate_template_variables <- function(app_name, app_slug, app_type,
     # Multi-app
     is_multi_app = is_multi_app,
     apps_json = if (is_multi_app) json_for_script(apps_manifest) else "[]",
-    # Each suite app's startup colours by app id, which the startup page picks
+    # Each suite app's startup colors by app id, which the startup page picks
     # from by the ?app= in its address.
     app_themes_json = if (is_multi_app) json_for_script(app_themes(apps_manifest)) else "{}"
   )
@@ -216,7 +216,7 @@ is_nonempty_string <- function(x) {
 }
 
 # The theme of each app in a suite's manifest, by app id. An app without one
-# is left out, and the startup page keeps the suite's colours for it.
+# is left out, and the startup page keeps the suite's colors for it.
 app_themes <- function(apps_manifest) {
   themed <- Filter(function(a) !is.null(a$theme), apps_manifest)
   stats::setNames(lapply(themed, `[[`, "theme"), vapply(themed, `[[`, character(1), "id"))

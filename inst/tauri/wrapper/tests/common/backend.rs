@@ -99,9 +99,9 @@ pub async fn ends(pid: u32) -> bool {
 /// is no error.
 #[cfg(unix)]
 pub fn kill(pid: u32) {
-    let signalled = libc::pid_t::try_from(pid).expect("a pid");
+    let signaled = libc::pid_t::try_from(pid).expect("a pid");
     // SAFETY: kill only sends a signal, here to a fake.
-    let sent = unsafe { libc::kill(signalled, libc::SIGKILL) };
+    let sent = unsafe { libc::kill(signaled, libc::SIGKILL) };
     assert!(sent == 0 || !pid_alive(pid), "kill {pid}");
 }
 

@@ -693,7 +693,7 @@ mod tests {
     }
 
     #[test]
-    fn top_level_fields_serialise_beside_the_message() {
+    fn top_level_fields_serialize_beside_the_message() {
         assert_eq!(
             serde_json::to_string(&Status::new(Phase::DownloadingRuntime, "x").with_percent(42))
                 .unwrap(),

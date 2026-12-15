@@ -170,7 +170,7 @@ jobs:
 
 Its README shows how to make a release from the artifacts. When installed apps should [update themselves](auto-updates.html), use the bundled workflow, which also joins the update files.
 
-## Customizing {#customising}
+## Customizing {#customizing}
 
 ### App in a different folder
 

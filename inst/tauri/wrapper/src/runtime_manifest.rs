@@ -136,7 +136,7 @@ fn non_empty(value: Option<String>) -> Option<String> {
 /// else, as in a Windows short name such as `RUNNER~1`, is part of a name,
 /// and `~user` is not a home.
 /// A result that is not a full path, or that holds a `..` part, is refused:
-/// Rust has no lexical normalisation that matches Node's `path.normalize`.
+/// Rust has no lexical normalization that matches Node's `path.normalize`.
 /// So on macOS and Linux `~\r` is refused, where shinyelectron would make
 /// the folder `<home>\r` beside the home folder.
 pub fn expand_install_path(raw: &str, home: &Path) -> Result<PathBuf, String> {

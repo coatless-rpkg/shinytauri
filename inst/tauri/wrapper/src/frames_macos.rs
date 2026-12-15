@@ -34,7 +34,7 @@ use crate::relay::load_failure_line;
 use crate::shell::{open_in_browser, warn_and_debug};
 use crate::urls::{FrameStep, NavPolicy, shorten_for_log};
 
-/// A cancelled load: NSURLErrorDomain's NSURLErrorCancelled, a load that
+/// A canceled load: NSURLErrorDomain's NSURLErrorCancelled, a load that
 /// another replaced.
 const URL_ERROR_DOMAIN: &str = "NSURLErrorDomain";
 const URL_ERROR_CANCELLED: isize = -999;
@@ -293,7 +293,7 @@ fn frame_navigation(
     }
 }
 
-/// Whether a failed load is a cancelled one, which is no failure line: replaced by another load, or refused by the
+/// Whether a failed load is a canceled one, which is no failure line: replaced by another load, or refused by the
 /// wrapper's own rules.
 fn is_cancellation(domain: &str, code: isize) -> bool {
     (domain == URL_ERROR_DOMAIN && code == URL_ERROR_CANCELLED)
@@ -388,7 +388,7 @@ mod tests {
     /// A replaced load and the wrapper's own refusal are
     /// not failures.
     #[test]
-    fn cancelled_loads_are_not_failures() {
+    fn canceled_loads_are_not_failures() {
         assert!(is_cancellation("NSURLErrorDomain", -999));
         assert!(is_cancellation("WebKitErrorDomain", 102));
         assert!(!is_cancellation("NSURLErrorDomain", -1003));

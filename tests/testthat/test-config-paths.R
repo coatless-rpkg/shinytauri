@@ -307,7 +307,7 @@ test_that("export() warns about a missing splash image or tray icon and builds w
     splash = list(image = "assets/logo.png"),
     tray = list(enabled = TRUE, icon = "assets/tray.png")
   ))
-  # Present in the working directory only: the old behaviour picked these up.
+  # Present in the working directory only: the old behavior picked these up.
   wd <- withr::local_tempdir()
   write_png(fs::path(wd, "assets", "logo.png"))
   write_png(fs::path(wd, "assets", "tray.png"))
@@ -600,7 +600,7 @@ test_that("a single system app's _brand.yml styles its startup screen", {
 
 test_that("a _brand.yml saved on Windows styles the startup screen", {
   appdir <- local_config_app()
-  # A UTF-8 byte-order mark, CRLF line endings and an upper-case hex colour
+  # A UTF-8 byte-order mark, CRLF line endings and an upper-case hex color
   path <- fs::path(appdir, "_brand.yml")
   writeBin(c(as.raw(c(0xef, 0xbb, 0xbf)),
              charToRaw("color:\r\n  background: \"#1A1A2E\"\r\n")), path)

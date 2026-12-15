@@ -772,7 +772,7 @@ test_that("sitrep reports bad container settings", {
   expect_match(res$issues[[3]], "/etc", fixed = TRUE)
   expect_equal(res$container$engine, "lxc")
 
-  # The issues are plain text when the console has colours and links.
+  # The issues are plain text when the console has colors and links.
   withr::local_options(cli.num_colors = 256L, cli.hyperlink = TRUE)
   issues <- sitrep_tauri_project(out, verbose = FALSE)$issues
   expect_equal(issues[[3]], "Refusing to mount /etc into the container: it is a system folder.")

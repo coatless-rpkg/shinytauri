@@ -501,7 +501,7 @@ validate_config <- function(config) {
     }
   }
 
-  # The startup page's colours go into its stylesheet, so only a CSS colour
+  # The startup page's colors go into its stylesheet, so only a CSS color
   # is used; anything else falls back to the default.
   for (key in list(c("splash", "background"), c("splash", "text_color"),
                    c("preloader", "background"))) {
@@ -512,8 +512,8 @@ validate_config <- function(config) {
     if (is.null(color)) {
       cli::cli_warn(c(
         "Invalid {.field {paste(key, collapse = '.')}} in config: {.val {section[[key[2]]]}}",
-        "i" = "Must be a CSS colour, such as {.val #1a1a2e}, {.val darkslategray} or {.val rgb(26, 26, 46)}.",
-        "i" = if (is.null(default)) "Using the {.file _brand.yml} colour." else "Using the default: {.val {default}}."
+        "i" = "Must be a CSS color, such as {.val #1a1a2e}, {.val darkslategray} or {.val rgb(26, 26, 46)}.",
+        "i" = if (is.null(default)) "Using the {.file _brand.yml} color." else "Using the default: {.val {default}}."
       ))
     }
     config[[key[1]]][[key[2]]] <- color %||% default
@@ -1135,7 +1135,7 @@ rust:
 # splash:
 #   enabled: true
 #   duration: 1500          # Minimum display time in ms before transitioning out
-#   background: null        # null = inherit from _brand.yml; or hex/CSS colour
+#   background: null        # null = inherit from _brand.yml; or hex/CSS color
 #   image: null             # Path to a PNG logo, relative to this file (up to 128 px square)
 #   text: "Loading..."
 #   text_color: "#333333"
@@ -1180,7 +1180,7 @@ rust:
 # preloader:
 #   style: "spinner"        # "spinner", "bar", or "dots"
 #   message: "Loading application..."
-#   background: null        # null = inherit from _brand.yml; or hex/CSS colour
+#   background: null        # null = inherit from _brand.yml; or hex/CSS color
 
 ## Code Signing
 ## Set sign to true for distribution builds.
@@ -1287,7 +1287,7 @@ validate_config_file <- function(config_path) {
   if (is.null(config)) return(invisible(FALSE))
 
   # Check for common mistakes. Legacy app_type values are accepted with a
-  # deprecation warning; the normaliser emits its own message so we skip the
+  # deprecation warning; the normalizer emits its own message so we skip the
   # "unknown app type" warning for them here.
   if (!is.null(config$build$type)) {
     valid_types <- SHINYTAURI_DEFAULTS$valid_app_types
@@ -1429,10 +1429,10 @@ read_brand_yml <- function(appdir) {
 #' Resolve Posit brand.yml palette references
 #'
 #' In a brand.yml `color` block the semantic roles (`primary`, `background`,
-#' `foreground`, ...) may either hold a colour directly or name an entry in
-#' `color.palette`. The startup page and the launcher need a colour, so a
+#' `foreground`, ...) may either hold a color directly or name an entry in
+#' `color.palette`. The startup page and the launcher need a color, so a
 #' reference such as `primary: plum` must be resolved to its palette value
-#' before use. Roles that already hold a literal colour are left untouched.
+#' before use. Roles that already hold a literal color are left untouched.
 #'
 #' @param brand List or NULL. Parsed `_brand.yml` contents.
 #' @return The brand list with `color` roles resolved against `color.palette`.

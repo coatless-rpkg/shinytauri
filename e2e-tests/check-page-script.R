@@ -57,7 +57,7 @@ apps <- list(
 )
 
 # The same apps with the themes the export gives them: a dark brand for
-# the first, the default colours for the second.
+# the first, the default colors for the second.
 themed <- apps
 themed[[1]]$theme <- shell_theme_vars(
   list(color = list(background = "#1a1a2e", foreground = "#eeeeee",

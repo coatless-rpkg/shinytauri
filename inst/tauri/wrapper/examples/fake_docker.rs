@@ -101,7 +101,7 @@ const LAST_CHUNK: &str = "last chunk";
 /// The most bytes one raw frame carries. A longer write goes in several
 /// frames, as a pipe passes a long write on in parts, so the client writes
 /// the first bytes once it has read one small frame: a 2 MiB chunk in one
-/// frame is about 8 MB of JSON, which the unoptimised client takes seconds
+/// frame is about 8 MB of JSON, which the unoptimized client takes seconds
 /// to read on a slow machine.
 const RAW_FRAME_BYTES: usize = 64 * 1024;
 
@@ -142,7 +142,7 @@ struct Settings {
     run: String,
     /// Chunks `run` writes before it answers, as `container.raw`'s are.
     run_raw: Vec<RawChunk>,
-    container: Behaviour,
+    container: Behavior,
     port_ms: u64,
     port: String,
     logs_tail: String,
@@ -185,7 +185,7 @@ impl Default for Settings {
             run_ms: 0,
             run: "ok".to_owned(),
             run_raw: Vec::new(),
-            container: Behaviour::default(),
+            container: Behavior::default(),
             port_ms: 0,
             port: "docker".to_owned(),
             logs_tail: "ok".to_owned(),
@@ -205,7 +205,7 @@ impl Default for Settings {
 /// when `run` makes it.
 #[derive(Clone, Deserialize)]
 #[serde(default, deny_unknown_fields)]
-struct Behaviour {
+struct Behavior {
     /// `serve`: answers HTTP once `ready_after_ms` has passed, and accepts
     /// and closes before; `never`: always accepts and closes.
     mode: String,
@@ -228,9 +228,9 @@ struct Behaviour {
     last_chunk_ms: Option<u64>,
 }
 
-impl Default for Behaviour {
-    fn default() -> Behaviour {
-        Behaviour {
+impl Default for Behavior {
+    fn default() -> Behavior {
+        Behavior {
             mode: "serve".to_owned(),
             ready_after_ms: 0,
             exit_after_ms: None,
@@ -245,7 +245,7 @@ impl Default for Behaviour {
     }
 }
 
-impl Behaviour {
+impl Behavior {
     /// The lines a new container has logged: `stdout`, the flood, `stderr`,
     /// then the raw chunks.
     fn first_lines(&self) -> Vec<LogLine> {
@@ -1678,11 +1678,11 @@ fn run(call: &mut Call, args: &[&str]) -> Answered {
     if !RUN_MODES.contains(&mode) {
         return Err(unknown_mode("run", mode));
     }
-    let behaviour = &call.settings.container;
-    if !["serve", "never"].contains(&behaviour.mode.as_str()) {
-        return Err(unknown_mode("container", &behaviour.mode));
+    let behavior = &call.settings.container;
+    if !["serve", "never"].contains(&behavior.mode.as_str()) {
+        return Err(unknown_mode("container", &behavior.mode));
     }
-    check_raw(&behaviour.raw)?;
+    check_raw(&behavior.raw)?;
     check_raw(&call.settings.run_raw)?;
     if call
         .daemon
@@ -1735,7 +1735,7 @@ fn run(call: &mut Call, args: &[&str]) -> Answered {
 /// Makes a container, `created`, or `running` with its lines logged, its
 /// listener on the published port and its end timer. Gives its ID.
 fn create(call: &mut Call, new: &NewContainer, running: bool) -> Result<String, Refusal> {
-    let behaviour = call.settings.container.clone();
+    let behavior = call.settings.container.clone();
     let listener = match new.published {
         Some(publish) if running => Some(
             TcpListener::bind((Ipv4Addr::LOCALHOST, publish.host_port))
@@ -1763,14 +1763,14 @@ fn create(call: &mut Call, new: &NewContainer, running: bool) -> Result<String, 
         code: None,
         requests: 0,
         logs: if running {
-            behaviour.first_lines()
+            behavior.first_lines()
         } else {
             Vec::new()
         },
-        after_follow: behaviour.after_follow.clone(),
+        after_follow: behavior.after_follow.clone(),
         followed: false,
         auto_remove: new.auto_remove,
-        last_chunk: behaviour.last_chunk_ms.map(Duration::from_millis),
+        last_chunk: behavior.last_chunk_ms.map(Duration::from_millis),
     };
     let added = call.daemon.change(|state| {
         let free = state.containers.iter().all(|c| c.name != name);
@@ -1788,11 +1788,11 @@ fn create(call: &mut Call, new: &NewContainer, running: bool) -> Result<String, 
     if running {
         let started = Instant::now();
         if let Some(listener) = listener {
-            let (daemon, id, behaviour) = (Arc::clone(call.daemon), id.clone(), behaviour.clone());
-            thread::spawn(move || listen(&daemon, &id, &listener, &behaviour, started));
+            let (daemon, id, behavior) = (Arc::clone(call.daemon), id.clone(), behavior.clone());
+            thread::spawn(move || listen(&daemon, &id, &listener, &behavior, started));
         }
-        if let Some(after) = behaviour.exit_after_ms {
-            let (daemon, id, code) = (Arc::clone(call.daemon), id.clone(), behaviour.code);
+        if let Some(after) = behavior.exit_after_ms {
+            let (daemon, id, code) = (Arc::clone(call.daemon), id.clone(), behavior.code);
             thread::spawn(move || {
                 thread::sleep(Duration::from_millis(after));
                 daemon.change(|state| state.end(&id, code));
@@ -1809,10 +1809,10 @@ fn listen(
     daemon: &Daemon,
     id: &str,
     listener: &TcpListener,
-    behaviour: &Behaviour,
+    behavior: &Behavior,
     started: Instant,
 ) {
-    let ready_after = Duration::from_millis(behaviour.ready_after_ms);
+    let ready_after = Duration::from_millis(behavior.ready_after_ms);
     let _ = listener.set_nonblocking(true);
     while daemon.read(|state| {
         state
@@ -1822,7 +1822,7 @@ fn listen(
         match listener.accept() {
             Ok((stream, _)) => {
                 daemon.change(|state| state.by_id_mut(id).map(|c| c.requests += 1));
-                if behaviour.mode == "serve" && started.elapsed() >= ready_after {
+                if behavior.mode == "serve" && started.elapsed() >= ready_after {
                     thread::spawn(move || answer_http(&stream));
                 }
             }

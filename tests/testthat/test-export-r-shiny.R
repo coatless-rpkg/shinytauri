@@ -50,7 +50,7 @@ test_that("export defaults runtime_strategy to shinylive when NULL", {
   mockery::stub(export, "build_tauri_app", build_rec)
   # Stub the shinylive conversion too: it depends on pkgcache, which
   # complains under R CMD check (R_USER_CACHE_DIR is unset there) and is
-  # not the behaviour under test here.
+  # not the behavior under test here.
   mockery::stub(export, "convert_app_to_shinylive", function(...) tempdir())
 
   export(appdir = tmpdir, destdir = outdir, app_type = "r-shiny",

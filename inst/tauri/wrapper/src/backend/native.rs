@@ -212,7 +212,7 @@ pub struct Settings {
     pub prompt_runtime_version: bool,
     /// `backend_config.lib_path`.
     pub lib_path: Option<String>,
-    /// How long a stop waits for a cancelled start to settle.
+    /// How long a stop waits for a canceled start to settle.
     pub shutdown_timeout: Duration,
     /// The app is one of a suite's: a Python app then keeps its own saved
     /// runtime, library choice and `app-local` library.
@@ -468,7 +468,7 @@ impl Core {
         for command in commands {
             let probe = child(command.as_os_str()).arg("--version");
             let answer =
-                unless_cancelled(&attempt.cancel, run_short(&probe, self.limits.command)).await?;
+                unless_canceled(&attempt.cancel, run_short(&probe, self.limits.command)).await?;
             self.shared.check(attempt.generation)?;
             match answer {
                 Ok(_) => {
@@ -563,7 +563,7 @@ impl Core {
         too_old: fn(&str) -> String,
     ) -> Result<Option<String>, StartError> {
         let answer =
-            unless_cancelled(&attempt.cancel, run_short(probe, self.limits.command)).await?;
+            unless_canceled(&attempt.cancel, run_short(probe, self.limits.command)).await?;
         self.shared.check(attempt.generation)?;
         let what = format!("the {} version", self.texts.lang.name());
         let version = match answer.map(|stdout| first_version(&stdout)) {
@@ -628,7 +628,7 @@ impl Core {
     /// Downloads `manifest`'s runtime and gives its executable. A URL that is
     /// refused, or one that cannot be read, fails before any connection. The
     /// online check, the transfer and the extraction end when the start is
-    /// cancelled.
+    /// canceled.
     async fn download(
         &self,
         attempt: &Attempt<Supervised>,
@@ -641,7 +641,7 @@ impl Core {
         if let Err(reason) = redirect_check(url, 0, limits.allow_http) {
             return self.setup_error(generation, log, &reason, &reason);
         }
-        match unless_cancelled(&attempt.cancel, check_online(url, limits)).await? {
+        match unless_canceled(&attempt.cancel, check_online(url, limits)).await? {
             Online::Yes => {}
             Online::No => {
                 // The friendly text alone, with no second error.
@@ -675,7 +675,7 @@ impl Core {
             install_runtime(manifest, os, &client, limits, &mut report, &attempt.cancel).await;
         match installed {
             Ok(exe) => Ok(exe),
-            Err(Failure::Cancelled) => Err(StartError::Superseded),
+            Err(Failure::Canceled) => Err(StartError::Superseded),
             Err(Failure::Failed { reason, stderr }) => {
                 self.setup_error(generation, log, &reason, &stderr)
             }
@@ -832,7 +832,7 @@ impl Core {
                 self.shared.check(generation)?;
                 self.prompts.ask(kind, generation, phase)
             };
-            let answer = unless_cancelled(&attempt.cancel, receiver).await?;
+            let answer = unless_canceled(&attempt.cancel, receiver).await?;
             self.shared.check(generation)?;
             if let Ok(answer) = answer {
                 return Ok(answer);
@@ -1020,7 +1020,7 @@ impl Core {
         limit: Duration,
     ) -> Result<ToolRun, StartError> {
         let run = run_tool(spec, Some(limit), &attempt.cancel).await;
-        if run.end == ToolEnd::Cancelled {
+        if run.end == ToolEnd::Canceled {
             return Err(StartError::Superseded);
         }
         self.shared.check(attempt.generation)?;
@@ -1141,7 +1141,7 @@ impl Core {
                 Outcome::Answered(readiness)
             }
             exit = started.child.exited() => Outcome::Ended(exit),
-            () = cancel.cancelled() => Outcome::Answered(Readiness::Cancelled),
+            () = cancel.canceled() => Outcome::Answered(Readiness::Canceled),
         };
         shared.check(generation)?;
 
@@ -1152,8 +1152,8 @@ impl Core {
                 tokio::spawn(watch_after_ready(Arc::clone(shared), texts, started));
                 return Ok(port);
             }
-            // Only a superseded start is cancelled.
-            Outcome::Answered(Readiness::Cancelled) => return Err(StartError::Superseded),
+            // Only a superseded start is canceled.
+            Outcome::Answered(Readiness::Canceled) => return Err(StartError::Superseded),
             Outcome::Answered(Readiness::TimedOut) => {
                 started.child.stop(STOP_GRACE).await;
                 let waited = u64::try_from(self.startup_timeout.as_millis()).unwrap_or(u64::MAX);
@@ -1201,13 +1201,13 @@ impl Core {
 /// `work`'s result, or `Superseded` once `cancel` comes first. The
 /// work is dropped then, which ends a probe that
 /// [`run_short`](crate::process::run_short) runs.
-pub(crate) async fn unless_cancelled<T>(
+pub(crate) async fn unless_canceled<T>(
     cancel: &Cancel,
     work: impl Future<Output = T>,
 ) -> Result<T, StartError> {
     tokio::select! {
         biased;
-        () = cancel.cancelled() => Err(StartError::Superseded),
+        () = cancel.canceled() => Err(StartError::Superseded),
         done = work => Ok(done),
     }
 }
@@ -1645,7 +1645,7 @@ mod tests {
         assert!(!succeeded(&exited(None, Some("SIGKILL"))));
         assert!(!succeeded(&exited(None, None)));
         assert!(!succeeded(&ToolEnd::TimedOut));
-        assert!(!succeeded(&ToolEnd::Cancelled));
+        assert!(!succeeded(&ToolEnd::Canceled));
         assert!(!succeeded(&ToolEnd::NotStarted("gone".to_owned())));
     }
 

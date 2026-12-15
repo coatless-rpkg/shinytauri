@@ -1,6 +1,6 @@
 # The shell pages and bridge.js that write_shell_pages() puts in ui/.
 
-# A preloader background that is not a CSS colour, which the colour check
+# A preloader background that is not a CSS color, which the color check
 # drops before it can reach the startup page's stylesheet, and
 # a suite's app list for launcher.html's inline script. Both hold text that
 # can end or confuse an HTML <script> block.
@@ -59,7 +59,7 @@ script_of <- function(text) {
 }
 
 # The code of the one inline <script> block that ends before </head>: the
-# startup page's script that sets its app's colours.
+# startup page's script that sets its app's colors.
 head_script_of <- function(text) {
   head <- substr(text, 1, regexpr("</head>", text, fixed = TRUE) - 1)
   scripts <- script_blocks(head)
@@ -92,7 +92,7 @@ test_that("the page is written as UTF-8", {
 test_that("the lifecycle page loads bridge.js before its body script and has no meta CSP", {
   page <- render(list())
   expect_equal(lengths(regmatches(page, gregexpr('<script src="bridge.js"></script>', page, fixed = TRUE))), 1L)
-  # The first inline script is the head's, which sets the app's colours; the
+  # The first inline script is the head's, which sets the app's colors; the
   # second is the body's, which talks to the wrapper through bridge.js.
   inline <- gregexpr("<script>", page, fixed = TRUE)[[1]]
   expect_length(inline, 2L)
@@ -126,7 +126,7 @@ test_that("HTML markup keeps HTML-escaping the app name", {
   expect_match(page, "<title>R&amp;D &lt;Lab&gt;</title>", fixed = TRUE)
 })
 
-test_that("a splash or preloader setting that is not a CSS colour warns and is dropped", {
+test_that("a splash or preloader setting that is not a CSS color warns and is dropped", {
   # These settings go into the startup page's stylesheet.
   expect_warning(
     config <- validate_config(list(preloader = list(background = hostile_background))),
@@ -141,7 +141,7 @@ test_that("a splash or preloader setting that is not a CSS colour warns and is d
   expect_no_warning(kept <- validate_config(list(splash = list(background = "rgb(26, 26, 46)"))))
   expect_identical(kept$splash$background, "rgb(26, 26, 46)")
 
-  # The page gets the default preloader colour and none of the hostile text,
+  # The page gets the default preloader color and none of the hostile text,
   # whether the config went through validate_config() or not.
   template <- template_text()
   for (settings in list(config, list(preloader = list(background = hostile_background)))) {
@@ -156,7 +156,7 @@ test_that("a splash or preloader setting that is not a CSS colour warns and is d
   }
 })
 
-test_that("the preloader swap uses the theme's colours", {
+test_that("the preloader swap uses the theme's colors", {
   page <- render(list())
   s <- script_of(page)
   background <- regexpr("document.body.style.background = 'var(--se-preloader-background)';", s, fixed = TRUE)
@@ -453,7 +453,7 @@ test_that("the launcher can be used from the keyboard", {
   expect_match(css, ".app-name, .app-desc { display: block; }", fixed = TRUE)
   # The button fills its grid cell and stacks its contents from the top, so
   # the cards of a row keep one height when their descriptions differ. A block
-  # button with that height would centre them.
+  # button with that height would center them.
   expect_match(
     css,
     "display: flex;\\s+flex-direction: column;\\s+align-items: flex-start;\\s+width: 100%;\\s+height: 100%;"
@@ -485,7 +485,7 @@ test_that("the launcher has its text and its default background", {
   expect_match(page, "--se-background: #f8fafc;", fixed = TRUE)
 })
 
-test_that("each launcher card takes its app's own primary colour", {
+test_that("each launcher card takes its app's own primary color", {
   script <- script_of(render_launcher())
   expect_match(script, "card.style.setProperty('--se-primary', app.theme.primary);", fixed = TRUE)
   expect_match(script, "card.style.setProperty('--se-on-primary', app.theme.on_primary);", fixed = TRUE)
@@ -495,7 +495,7 @@ test_that("each launcher card takes its app's own primary colour", {
 })
 
 test_that("the launcher ignores the splash and preloader settings", {
-  # The launcher's colours come from _brand.yml alone; the splash and
+  # The launcher's colors come from _brand.yml alone; the splash and
   # preloader settings style the startup page only.
   out <- withr::local_tempdir()
   v <- generate_template_variables(

@@ -211,7 +211,7 @@ pub fn requirement_name(spec: &str) -> &str {
 }
 
 /// The specs to install for the `missing` names: each of `requirements`
-/// whose normalised name is missing, in their order, so extras, versions and
+/// whose normalized name is missing, in their order, so extras, versions and
 /// markers are kept. With no requirements, or none that match, the names
 /// themselves (afb9f1e:inst/electron/backends/dependency-checker.js:224-230).
 pub fn requirements_for(missing: &[String], requirements: &[String]) -> Vec<String> {
@@ -517,7 +517,7 @@ mod tests {
     }
 
     #[test]
-    fn names_are_normalised() {
+    fn names_are_normalized() {
         assert_eq!(normalize_name("Scikit_Learn"), "scikit-learn");
         assert_eq!(normalize_name("zope.interface"), "zope-interface");
         assert_eq!(normalize_name("A.-_B__c..D"), "a-b-c-d");
@@ -568,9 +568,9 @@ mod tests {
         );
     }
 
-    /// Requirements match the normalised names.
+    /// Requirements match the normalized names.
     #[test]
-    fn requirements_for_matches_normalised_names() {
+    fn requirements_for_matches_normalized_names() {
         let spec = r#"Scikit_Learn[all]>=1.4; python_version >= "3.10""#;
         assert_eq!(
             requirements_for(&owned(&["scikit-learn"]), &owned(&[spec, "numpy"])),

@@ -255,7 +255,7 @@ fn causes<'a>(err: &'a (dyn Error + 'static)) -> impl Iterator<Item = &'a (dyn E
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Failure {
     /// The cancel came first.
-    Cancelled,
+    Canceled,
     /// One of the texts, the refusal, a URL that cannot be read, a file error,
     /// or one of the install texts, and the text for the details box: the
     /// reason itself, or the error chain for an early end.
@@ -389,16 +389,16 @@ async fn fetch_attempt(
     })
 }
 
-/// `work`'s output, or [`Failure::Cancelled`] once `cancel` comes first.
-async fn until_cancelled<T>(cancel: &Cancel, work: impl Future<Output = T>) -> Result<T, Failure> {
+/// `work`'s output, or [`Failure::Canceled`] once `cancel` comes first.
+async fn until_canceled<T>(cancel: &Cancel, work: impl Future<Output = T>) -> Result<T, Failure> {
     tokio::select! {
         biased;
-        () = cancel.cancelled() => Err(Failure::Cancelled),
+        () = cancel.canceled() => Err(Failure::Canceled),
         out = work => Ok(out),
     }
 }
 
-/// `work`'s output, or [`Failure::Cancelled`] once `cancel` comes first, or
+/// `work`'s output, or [`Failure::Canceled`] once `cancel` comes first, or
 /// the stall failure for `stall` once `deadline` passes first, which
 /// is tried again.
 async fn until_stalled<T>(
@@ -407,7 +407,7 @@ async fn until_stalled<T>(
     stall: Duration,
     work: impl Future<Output = T>,
 ) -> Result<T, FetchError> {
-    until_cancelled(cancel, timeout_at(deadline, work))
+    until_canceled(cancel, timeout_at(deadline, work))
         .await
         .map_err(FetchError::Last)?
         .map_err(|_| FetchError::Retry(Failure::failed(stall_text(stall))))
@@ -658,7 +658,7 @@ fn not_extracted(lang: Lang, install_path: &Path) -> String {
 /// - (c) on Windows a refusal (`PermissionDenied`) is tried again after
 ///   each of [`rename_waits`]`(limits.rename_retry)`, with (a) and (b)
 ///   first each time, logging each retry at DEBUG; a cancel between tries
-///   gives [`Failure::Cancelled`];
+///   gives [`Failure::Canceled`];
 /// - (d) anything else fails with `Could not move <staging> to
 ///   <install_path>: <error>`.
 ///
@@ -708,7 +708,7 @@ pub async fn move_into_place(
                     Level::Debug,
                     &format!("{text}; trying again in {} ms", wait.as_millis()),
                 );
-                until_cancelled(cancel, tokio::time::sleep(wait)).await?;
+                until_canceled(cancel, tokio::time::sleep(wait)).await?;
             }
             _ => return Err(Failure::failed(text)),
         }
@@ -910,7 +910,7 @@ async fn download(
             ),
             -1,
         );
-        until_cancelled(cancel, tokio::time::sleep(limits.retry_delay)).await?;
+        until_canceled(cancel, tokio::time::sleep(limits.retry_delay)).await?;
     };
     let Some(expected) = &manifest.sha256 else {
         debug::log(Level::Warn, NO_CHECKSUM);
@@ -958,7 +958,7 @@ async fn unpack(
 fn tool_result(spec: &ChildSpec, run: ToolRun) -> Result<(), Failure> {
     let status = match run.end {
         ToolEnd::Exited(ExitInfo { code: Some(0), .. }) => return Ok(()),
-        ToolEnd::Cancelled => return Err(Failure::Cancelled),
+        ToolEnd::Canceled => return Err(Failure::Canceled),
         ToolEnd::NotStarted(err) => return Err(Failure::failed(not_started(&spec.program, &err))),
         ToolEnd::Exited(exit) => exit_status(&exit),
         // Not reached: extractors run with no time limit.
@@ -1175,8 +1175,8 @@ mod tests {
             "tar -xzf /a -C /s\nExit code: SIGKILL\n(no output captured)"
         );
         assert_eq!(
-            tool_result(&tar, tool_run(ToolEnd::Cancelled, &[])),
-            Err(Failure::Cancelled)
+            tool_result(&tar, tool_run(ToolEnd::Canceled, &[])),
+            Err(Failure::Canceled)
         );
 
         // A tool looked for on the PATH gets the hint; a full path does not.
