@@ -7,7 +7,6 @@
 <!-- badges: start -->
 
 [![R-CMD-check](https://github.com/coatless-rpkg/shinytauri/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/coatless-rpkg/shinytauri/actions/workflows/R-CMD-check.yaml)
-<img src="https://img.shields.io/badge/Status-Prototype-orange" alt="Prototype">
 <img src="https://img.shields.io/badge/Status-Experimental-blue" alt="Experimental">
 <!-- badges: end -->
 
@@ -38,7 +37,13 @@ server, no browser tab, no deployment infrastructure. Just an `.app`,
 
 ## Install
 
-Install the development version from GitHub:
+Install shinytauri from CRAN:
+
+``` r
+install.packages("shinytauri")
+```
+
+Or install the development version from GitHub:
 
 ``` r
 # install.packages("pak")
