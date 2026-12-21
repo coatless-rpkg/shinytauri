@@ -1,6 +1,6 @@
 Package: shinytauri
 Title: Turn 'Shiny' Apps into Desktop Apps with 'Tauri'
-Version: 0.0.0.9000
+Version: 0.1.0
 Authors@R: c(
     person("James Joseph", "Balamuta",
             email = "james.balamuta@gmail.com", 
