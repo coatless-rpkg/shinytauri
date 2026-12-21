@@ -28,7 +28,7 @@ This applies to every [runtime strategy](runtime-strategies.html). For native R 
 
 It moves through several phases. You configure the first two; the rest are driven automatically by what the runtime is doing.
 
-<figure><img class="only-light" src="../man/figures/lifecycle-phases.svg" alt="A line from the startup screen, with your logo and name, over the progress screen to your app, all in the same window. A side track holds a prompt if one is needed: install packages, or choose an R. A branch leads to the error screen, with Retry and Quit." style="width: 100%;" /><img class="only-dark" src="../man/figures/lifecycle-phases-dark.svg" alt="A line from the startup screen, with your logo and name, over the progress screen to your app, all in the same window. A side track holds a prompt if one is needed: install packages, or choose an R. A branch leads to the error screen, with Retry and Quit." style="width: 100%;" /><figcaption>The screens of one window, from the start to your app.</figcaption></figure>
+<figure><img class="only-light" src="figures/lifecycle-phases.svg" alt="A line from the startup screen, with your logo and name, over the progress screen to your app, all in the same window. A side track holds a prompt if one is needed: install packages, or choose an R. A branch leads to the error screen, with Retry and Quit." style="width: 100%;" /><img class="only-dark" src="figures/lifecycle-phases-dark.svg" alt="A line from the startup screen, with your logo and name, over the progress screen to your app, all in the same window. A side track holds a prompt if one is needed: install packages, or choose an R. A branch leads to the error screen, with Retry and Quit." style="width: 100%;" /><figcaption>The screens of one window, from the start to your app.</figcaption></figure>
 
 | Phase | Shown for | Settings |
 |-------|------------|------------------|
@@ -42,7 +42,7 @@ It moves through several phases. You configure the first two; the rest are drive
 
 The first thing the user sees. By default, the app's name above an animated pulse bar. The pieces you can change are the loading text, its color, an optional logo image, and how long the splash lingers:
 
-<figure><img class="only-light" src="../man/figures/splash-anatomy.svg" alt="A startup screen with its settings: the logo comes from splash.image, the name from app.name, the text and its color from splash.text and splash.text_color, and the background from splash.background." style="width: 100%;" /><img class="only-dark" src="../man/figures/splash-anatomy-dark.svg" alt="A startup screen with its settings: the logo comes from splash.image, the name from app.name, the text and its color from splash.text and splash.text_color, and the background from splash.background." style="width: 100%;" /><figcaption>The parts of the startup screen, and the setting for each.</figcaption></figure>
+<figure><img class="only-light" src="figures/splash-anatomy.svg" alt="A startup screen with its settings: the logo comes from splash.image, the name from app.name, the text and its color from splash.text and splash.text_color, and the background from splash.background." style="width: 100%;" /><img class="only-dark" src="figures/splash-anatomy-dark.svg" alt="A startup screen with its settings: the logo comes from splash.image, the name from app.name, the text and its color from splash.text and splash.text_color, and the background from splash.background." style="width: 100%;" /><figcaption>The parts of the startup screen, and the setting for each.</figcaption></figure>
 
 ```yaml
 splash:
@@ -89,7 +89,7 @@ preloader:
 
 The three styles render differently above the progress bar:
 
-<figure><img class="only-light" src="../man/figures/preloader-styles.svg" alt="Three progress screens with the same message, detail line and progress bar. spinner adds a turning circle above the message, bar adds nothing, and dots adds three dots after the message." style="width: 100%;" /><img class="only-dark" src="../man/figures/preloader-styles-dark.svg" alt="Three progress screens with the same message, detail line and progress bar. spinner adds a turning circle above the message, bar adds nothing, and dots adds three dots after the message." style="width: 100%;" /><figcaption>The three styles of the progress screen.</figcaption></figure>
+<figure><img class="only-light" src="figures/preloader-styles.svg" alt="Three progress screens with the same message, detail line and progress bar. spinner adds a turning circle above the message, bar adds nothing, and dots adds three dots after the message." style="width: 100%;" /><img class="only-dark" src="figures/preloader-styles-dark.svg" alt="Three progress screens with the same message, detail line and progress bar. spinner adds a turning circle above the message, bar adds nothing, and dots adds three dots after the message." style="width: 100%;" /><figcaption>The three styles of the progress screen.</figcaption></figure>
 
 - **`spinner`** adds a small rotating circle above the message.
 - **`bar`** shows only the progress bar; the message and detail sit above it.
@@ -151,7 +151,7 @@ typography:
 
 Colors are hex values, such as `"#375a7f"`, or color names, such as `darkslategray`. A key can also name a color from `color.palette`. Anything else is ignored, so a `_brand.yml` cannot change the screens' layout.
 
-<figure><img class="only-light" src="../man/figures/brand-roles.svg" alt="A dark launcher with the brand values it uses: typography.base.family for the font, color.foreground for the text, color.primary for the app icons and color.background for the window." style="width: 100%;" /><img class="only-dark" src="../man/figures/brand-roles-dark.svg" alt="A dark launcher with the brand values it uses: typography.base.family for the font, color.foreground for the text, color.primary for the app icons and color.background for the window." style="width: 100%;" /><figcaption>The values of <code>_brand.yml</code> on the launcher of a suite.</figcaption></figure>
+<figure><img class="only-light" src="figures/brand-roles.svg" alt="A dark launcher with the brand values it uses: typography.base.family for the font, color.foreground for the text, color.primary for the app icons and color.background for the window." style="width: 100%;" /><img class="only-dark" src="figures/brand-roles-dark.svg" alt="A dark launcher with the brand values it uses: typography.base.family for the font, color.foreground for the text, color.primary for the app icons and color.background for the window." style="width: 100%;" /><figcaption>The values of <code>_brand.yml</code> on the launcher of a suite.</figcaption></figure>
 
 ### Bootswatch themes
 
@@ -192,7 +192,7 @@ Reach for it when:
 - Users expect the app to stay reachable from the OS chrome rather than the dock.
 - You want a one-click reopen path without keeping the window visible.
 
-<figure><img class="only-light" src="../man/figures/tray-anatomy.svg" alt="A menu bar with the app's tray icon, which comes from tray.icon or is the app's icon. Its tooltip shows the app's name and status. Its menu, opened with a right click on Windows, has the status, Show and Quit." style="width: 100%;" /><img class="only-dark" src="../man/figures/tray-anatomy-dark.svg" alt="A menu bar with the app's tray icon, which comes from tray.icon or is the app's icon. Its tooltip shows the app's name and status. Its menu, opened with a right click on Windows, has the status, Show and Quit." style="width: 100%;" /><figcaption>The tray icon, its tooltip and its menu.</figcaption></figure>
+<figure><img class="only-light" src="figures/tray-anatomy.svg" alt="A menu bar with the app's tray icon, which comes from tray.icon or is the app's icon. Its tooltip shows the app's name and status. Its menu, opened with a right click on Windows, has the status, Show and Quit." style="width: 100%;" /><img class="only-dark" src="figures/tray-anatomy-dark.svg" alt="A menu bar with the app's tray icon, which comes from tray.icon or is the app's icon. Its tooltip shows the app's name and status. Its menu, opened with a right click on Windows, has the status, Show and Quit." style="width: 100%;" /><figcaption>The tray icon, its tooltip and its menu.</figcaption></figure>
 
 The simplest configuration enables the tray and inherits everything else:
 
@@ -226,7 +226,7 @@ tray:
 
 The two toggles route the window's minimize and close buttons:
 
-<figure><img class="only-light" src="../man/figures/tray-buttons.svg" alt="The window's buttons and the tray. Minimize goes to the tray with minimize_to_tray: true, the default, and to the taskbar or Dock with false. Close goes to the tray with close_to_tray: true, and quits the app with false, the default. In the tray the app goes on running." style="width: 100%;" /><img class="only-dark" src="../man/figures/tray-buttons-dark.svg" alt="The window's buttons and the tray. Minimize goes to the tray with minimize_to_tray: true, the default, and to the taskbar or Dock with false. Close goes to the tray with close_to_tray: true, and quits the app with false, the default. In the tray the app goes on running." style="width: 100%;" /><figcaption>The Minimize and Close buttons, with and without the tray.</figcaption></figure>
+<figure><img class="only-light" src="figures/tray-buttons.svg" alt="The window's buttons and the tray. Minimize goes to the tray with minimize_to_tray: true, the default, and to the taskbar or Dock with false. Close goes to the tray with close_to_tray: true, and quits the app with false, the default. In the tray the app goes on running." style="width: 100%;" /><img class="only-dark" src="figures/tray-buttons-dark.svg" alt="The window's buttons and the tray. Minimize goes to the tray with minimize_to_tray: true, the default, and to the taskbar or Dock with false. Close goes to the tray with close_to_tray: true, and quits the app with false, the default. In the tray the app goes on running." style="width: 100%;" /><figcaption>The Minimize and Close buttons, with and without the tray.</figcaption></figure>
 
 | `minimize_to_tray` | `close_to_tray` | Minimize button | Close button |
 |--------------------|-----------------|-----------------|--------------|
@@ -289,7 +289,7 @@ Turning the menu off with `menu.enabled: false` also removes Help > Resource Usa
 
 ### Template contents
 
-<figure><img class="only-light" src="../man/figures/menu-templates.svg" alt="Two lines past the menus App, File, Edit, View, Window and Help. The default template stops at all of them. The minimal template passes View and Window without a stop, and its Edit menu has only copy and paste commands. The App menu exists only on macOS." style="width: 100%;" /><img class="only-dark" src="../man/figures/menu-templates-dark.svg" alt="Two lines past the menus App, File, Edit, View, Window and Help. The default template stops at all of them. The minimal template passes View and Window without a stop, and its Edit menu has only copy and paste commands. The App menu exists only on macOS." style="width: 100%;" /><figcaption>The menus of the two templates.</figcaption></figure>
+<figure><img class="only-light" src="figures/menu-templates.svg" alt="Two lines past the menus App, File, Edit, View, Window and Help. The default template stops at all of them. The minimal template passes View and Window without a stop, and its Edit menu has only copy and paste commands. The App menu exists only on macOS." style="width: 100%;" /><img class="only-dark" src="figures/menu-templates-dark.svg" alt="Two lines past the menus App, File, Edit, View, Window and Help. The default template stops at all of them. The minimal template passes View and Window without a stop, and its Edit menu has only copy and paste commands. The App menu exists only on macOS." style="width: 100%;" /><figcaption>The menus of the two templates.</figcaption></figure>
 
 **`default`** is the full application menu:
 
