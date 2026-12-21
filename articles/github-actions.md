@@ -10,12 +10,11 @@ you push a version tag.
 Macs with Apple silicon, macos-15-intel a .dmg for Intel Macs,
 windows-latest an .exe, and ubuntu-22.04 an .AppImage. For a tag such as
 v1.1.0 they come together as a GitHub
-release.](../reference/figures/ci-build-matrix.svg)![One git push starts
-four builds at once: macos-latest makes a .dmg for Macs with Apple
-silicon, macos-15-intel a .dmg for Intel Macs, windows-latest an .exe,
-and ubuntu-22.04 an .AppImage. For a tag such as v1.1.0 they come
-together as a GitHub
-release.](../reference/figures/ci-build-matrix-dark.svg)
+release.](figures/ci-build-matrix.svg)![One git push starts four builds
+at once: macos-latest makes a .dmg for Macs with Apple silicon,
+macos-15-intel a .dmg for Intel Macs, windows-latest an .exe, and
+ubuntu-22.04 an .AppImage. For a tag such as v1.1.0 they come together
+as a GitHub release.](figures/ci-build-matrix-dark.svg)
 
 One push builds the app on each system. A version tag also makes a
 release.

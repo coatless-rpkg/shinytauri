@@ -1,8 +1,8 @@
 # Changelog
 
-## shinytauri 0.0.0.9000
+## shinytauri 0.1.0
 
-First development version. shinytauri is forked from
+First release. shinytauri is forked from
 [shinyelectron](https://github.com/coatless-rpkg/shinyelectron) 0.3.0
 and follows it up to commit `f22d49e`. Settings live in
 `_shinytauri.yml`.

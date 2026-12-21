@@ -13,12 +13,11 @@ With `bundled`, the R or Python inside the app is signed too.
 Apple or an authority, or is your own GnuPG key. export(sign = TRUE)
 signs the app with it. On macOS only, Apple then notarizes the app. The
 user's system checks the signature as the app
-opens.](../reference/figures/signing-chain.svg)![A line from a
-certificate to the user. The certificate comes from Apple or an
-authority, or is your own GnuPG key. export(sign = TRUE) signs the app
-with it. On macOS only, Apple then notarizes the app. The user's system
-checks the signature as the app
-opens.](../reference/figures/signing-chain-dark.svg)
+opens.](figures/signing-chain.svg)![A line from a certificate to the
+user. The certificate comes from Apple or an authority, or is your own
+GnuPG key. export(sign = TRUE) signs the app with it. On macOS only,
+Apple then notarizes the app. The user's system checks the signature as
+the app opens.](figures/signing-chain-dark.svg)
 
 From a certificate to an app that the user’s system accepts.
 

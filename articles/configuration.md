@@ -14,17 +14,17 @@ the kinds of file. On screen, drawn as a monitor: menu is the menu bar,
 splash the first screen, preloader the progress screen, lifecycle the
 prompts and time limits, tray the icon beside the clock, window the
 size, updates the offer of a new version, logging the log files, and
-server the port.](../reference/figures/config-overview.svg)![The
-sections of \_shinytauri.yml and the parts of the app they change. App
-contents, drawn as a parcel: dependencies are the packages, build is R
-or Python and the systems, app is the name and version on the label,
-icon and icons the picture on it, apps several apps in one, container
-the image to run in, rust the compiler, signing the seal, and installer
-the kinds of file. On screen, drawn as a monitor: menu is the menu bar,
-splash the first screen, preloader the progress screen, lifecycle the
-prompts and time limits, tray the icon beside the clock, window the
-size, updates the offer of a new version, logging the log files, and
-server the port.](../reference/figures/config-overview-dark.svg)
+server the port.](figures/config-overview.svg)![The sections of
+\_shinytauri.yml and the parts of the app they change. App contents,
+drawn as a parcel: dependencies are the packages, build is R or Python
+and the systems, app is the name and version on the label, icon and
+icons the picture on it, apps several apps in one, container the image
+to run in, rust the compiler, signing the seal, and installer the kinds
+of file. On screen, drawn as a monitor: menu is the menu bar, splash the
+first screen, preloader the progress screen, lifecycle the prompts and
+time limits, tray the icon beside the clock, window the size, updates
+the offer of a new version, logging the log files, and server the
+port.](figures/config-overview-dark.svg)
 
 The sections of `_shinytauri.yml` and the parts of the app they change.
 

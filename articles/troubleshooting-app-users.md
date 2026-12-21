@@ -27,12 +27,11 @@ gave it to you.
 not verify the app: click Done, then in System Settings, under Privacy
 and Security, click Open Anyway. Windows says Windows protected your PC:
 click More info, check the name of the app, and click Run
-anyway.](../reference/figures/os-block-dialogs.svg)![The way to open an
-app that is not signed. macOS says that Apple could not verify the app:
-click Done, then in System Settings, under Privacy and Security, click
-Open Anyway. Windows says Windows protected your PC: click More info,
-check the name of the app, and click Run
-anyway.](../reference/figures/os-block-dialogs-dark.svg)
+anyway.](figures/os-block-dialogs.svg)![The way to open an app that is
+not signed. macOS says that Apple could not verify the app: click Done,
+then in System Settings, under Privacy and Security, click Open Anyway.
+Windows says Windows protected your PC: click More info, check the name
+of the app, and click Run anyway.](figures/os-block-dialogs-dark.svg)
 
 The way past the warning for an app that is not signed.
 
@@ -78,13 +77,12 @@ crashed, with the message R process exited unexpectedly (code 1). Show
 details opens the last output of R or Python, here that there is no
 package called DT: send that to the developer. Below are two buttons:
 Retry, which starts the app again, and
-Quit.](../reference/figures/error-screen-anatomy.svg)![The error screen
-of an app. At the top the problem, here Application crashed, with the
-message R process exited unexpectedly (code 1). Show details opens the
-last output of R or Python, here that there is no package called DT:
-send that to the developer. Below are two buttons: Retry, which starts
-the app again, and
-Quit.](../reference/figures/error-screen-anatomy-dark.svg)
+Quit.](figures/error-screen-anatomy.svg)![The error screen of an app. At
+the top the problem, here Application crashed, with the message R
+process exited unexpectedly (code 1). Show details opens the last output
+of R or Python, here that there is no package called DT: send that to
+the developer. Below are two buttons: Retry, which starts the app again,
+and Quit.](figures/error-screen-anatomy-dark.svg)
 
 The parts of the error screen.
 
@@ -99,13 +97,12 @@ step fails. Find R, Python or the container, or download it: Failed to
 start. Install packages, in some apps: Package installation failed.
 Start the app: Application crashed. Wait for it, 3 minutes at most:
 Failed to start. Show it: The window stopped
-unexpectedly.](../reference/figures/app-startup-steps.svg)![The steps of
-an app's start, and the title of the error screen if a step fails. Find
-R, Python or the container, or download it: Failed to start. Install
-packages, in some apps: Package installation failed. Start the app:
-Application crashed. Wait for it, 3 minutes at most: Failed to start.
-Show it: The window stopped
-unexpectedly.](../reference/figures/app-startup-steps-dark.svg)
+unexpectedly.](figures/app-startup-steps.svg)![The steps of an app's
+start, and the title of the error screen if a step fails. Find R, Python
+or the container, or download it: Failed to start. Install packages, in
+some apps: Package installation failed. Start the app: Application
+crashed. Wait for it, 3 minutes at most: Failed to start. Show it: The
+window stopped unexpectedly.](figures/app-startup-steps-dark.svg)
 
 The steps of a start, and the title of the error screen for each.
 

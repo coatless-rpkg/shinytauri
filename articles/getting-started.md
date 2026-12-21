@@ -63,12 +63,11 @@ app do not.
 the build tools of your system; Rust, from install_rust(); and the Tauri
 CLI, from install_tauri_cli(). On theirs, to run the app: only your app.
 There is so much room left that a cat sleeps beside
-it.](../reference/figures/two-computers.svg)![Two shelves. On yours, for
-the build: R, and Python for a Python app; the build tools of your
-system; Rust, from install_rust(); and the Tauri CLI, from
-install_tauri_cli(). On theirs, to run the app: only your app. There is
-so much room left that a cat sleeps beside
-it.](../reference/figures/two-computers-dark.svg)
+it.](figures/two-computers.svg)![Two shelves. On yours, for the build:
+R, and Python for a Python app; the build tools of your system; Rust,
+from install_rust(); and the Tauri CLI, from install_tauri_cli(). On
+theirs, to run the app: only your app. There is so much room left that a
+cat sleeps beside it.](figures/two-computers-dark.svg)
 
 The tools on your computer for the build. With the default settings,
 another computer needs only the app.
@@ -175,12 +174,11 @@ do not stop the build. The output ends like this:
 every station: it fetches shinylive and compiles Tauri before it builds
 your app, about 2 minutes. The next export is an express that passes
 both stations, about 40 seconds. Measured on an Apple silicon
-Mac.](../reference/figures/first-export.svg)![Two train lines from
-export() to your app. The first export stops at every station: it
-fetches shinylive and compiles Tauri before it builds your app, about 2
-minutes. The next export is an express that passes both stations, about
-40 seconds. Measured on an Apple silicon
-Mac.](../reference/figures/first-export-dark.svg)
+Mac.](figures/first-export.svg)![Two train lines from export() to your
+app. The first export stops at every station: it fetches shinylive and
+compiles Tauri before it builds your app, about 2 minutes. The next
+export is an express that passes both stations, about 40 seconds.
+Measured on an Apple silicon Mac.](figures/first-export-dark.svg)
 
 The first export stops on the way. Later ones go straight through.
 
@@ -221,12 +219,12 @@ First App, and the disk image My First App_1.0.0_aarch64.dmg, which is
 the one to send. In the Explorer on Windows: the installer My First
 App_1.0.0_x64-setup.exe. In Files on Linux: My First
 App_1.0.0_amd64.AppImage, the app in one
-file.](../reference/figures/dist-folder.svg)![The folder dist as each
-system shows it. In the Finder on macOS: My First App, and the disk
-image My First App_1.0.0_aarch64.dmg, which is the one to send. In the
-Explorer on Windows: the installer My First App_1.0.0_x64-setup.exe. In
-Files on Linux: My First App_1.0.0_amd64.AppImage, the app in one
-file.](../reference/figures/dist-folder-dark.svg)
+file.](figures/dist-folder.svg)![The folder dist as each system shows
+it. In the Finder on macOS: My First App, and the disk image My First
+App_1.0.0_aarch64.dmg, which is the one to send. In the Explorer on
+Windows: the installer My First App_1.0.0_x64-setup.exe. In Files on
+Linux: My First App_1.0.0_amd64.AppImage, the app in one
+file.](figures/dist-folder-dark.svg)
 
 The folder `dist` after an export on each system.
 
@@ -280,12 +278,11 @@ download it.
 not verify the app: click Done, then in System Settings, under Privacy
 and Security, click Open Anyway. Windows says Windows protected your PC:
 click More info, check the name of the app, and click Run
-anyway.](../reference/figures/os-block-dialogs.svg)![The way to open an
-app that is not signed. macOS says that Apple could not verify the app:
-click Done, then in System Settings, under Privacy and Security, click
-Open Anyway. Windows says Windows protected your PC: click More info,
-check the name of the app, and click Run
-anyway.](../reference/figures/os-block-dialogs-dark.svg)
+anyway.](figures/os-block-dialogs.svg)![The way to open an app that is
+not signed. macOS says that Apple could not verify the app: click Done,
+then in System Settings, under Privacy and Security, click Open Anyway.
+Windows says Windows protected your PC: click More info, check the name
+of the app, and click Run anyway.](figures/os-block-dialogs-dark.svg)
 
 The way past the warning for an app that is not signed.
 

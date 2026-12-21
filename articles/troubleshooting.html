@@ -123,7 +123,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">shinytauri</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.0.0.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -197,7 +197,7 @@
 
     <p>This guide is for people who build apps with shinytauri. If someone gave you an app and it does not work, read <a href="troubleshooting-app-users.html">Troubleshooting for App Users</a>.</p>
 <p>Problems come in three phases: before the build, during <code><a href="../reference/export.html">export()</a></code>, and when the app runs.</p>
-<figure><img class="only-light" src="../reference/figures/troubleshooting-phases.svg" alt="The place to look for a problem at each stage. Before the build, sitrep_shinytauri() and app_check() find missing Rust, build tools, or R and Python packages. During export(), the last lines of the output say that packages were not installed or the Tauri build failed. In the running app, Help, View Logs or run_tauri_app() shows the reason for a failed start, a crash or a missing package." style="width: 100%;"><img class="only-dark" src="../reference/figures/troubleshooting-phases-dark.svg" alt="The place to look for a problem at each stage. Before the build, sitrep_shinytauri() and app_check() find missing Rust, build tools, or R and Python packages. During export(), the last lines of the output say that packages were not installed or the Tauri build failed. In the running app, Help, View Logs or run_tauri_app() shows the reason for a failed start, a crash or a missing package." style="width: 100%;"><figcaption>
+<figure><img class="only-light" src="figures/troubleshooting-phases.svg" alt="The place to look for a problem at each stage. Before the build, sitrep_shinytauri() and app_check() find missing Rust, build tools, or R and Python packages. During export(), the last lines of the output say that packages were not installed or the Tauri build failed. In the running app, Help, View Logs or run_tauri_app() shows the reason for a failed start, a crash or a missing package." style="width: 100%;"><img class="only-dark" src="figures/troubleshooting-phases-dark.svg" alt="The place to look for a problem at each stage. Before the build, sitrep_shinytauri() and app_check() find missing Rust, build tools, or R and Python packages. During export(), the last lines of the output say that packages were not installed or the Tauri build failed. In the running app, Help, View Logs or run_tauri_app() shows the reason for a failed start, a crash or a missing package." style="width: 100%;"><figcaption>
 Three stages of an app, and the place to look for a problem in each.
 </figcaption></figure><section class="level2"><h2 id="start-with-a-full-report">Start with a full report<a class="anchor" aria-label="anchor" href="#start-with-a-full-report"></a>
 </h2>

@@ -14,14 +14,13 @@ and Python packages. During export(), the last lines of the output say
 that packages were not installed or the Tauri build failed. In the
 running app, Help, View Logs or run_tauri_app() shows the reason for a
 failed start, a crash or a missing
-package.](../reference/figures/troubleshooting-phases.svg)![The place to
-look for a problem at each stage. Before the build, sitrep_shinytauri()
-and app_check() find missing Rust, build tools, or R and Python
-packages. During export(), the last lines of the output say that
-packages were not installed or the Tauri build failed. In the running
-app, Help, View Logs or run_tauri_app() shows the reason for a failed
-start, a crash or a missing
-package.](../reference/figures/troubleshooting-phases-dark.svg)
+package.](figures/troubleshooting-phases.svg)![The place to look for a
+problem at each stage. Before the build, sitrep_shinytauri() and
+app_check() find missing Rust, build tools, or R and Python packages.
+During export(), the last lines of the output say that packages were not
+installed or the Tauri build failed. In the running app, Help, View Logs
+or run_tauri_app() shows the reason for a failed start, a crash or a
+missing package.](figures/troubleshooting-phases-dark.svg)
 
 Three stages of an app, and the place to look for a problem in each.
 

@@ -13,12 +13,12 @@ on macOS, Windows and Linux.
 key, and publish it on GitHub or a web server as latest.json and the
 update files. Your user's app, version 1.0.0, finds them, asks,
 downloads the update, checks it with the public key in the app, and
-restarts as 1.1.0.](../reference/figures/update-flow.svg)![Two lines
-that meet. You build version 1.1.0, signed with your private key, and
-publish it on GitHub or a web server as latest.json and the update
-files. Your user's app, version 1.0.0, finds them, asks, downloads the
-update, checks it with the public key in the app, and restarts as
-1.1.0.](../reference/figures/update-flow-dark.svg)
+restarts as 1.1.0.](figures/update-flow.svg)![Two lines that meet. You
+build version 1.1.0, signed with your private key, and publish it on
+GitHub or a web server as latest.json and the update files. Your user's
+app, version 1.0.0, finds them, asks, downloads the update, checks it
+with the public key in the app, and restarts as
+1.1.0.](figures/update-flow-dark.svg)
 
 The path of a new version to the installed apps.
 

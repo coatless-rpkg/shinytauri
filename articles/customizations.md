@@ -29,12 +29,11 @@ are driven automatically by what the runtime is doing.
 progress screen to your app, all in the same window. A side track holds
 a prompt if one is needed: install packages, or choose an R. A branch
 leads to the error screen, with Retry and
-Quit.](../reference/figures/lifecycle-phases.svg)![A line from the
-startup screen, with your logo and name, over the progress screen to
-your app, all in the same window. A side track holds a prompt if one is
-needed: install packages, or choose an R. A branch leads to the error
-screen, with Retry and
-Quit.](../reference/figures/lifecycle-phases-dark.svg)
+Quit.](figures/lifecycle-phases.svg)![A line from the startup screen,
+with your logo and name, over the progress screen to your app, all in
+the same window. A side track holds a prompt if one is needed: install
+packages, or choose an R. A branch leads to the error screen, with Retry
+and Quit.](figures/lifecycle-phases-dark.svg)
 
 The screens of one window, from the start to your app.
 
@@ -55,11 +54,10 @@ color, an optional logo image, and how long the splash lingers:
 ![A startup screen with its settings: the logo comes from splash.image,
 the name from app.name, the text and its color from splash.text and
 splash.text_color, and the background from
-splash.background.](../reference/figures/splash-anatomy.svg)![A startup
-screen with its settings: the logo comes from splash.image, the name
-from app.name, the text and its color from splash.text and
-splash.text_color, and the background from
-splash.background.](../reference/figures/splash-anatomy-dark.svg)
+splash.background.](figures/splash-anatomy.svg)![A startup screen with
+its settings: the logo comes from splash.image, the name from app.name,
+the text and its color from splash.text and splash.text_color, and the
+background from splash.background.](figures/splash-anatomy-dark.svg)
 
 The parts of the startup screen, and the setting for each.
 
@@ -122,11 +120,10 @@ The three styles render differently above the progress bar:
 ![Three progress screens with the same message, detail line and progress
 bar. spinner adds a turning circle above the message, bar adds nothing,
 and dots adds three dots after the
-message.](../reference/figures/preloader-styles.svg)![Three progress
-screens with the same message, detail line and progress bar. spinner
-adds a turning circle above the message, bar adds nothing, and dots adds
-three dots after the
-message.](../reference/figures/preloader-styles-dark.svg)
+message.](figures/preloader-styles.svg)![Three progress screens with the
+same message, detail line and progress bar. spinner adds a turning
+circle above the message, bar adds nothing, and dots adds three dots
+after the message.](figures/preloader-styles-dark.svg)
 
 The three styles of the progress screen.
 
@@ -211,12 +208,10 @@ layout.
 
 ![A dark launcher with the brand values it uses: typography.base.family
 for the font, color.foreground for the text, color.primary for the app
-icons and color.background for the
-window.](../reference/figures/brand-roles.svg)![A dark launcher with the
-brand values it uses: typography.base.family for the font,
-color.foreground for the text, color.primary for the app icons and
-color.background for the
-window.](../reference/figures/brand-roles-dark.svg)
+icons and color.background for the window.](figures/brand-roles.svg)![A
+dark launcher with the brand values it uses: typography.base.family for
+the font, color.foreground for the text, color.primary for the app icons
+and color.background for the window.](figures/brand-roles-dark.svg)
 
 The values of `_brand.yml` on the launcher of a suite.
 
@@ -288,11 +283,10 @@ Reach for it when:
 ![A menu bar with the app's tray icon, which comes from tray.icon or is
 the app's icon. Its tooltip shows the app's name and status. Its menu,
 opened with a right click on Windows, has the status, Show and
-Quit.](../reference/figures/tray-anatomy.svg)![A menu bar with the app's
-tray icon, which comes from tray.icon or is the app's icon. Its tooltip
-shows the app's name and status. Its menu, opened with a right click on
-Windows, has the status, Show and
-Quit.](../reference/figures/tray-anatomy-dark.svg)
+Quit.](figures/tray-anatomy.svg)![A menu bar with the app's tray icon,
+which comes from tray.icon or is the app's icon. Its tooltip shows the
+app's name and status. Its menu, opened with a right click on Windows,
+has the status, Show and Quit.](figures/tray-anatomy-dark.svg)
 
 The tray icon, its tooltip and its menu.
 
@@ -337,12 +331,11 @@ The two toggles route the window’s minimize and close buttons:
 minimize_to_tray: true, the default, and to the taskbar or Dock with
 false. Close goes to the tray with close_to_tray: true, and quits the
 app with false, the default. In the tray the app goes on
-running.](../reference/figures/tray-buttons.svg)![The window's buttons
-and the tray. Minimize goes to the tray with minimize_to_tray: true, the
-default, and to the taskbar or Dock with false. Close goes to the tray
-with close_to_tray: true, and quits the app with false, the default. In
-the tray the app goes on
-running.](../reference/figures/tray-buttons-dark.svg)
+running.](figures/tray-buttons.svg)![The window's buttons and the tray.
+Minimize goes to the tray with minimize_to_tray: true, the default, and
+to the taskbar or Dock with false. Close goes to the tray with
+close_to_tray: true, and quits the app with false, the default. In the
+tray the app goes on running.](figures/tray-buttons-dark.svg)
 
 The Minimize and Close buttons, with and without the tray.
 
@@ -431,11 +424,11 @@ way.
 default template stops at all of them. The minimal template passes View
 and Window without a stop, and its Edit menu has only copy and paste
 commands. The App menu exists only on
-macOS.](../reference/figures/menu-templates.svg)![Two lines past the
-menus App, File, Edit, View, Window and Help. The default template stops
-at all of them. The minimal template passes View and Window without a
-stop, and its Edit menu has only copy and paste commands. The App menu
-exists only on macOS.](../reference/figures/menu-templates-dark.svg)
+macOS.](figures/menu-templates.svg)![Two lines past the menus App, File,
+Edit, View, Window and Help. The default template stops at all of them.
+The minimal template passes View and Window without a stop, and its Edit
+menu has only copy and paste commands. The App menu exists only on
+macOS.](figures/menu-templates-dark.svg)
 
 The menus of the two templates.
 

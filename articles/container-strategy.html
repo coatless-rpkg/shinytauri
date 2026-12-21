@@ -123,7 +123,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">shinytauri</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.0.0.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -196,7 +196,7 @@
 
 
     <p>A container holds your app, its runtime, and every system library it needs. The app’s window shows the Shiny server that runs inside that container. The user installs Docker or Podman; you provide an image.</p>
-<figure><img class="only-light" src="../reference/figures/container-anatomy.svg" alt="Three lines connect the computer to the container. The app's window reaches Shiny on port 3838 through any free port on 127.0.0.1. A copy of your app in ~/.shinytauri/containers appears as /app. Folders you allow with container.volumes appear under the names you choose, such as /data. Linux and R or Python come from the image." style="width: 100%;"><img class="only-dark" src="../reference/figures/container-anatomy-dark.svg" alt="Three lines connect the computer to the container. The app's window reaches Shiny on port 3838 through any free port on 127.0.0.1. A copy of your app in ~/.shinytauri/containers appears as /app. Folders you allow with container.volumes appear under the names you choose, such as /data. Linux and R or Python come from the image." style="width: 100%;"><figcaption>
+<figure><img class="only-light" src="figures/container-anatomy.svg" alt="Three lines connect the computer to the container. The app's window reaches Shiny on port 3838 through any free port on 127.0.0.1. A copy of your app in ~/.shinytauri/containers appears as /app. Folders you allow with container.volumes appear under the names you choose, such as /data. Linux and R or Python come from the image." style="width: 100%;"><img class="only-dark" src="figures/container-anatomy-dark.svg" alt="Three lines connect the computer to the container. The app's window reaches Shiny on port 3838 through any free port on 127.0.0.1. A copy of your app in ~/.shinytauri/containers appears as /app. Folders you allow with container.volumes appear under the names you choose, such as /data. Linux and R or Python come from the image." style="width: 100%;"><figcaption>
 The connections between the computer and the container.
 </figcaption></figure><section class="level2"><h2 id="good-uses-for-a-container">Good uses for a container<a class="anchor" aria-label="anchor" href="#good-uses-for-a-container"></a>
 </h2>
@@ -227,7 +227,7 @@ The connections between the computer and the container.
 </section><section class="level2"><h2 id="the-launch-flow">The launch flow<a class="anchor" aria-label="anchor" href="#the-launch-flow"></a>
 </h2>
 <p>When a user opens the app, it finds the engine, makes sure that the image is there, starts the container and shows your app:</p>
-<figure><img class="only-light" src="../reference/figures/container-launch-flow.svg" alt="A line from Open the app, whose window shows the progress, to Your app. Stops: find the engine, Docker or Podman; a side track that builds or pulls the image if it is missing or out of date; start the container with a copy of your app; wait for Shiny, 3 minutes at most. Quitting the app removes the container." style="width: 100%;"><img class="only-dark" src="../reference/figures/container-launch-flow-dark.svg" alt="A line from Open the app, whose window shows the progress, to Your app. Stops: find the engine, Docker or Podman; a side track that builds or pulls the image if it is missing or out of date; start the container with a copy of your app; wait for Shiny, 3 minutes at most. Quitting the app removes the container." style="width: 100%;"><figcaption>
+<figure><img class="only-light" src="figures/container-launch-flow.svg" alt="A line from Open the app, whose window shows the progress, to Your app. Stops: find the engine, Docker or Podman; a side track that builds or pulls the image if it is missing or out of date; start the container with a copy of your app; wait for Shiny, 3 minutes at most. Quitting the app removes the container." style="width: 100%;"><img class="only-dark" src="figures/container-launch-flow-dark.svg" alt="A line from Open the app, whose window shows the progress, to Your app. Stops: find the engine, Docker or Podman; a side track that builds or pulls the image if it is missing or out of date; start the container with a copy of your app; wait for Shiny, 3 minutes at most. Quitting the app removes the container." style="width: 100%;"><figcaption>
 The start of a container app. Only a missing or outdated image is built or pulled.
 </figcaption></figure><p>Step by step:</p>
 <ol type="1">
@@ -271,7 +271,7 @@ The start of a container app. Only a missing or outdated image is built or pulle
 </section><section class="level2"><h2 id="sources-of-the-image">Sources of the image<a class="anchor" aria-label="anchor" href="#sources-of-the-image"></a>
 </h2>
 <p>There are three paths. The first two are generated automatically; the third is for when you need more than the built-ins offer.</p>
-<figure><img class="only-light" src="../reference/figures/container-image-sources.svg" alt="Three lines lead to the container. An R app with image: null is built on rocker/r-ver at the first start. A Python app with image: null is built on python:3.14-slim at the first start. Your own image, such as ghcr.io/org/app, is pulled from your registry at the start." style="width: 100%;"><img class="only-dark" src="../reference/figures/container-image-sources-dark.svg" alt="Three lines lead to the container. An R app with image: null is built on rocker/r-ver at the first start. A Python app with image: null is built on python:3.14-slim at the first start. Your own image, such as ghcr.io/org/app, is pulled from your registry at the start." style="width: 100%;"><figcaption>
+<figure><img class="only-light" src="figures/container-image-sources.svg" alt="Three lines lead to the container. An R app with image: null is built on rocker/r-ver at the first start. A Python app with image: null is built on python:3.14-slim at the first start. Your own image, such as ghcr.io/org/app, is pulled from your registry at the start." style="width: 100%;"><img class="only-dark" src="figures/container-image-sources-dark.svg" alt="Three lines lead to the container. An R app with image: null is built on rocker/r-ver at the first start. A Python app with image: null is built on python:3.14-slim at the first start. Your own image, such as ghcr.io/org/app, is pulled from your registry at the start." style="width: 100%;"><figcaption>
 The source of the image for an R app, a Python app and an image of your own.
 </figcaption></figure><section class="level3"><h3 id="built-in-r-image">Built-in R image<a class="anchor" aria-label="anchor" href="#built-in-r-image"></a>
 </h3>

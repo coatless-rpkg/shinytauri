@@ -123,7 +123,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">shinytauri</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.0.0.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -197,7 +197,7 @@
 
     <p>A signature tells the user’s computer who made an app, and that nobody has changed it since. Without one, macOS blocks an app that was downloaded and Windows warns about it. This guide says what you need for each system and how to give it to shinytauri.</p>
 <p>Signing works the same for R and Python apps and for every <a href="runtime-strategies.html">strategy</a>. With <code>bundled</code>, the R or Python inside the app is signed too.</p>
-<figure><img class="only-light" src="../reference/figures/signing-chain.svg" alt="A line from a certificate to the user. The certificate comes from Apple or an authority, or is your own GnuPG key. export(sign = TRUE) signs the app with it. On macOS only, Apple then notarizes the app. The user's system checks the signature as the app opens." style="width: 100%;"><img class="only-dark" src="../reference/figures/signing-chain-dark.svg" alt="A line from a certificate to the user. The certificate comes from Apple or an authority, or is your own GnuPG key. export(sign = TRUE) signs the app with it. On macOS only, Apple then notarizes the app. The user's system checks the signature as the app opens." style="width: 100%;"><figcaption>
+<figure><img class="only-light" src="figures/signing-chain.svg" alt="A line from a certificate to the user. The certificate comes from Apple or an authority, or is your own GnuPG key. export(sign = TRUE) signs the app with it. On macOS only, Apple then notarizes the app. The user's system checks the signature as the app opens." style="width: 100%;"><img class="only-dark" src="figures/signing-chain-dark.svg" alt="A line from a certificate to the user. The certificate comes from Apple or an authority, or is your own GnuPG key. export(sign = TRUE) signs the app with it. On macOS only, Apple then notarizes the app. The user's system checks the signature as the app opens." style="width: 100%;"><figcaption>
 From a certificate to an app that the user’s system accepts.
 </figcaption></figure><section class="level2"><h2 id="the-need-for-signing">The need for signing<a class="anchor" aria-label="anchor" href="#the-need-for-signing"></a>
 </h2>

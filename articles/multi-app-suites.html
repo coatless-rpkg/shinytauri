@@ -123,7 +123,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">shinytauri</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.0.0.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -196,7 +196,10 @@
 
 
     <p>One repo, many apps, one launcher. A suite bundles several Shiny apps, R or Python, into one desktop app. Users open the launcher, pick an app, and switch whenever they like through the <strong>Apps</strong> menu.</p>
-<figure><img class="only-light" src="../reference/figures/multi-app-routing.svg" alt="Three lines leave the launcher, one for each app of a suite, and Apps &gt; Back to Launcher returns there. Sales, bundled, has its own R or Python, until you go back. Forecasts, container, has its own container, until you go back. Glossary, shinylive, runs in the window.” /&gt;&lt;img class=" only-dark"="" layout"=""><h2>Layout</h2>
+<figure><img class="only-light" src="figures/multi-app-routing.svg" alt="Three lines leave the launcher, one for each app of a suite, and Apps &gt; Back to Launcher returns there. Sales, bundled, has its own R or Python, until you go back. Forecasts, container, has its own container, until you go back. Glossary, shinylive, runs in the window."><img class="only-dark" src="figures/multi-app-routing-dark.svg" alt="Three lines leave the launcher, one for each app of a suite, and Apps &gt; Back to Launcher returns there. Sales, bundled, has its own R or Python, until you go back. Forecasts, container, has its own container, until you go back. Glossary, shinylive, runs in the window."><figcaption>
+One app of a suite is open at a time, and each can have its own strategy.
+</figcaption></figure><section class="level2"><h2 id="layout">Layout<a class="anchor" aria-label="anchor" href="#layout"></a>
+</h2>
 <p>A suite is a directory with a <code>_shinytauri.yml</code> at the root and an <code>apps/</code> folder. Each subfolder holds a normal Shiny app (<code>app.R</code> for R, <code>app.py</code> for Python).</p>
 <section class="level3"><h3 id="r-suite">R suite<a class="anchor" aria-label="anchor" href="#r-suite"></a>
 </h3>
@@ -223,7 +226,7 @@
 │   └── data-explorer
 │       └── app.py
 └── requirements.txt</code></pre>
-</section><section class="level2"><h2 id="configuration">Configuration<a class="anchor" aria-label="anchor" href="#configuration"></a>
+</section></section><section class="level2"><h2 id="configuration">Configuration<a class="anchor" aria-label="anchor" href="#configuration"></a>
 </h2>
 <p>A top-level <code>apps</code> array switches shinytauri into suite mode. Each entry needs three fields (<code>id</code>, <code>name</code>, <code>path</code>) and accepts four optional ones (<code>description</code>, <code>type</code>, <code>runtime_strategy</code>, <code>icon</code>).</p>
 <section class="level3"><h3 id="r-suite-config">R suite config<a class="anchor" aria-label="anchor" href="#r-suite-config"></a>
@@ -448,7 +451,7 @@
     └── gamma/
         └── app.R</code></pre>
 <p>Without a <code>_brand.yml</code> at the root, the first app’s styles the launcher, and the apps without one of their own use it too. See <a href="customizations.html#brand">Brand</a> for the keys that are read, Bootswatch themes, and the settings that win over a brand.</p>
-<figure><img class="only-light" src="../reference/figures/brand-sources.svg" alt="The _brand.yml of the suite leads to the launcher and to the cards and startup screens of Beta and Gamma. Alpha's own file, apps/alpha/_brand.yml, leads to Alpha's card and startup screen." style="width: 100%;"><img class="only-dark" src="../reference/figures/brand-sources-dark.svg" alt="The _brand.yml of the suite leads to the launcher and to the cards and startup screens of Beta and Gamma. Alpha's own file, apps/alpha/_brand.yml, leads to Alpha's card and startup screen." style="width: 100%;"><figcaption>
+<figure><img class="only-light" src="figures/brand-sources.svg" alt="The _brand.yml of the suite leads to the launcher and to the cards and startup screens of Beta and Gamma. Alpha's own file, apps/alpha/_brand.yml, leads to Alpha's card and startup screen." style="width: 100%;"><img class="only-dark" src="figures/brand-sources-dark.svg" alt="The _brand.yml of the suite leads to the launcher and to the cards and startup screens of Beta and Gamma. Alpha's own file, apps/alpha/_brand.yml, leads to Alpha's card and startup screen." style="width: 100%;"><figcaption>
 An app’s own <code>_brand.yml</code> styles its card and startup screen. The suite’s styles everything else.
 </figcaption></figure></section><section class="level2"><h2 id="building-your-own-suite">Building your own suite<a class="anchor" aria-label="anchor" href="#building-your-own-suite"></a>
 </h2>
@@ -466,7 +469,7 @@ An app’s own <code>_brand.yml</code> styles its card and startup screen. The s
 <span><span class="fu"><a href="../reference/export.html">export</a></span><span class="op">(</span>appdir <span class="op">=</span> <span class="st">"my-suite"</span>, destdir <span class="op">=</span> <span class="st">"my-suite-output"</span><span class="op">)</span></span></code></pre></div>
 </div>
 <p>The config file is the single source of truth. Two or more entries in <code>apps</code>, each pointing at a valid app, and shinytauri builds the launcher, the menu, and the switching logic for you.</p>
-</section></figure><script id="quarto-html-after-body" type="application/javascript">
+</section><script id="quarto-html-after-body" type="application/javascript">
   window.document.addEventListener("DOMContentLoaded", function (event) {
       var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
       var mailtoRegex = new RegExp(/^mailto:/);

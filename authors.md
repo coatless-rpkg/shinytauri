@@ -13,13 +13,13 @@ Source:
 [`DESCRIPTION`](https://github.com/coatless-rpkg/shinytauri/blob/main/DESCRIPTION)
 
 Balamuta J (2026). *shinytauri: Turn 'Shiny' Apps into Desktop Apps with
-'Tauri'*. R package version 0.0.0.9000,
+'Tauri'*. R package version 0.1.0,
 <https://r-pkg.thecoatlessprofessor.com/shinytauri/>.
 
     @Manual{,
       title = {shinytauri: Turn 'Shiny' Apps into Desktop Apps with 'Tauri'},
       author = {James Joseph Balamuta},
       year = {2026},
-      note = {R package version 0.0.0.9000},
+      note = {R package version 0.1.0},
       url = {https://r-pkg.thecoatlessprofessor.com/shinytauri/},
     }

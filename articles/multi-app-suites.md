@@ -7,8 +7,15 @@ and switch whenever they like through the **Apps** menu.
 ![Three lines leave the launcher, one for each app of a suite, and Apps
 \> Back to Launcher returns there. Sales, bundled, has its own R or
 Python, until you go back. Forecasts, container, has its own container,
-until you go back. Glossary, shinylive, runs in the window.” /\>\<img
-class=](../reference/figures/multi-app-routing.svg)
+until you go back. Glossary, shinylive, runs in the
+window.](figures/multi-app-routing.svg)![Three lines leave the launcher,
+one for each app of a suite, and Apps \> Back to Launcher returns there.
+Sales, bundled, has its own R or Python, until you go back. Forecasts,
+container, has its own container, until you go back. Glossary,
+shinylive, runs in the window.](figures/multi-app-routing-dark.svg)
+
+One app of a suite is open at a time, and each can have its own
+strategy.
 
 ## Layout
 
@@ -374,10 +381,10 @@ over a brand.
 ![The \_brand.yml of the suite leads to the launcher and to the cards
 and startup screens of Beta and Gamma. Alpha's own file,
 apps/alpha/\_brand.yml, leads to Alpha's card and startup
-screen.](../reference/figures/brand-sources.svg)![The \_brand.yml of the
-suite leads to the launcher and to the cards and startup screens of Beta
-and Gamma. Alpha's own file, apps/alpha/\_brand.yml, leads to Alpha's
-card and startup screen.](../reference/figures/brand-sources-dark.svg)
+screen.](figures/brand-sources.svg)![The \_brand.yml of the suite leads
+to the launcher and to the cards and startup screens of Beta and Gamma.
+Alpha's own file, apps/alpha/\_brand.yml, leads to Alpha's card and
+startup screen.](figures/brand-sources-dark.svg)
 
 An app’s own `_brand.yml` styles its card and startup screen. The
 suite’s styles everything else.
