@@ -30,7 +30,14 @@ an .AppImage on Linux.](reference/figures/pipeline-overview.svg)
 
 ## Install
 
-Install the development version from GitHub:
+Install shinytauri from CRAN:
+
+``` r
+
+install.packages("shinytauri")
+```
+
+Or install the development version from GitHub:
 
 ``` r
 

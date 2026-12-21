@@ -51,6 +51,6 @@ app <- file.path(tempdir(), "init-config-demo")
 dir.create(app, showWarnings = FALSE)
 writeLines("library(shiny)", file.path(app, "app.R"))
 init_config(app, app_name = "My App")
-#> ✔ Created configuration file: /tmp/RtmpDzqfqZ/init-config-demo/_shinytauri.yml
+#> ✔ Created configuration file: /tmp/RtmpjtD3ne/init-config-demo/_shinytauri.yml
 #> ℹ Edit this file to customize your Tauri app settings
 ```
