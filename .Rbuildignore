@@ -39,3 +39,4 @@
 ^smoke-out$
 ^\.gitattributes$
 ^\.git$
+^inst/tauri/wrapper/src/unit_tests$
