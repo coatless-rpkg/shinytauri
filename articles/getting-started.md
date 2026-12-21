@@ -32,7 +32,14 @@ Two limits to know before you start:
 
 ## Install the package
 
-shinytauri needs R 4.5.0 or newer. Install it from GitHub:
+shinytauri needs R 4.5.0 or newer. Install it from CRAN:
+
+``` r
+
+install.packages("shinytauri")
+```
+
+Or install the development version from GitHub:
 
 ``` r
 
