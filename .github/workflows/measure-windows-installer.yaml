@@ -1,0 +1,67 @@
+# Temporary: builds the Python demo app on Windows and reports the size of its
+# installer, for the size comparison in the docs and the video. Delete the
+# branch once the number is written down.
+on:
+  push:
+    branches: [measure-windows-installer]
+
+name: measure-windows-installer.yaml
+
+permissions:
+  contents: read
+
+jobs:
+  measure:
+    name: Python demo, shinylive, Windows
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: "4.6.2"
+          use-public-rspm: true
+
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          extra-packages: any::pkgload, any::shiny, any::bslib
+          install-quarto: false
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: shinylive
+        run: python -m pip install shiny shinylive==0.8.13
+
+      - name: Rust 1.100.1
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal
+          rustup default 1.100.1
+
+      - name: Build the installer
+        run: |
+          cat > "$RUNNER_TEMP/build.R" <<'R'
+          pkgload::load_all(quiet = TRUE)
+          export("inst/demos/demo-py-single", file.path(Sys.getenv("RUNNER_TEMP"), "m"),
+                 runtime_strategy = "shinylive")
+          R
+          Rscript "$RUNNER_TEMP/build.R" 2>&1 | tee "$RUNNER_TEMP/build.log"
+
+      # An annotation can be read without opening the log.
+      - name: Report the size
+        run: |
+          cd "$RUNNER_TEMP/m/tauri-app/dist"
+          find . -type f -printf '%s bytes  %P\n' | sort -rn | tee "$RUNNER_TEMP/sizes.txt"
+          test -s "$RUNNER_TEMP/sizes.txt"
+          echo "::notice title=Installer size::$(awk '{printf "%s%%0A", $0}' "$RUNNER_TEMP/sizes.txt")"
+
+      - name: Report a failure
+        if: failure()
+        run: |
+          touch "$RUNNER_TEMP/build.log"
+          echo "::error title=Last lines of the build::$(tail -n 25 "$RUNNER_TEMP/build.log" | tr -d '\r' | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
